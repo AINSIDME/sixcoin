@@ -60,6 +60,10 @@ class Node:
     def connect_peer(self, host: str, port: int) -> Optional[Peer]:
         return self.p2p.connect(host, port)
 
+    def connect_peer_with_retry(self, host: str, port: int, initial_delay: float = 1.0,
+                                 max_delay: float = 30.0) -> threading.Thread:
+        return self.p2p.connect_with_retry(host, port, initial_delay, max_delay)
+
     # -- persistence ------------------------------------------------------
     # Deliberately simple and auditable: the whole active chain is stored as
     # a list of block dicts, the same wire format used by P2P and RPC. On
@@ -111,9 +115,22 @@ class Node:
     # -- P2P handlers -----------------------------------------------------
     def _on_peer_connected(self, peer: Peer) -> None:
         with self.lock:
-            peer.send({"t": "hello", "best_height": self.chain.tip_height, "best_hash": self.chain.tip_hash})
+            peer.send({"t": "hello", "network_magic": params.NETWORK_MAGIC,
+                       "best_height": self.chain.tip_height, "best_hash": self.chain.tip_hash})
 
     def _on_hello(self, peer: Peer, msg: dict) -> None:
+        # Reject a peer on a different network before doing anything else with
+        # it -- no get_blocks, no further sync, nothing. NETWORK_MAGIC already
+        # makes a signature from one profile invalid under another (it's part
+        # of the sighash), but without this check the two nodes would still
+        # stay connected and gossip blocks/transactions neither can ever use,
+        # wasting bandwidth and giving no indication of what's wrong. A peer
+        # that omits network_magic entirely (an old or malformed client) is
+        # treated the same as a mismatch, not given a free pass.
+        if msg.get("network_magic") != params.NETWORK_MAGIC:
+            peer.close(f"network magic mismatch (peer sent {msg.get('network_magic')!r}, "
+                       f"this node is {params.NETWORK_MAGIC!r})")
+            return
         peer.best_height = msg["best_height"]
         peer.best_hash = msg["best_hash"]
         with self.lock:

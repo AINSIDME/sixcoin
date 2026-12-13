@@ -73,25 +73,45 @@ autor, no una afirmación implícita de que está cubierto.
 - No se evaluó SLH-DSA como alternativa/respaldo más allá de medir su
   tamaño de firma (ver `docs/TEST_RESULTS.md`).
 
-## Robustez de red hallada al construir la demo de `testnet-v1`
-- `cli.py::cmd_node` llama `node.connect_peer(host, port)` exactamente una
+## Robustez de red hallada al construir la demo de `testnet-v1` (resuelto)
+- `cli.py::cmd_node` llamaba `node.connect_peer(host, port)` exactamente una
   vez por cada entrada de `--peers`, al arrancar, sin reintento. Si el nodo
-  destino todavía no está escuchando en ese instante exacto, el intento
-  falla en silencio y nunca se repite — los dos nodos quedan desconectados
-  para siempre, sin ningún error visible salvo `peers=0` en `/info`. Esto
-  se reprodujo realmente al construir `scripts/demo_testnet_v1.py`: con dos
-  operadores arrancando sus procesos casi al mismo tiempo y una sola entrada
-  de peer declarada por lado, el operador B nunca sincronizó. El demo de 3
-  nodos (`scripts/demo_three_nodes.py`) declara una malla completa de peers
-  (6 intentos dirigidos en vez de 2), lo que lo hace mucho menos propenso a
-  sufrir esto en la práctica, pero comparte el mismo defecto de fondo — no
-  está probado que sea inmune, solo que es estadísticamente más redundante.
-  La corrección aplicada en la demo de 2 operadores fue de secuenciación
-  (arrancar A, confirmar con `/info` que ya escucha, recién ahí arrancar B),
-  no un cambio al propio `connect_peer`. **[DEMOSTRADO]** el bug (se
-  reprodujo); **[PENDIENTE]** un reintento real con backoff en
-  `connect_peer`/`cmd_node`, que es lo que evitaría depender del orden de
-  arranque en cualquier red con más de dos nodos reales.
+  destino todavía no estaba escuchando en ese instante exacto, el intento
+  fallaba en silencio y nunca se repetía — los dos nodos quedaban
+  desconectados para siempre, sin ningún error visible salvo `peers=0` en
+  `/info`. Esto se reprodujo realmente al construir
+  `scripts/demo_testnet_v1.py`: con dos operadores arrancando sus procesos
+  casi al mismo tiempo y una sola entrada de peer declarada por lado, el
+  operador B nunca sincronizó. El demo de 3 nodos
+  (`scripts/demo_three_nodes.py`) declara una malla completa de peers (6
+  intentos dirigidos en vez de 2), lo que lo hacía mucho menos propenso a
+  sufrir esto en la práctica, pero compartía el mismo defecto de fondo.
+  **Corregido**: `P2PNode.connect_with_retry()` (`sixcoin/p2p.py`) reintenta
+  con backoff exponencial (arranca en 1s, tope 30s) hasta conectar o hasta
+  que el nodo se detiene — `cmd_node` ahora llama a esto en vez de un
+  intento único. **[DEMOSTRADO]**: `tests/test_p2p_resilience.py` prueba
+  que (a) se recupera si el peer arranca tarde (conecta exitosamente
+  incluso si nadie escuchaba al momento del primer intento) y (b) el hilo
+  de reintento se detiene al llamar `node.stop()`, sin quedar corriendo en
+  segundo plano. La secuenciación manual de arranque en el demo de 2
+  operadores (arrancar A, confirmar con `/info`, recién ahí arrancar B) ya
+  no es estrictamente necesaria para que la demo converja, pero se mantuvo
+  como defensa adicional.
+- El handshake `hello` no validaba `NETWORK_MAGIC`: dos nodos de redes
+  distintas (p. ej. `local-dev` y `testnet-v1`) podían quedar conectados a
+  nivel P2P indefinidamente, gossipeando bloques y transacciones que
+  ninguno de los dos podría usar (`NETWORK_MAGIC` ya hace que una firma de
+  un perfil sea inválida bajo otro, pero eso no impedía la conexión en sí).
+  **Corregido**: `Node._on_hello` (`sixcoin/node.py`) rechaza y cierra la
+  conexión inmediatamente si el `network_magic` del `hello` no coincide
+  con el propio (un `hello` sin `network_magic` se trata igual que un
+  mismatch, sin excepción). **[DEMOSTRADO]**:
+  `tests/test_p2p_network_isolation.py` arranca dos procesos reales (no
+  simulado — un solo proceso de Python no puede "ser" dos redes distintas
+  a la vez, porque el perfil activo es estado global del módulo
+  `sixcoin/params.py`) bajo perfiles distintos y confirma que terminan con
+  `peers=0` en ambos; se verificó explícitamente con la validación
+  deshabilitada que la prueba falla sin la corrección.
 - La velocidad de minado real es sensible a qué más está corriendo en la
   misma máquina: `sixcoin/miner.py` es de un solo hilo y ocupa un núcleo de
   CPU al 100% mientras busca un nonce válido. Al construir esta misma demo,
@@ -154,8 +174,20 @@ autor, no una afirmación implícita de que está cubierto.
 ## Pruebas no ejecutadas en esta fase
 - Rendimiento bajo carga sostenida con múltiples perfiles de ancho de banda
   de nodo (sección 2 del pedido de escalabilidad).
-- Partición de red sostenida con más de 3 nodos.
-- Reorganizaciones profundas (>2 bloques) o adversariales coordinadas.
+- Partición de red con **exactamente 3 nodos** (minoría de 1 contra mayoría
+  de 2, reconexión, reorg de 4 bloques) está **[DEMOSTRADO]** en
+  `tests/test_p2p_resilience.py::test_partition_then_reconnect_converges_with_conserved_emission`
+  — los 3 nodos convergen en el mismo hash de tip, el mismo saldo, y la
+  emisión total circulante (suma de todos los UTXOs) coincide exactamente
+  con `subsidy_at_height()` sumada hasta la altura final, probando que el
+  reorg no perdió ni duplicó monedas. Sigue **[PENDIENTE]**: particiones
+  con más de 3 nodos, particiones asimétricas (más de dos grupos a la
+  vez), y particiones sostenidas por tiempos largos con tráfico real de
+  transacciones concurrente.
+- Reorganizaciones profundas (>4 bloques) o adversariales coordinadas (la
+  partición de arriba ejercita una reorg real de 4 bloques vía P2P, pero
+  no un escenario adversarial deliberado — p. ej. minería egoísta o un
+  intento de doble gasto cronometrado).
 - Fuzzing del parser de mensajes P2P y del parser JSON de transacciones/bloques.
 - Cualquier medición de descentralización real (solo tiene sentido con
   operadores independientes en una red pública).

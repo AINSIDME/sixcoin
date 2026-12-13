@@ -166,6 +166,28 @@ resuelto.
 
 ## 7. Recomendación para mainnet, y por qué `testnet-v1` no es esa decisión
 
+### Suministro proyectado a 1, 5, 10 y 20 años, por parametrización
+
+Calculado exacto (`subsidy_at_height()` sumada bloque a bloque, no
+interpolado), asumiendo bloques exactamente al tiempo objetivo cada uno
+(sin variación real de hashrate):
+
+| Parametrización | Máximo | Año 1 | Año 5 | Año 10 | Año 20 |
+|---|---:|---:|---:|---:|---:|
+| `local-dev` (halving 150 bloques, 2s/bloque) | 15,000.0000 | 15,000.0000 (100%) | 15,000.0000 (100%) | 15,000.0000 (100%) | 15,000.0000 (100%) |
+| `testnet-v1` (halving 1,000 bloques, 20s/bloque) | 99,999.9999 | 99,999.9999 (100%) | 99,999.9999 (100%) | 99,999.9999 (100%) | 99,999.9999 (100%) |
+| **Propuesta de producción** (halving 210,000 bloques, 600s/bloque) | **20,999,999.9769** | 2,628,050.0000 (12.5%) | 11,820,025.0000 (56.3%) | 17,070,012.5000 (81.3%) | 20,345,626.5625 (96.9%) |
+
+`local-dev` y `testnet-v1` ya agotaron su máximo mucho antes de cumplir un
+año (horas y días respectivamente, sección 1) — por eso su columna no
+cambia: están pensadas para observar el ciclo completo rápido, no para
+modelar una curva de décadas. La columna que importa para decidir mainnet
+es la de "Propuesta de producción": su forma (arranca empinada, se achata)
+es la misma curva geométrica de Bitcoin, con los mismos parámetros de
+Bitcoin (210,000 bloques, 10 min) — **[ESTIMADO]**, calculado con
+aritmética exacta a partir de parámetros nunca ejecutados como código de
+consenso a esa escala, no observado en una red real.
+
 **Recomendación: adoptar la "propuesta de producción" (`HALVING_INTERVAL =
 210,000`, bloques de 10 min, máximo ≈21,000,000 coins) como punto de
 partida para mainnet** — no porque copiar el orden de magnitud de Bitcoin

@@ -213,6 +213,34 @@ class P2PNode:
             self.on_peer_connected(peer)
         return peer
 
+    def connect_with_retry(self, host: str, port: int, initial_delay: float = 1.0,
+                            max_delay: float = 30.0) -> threading.Thread:
+        """Like connect(), but keeps retrying with exponential backoff instead
+        of giving up after one failed attempt.
+
+        Fixes a real startup race: cmd_node previously called connect_peer()
+        exactly once, immediately after starting -- if the target peer's
+        listener wasn't up yet at that exact instant (a near-certainty when
+        two independent operators start their nodes close together), the two
+        nodes stayed disconnected forever with no error, no retry, and no
+        way to recover short of restarting one of them. This runs in a
+        background thread and keeps trying until connect() succeeds or the
+        node is stopping -- it does not keep reconnecting after that first
+        success (a peer that later drops is a separate, already-handled
+        disconnect, not "still starting up").
+        """
+        def _loop() -> None:
+            delay = initial_delay
+            while not self._stop.is_set():
+                if self.connect(host, port) is not None:
+                    return
+                if self._stop.wait(delay):
+                    return
+                delay = min(delay * 2, max_delay)
+        t = threading.Thread(target=_loop, daemon=True)
+        t.start()
+        return t
+
     def broadcast(self, msg: dict, exclude: Optional[Peer] = None) -> None:
         with self._peers_lock:
             targets = [p for p in self.peers if p is not exclude and p.alive]

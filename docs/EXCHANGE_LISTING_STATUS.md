@@ -32,9 +32,9 @@ auditoría, constituir una entidad legal).
 | **Red** | Dos redes locales distintas: `local-dev` (hasta 3 procesos, `scripts/demo_three_nodes.py`) y `testnet-v1` (2 operadores independientes con wallets y directorios separados, con transferencia y reinicio real de nodo, `scripts/demo_testnet_v1.py`) — **ambas en `127.0.0.1`, en esta misma máquina**. **Nunca existió una red accesible desde una segunda máquina física, ni una mainnet.** | **[DEMOSTRADO]** lo que sí corrió (ambas redes locales); **[PENDIENTE]** cualquier red entre máquinas reales |
 | **Explorador de bloques** | Construido (`scripts/explorer.py`): estructuralmente de solo lectura (sin ningún manejador de escritura, verificado por inspección en `tests/test_explorer.py`), corrido contra un nodo real local y sirviendo páginas de bloque/dirección por HTTP. **No está publicado ni es alcanzable fuera de esta máquina.** | **[DEMOSTRADO]** el mecanismo; **[PENDIENTE]** publicarlo |
 | **Billetera** | CLI funcional con firma en dos fases (revisión humana antes de firmar — ver `sixcoin/wallet.py`), probada en `tests/test_wallet_security.py`. Ahora puede cifrarse en reposo con passphrase (AES-256-GCM + scrypt, vía la librería mantenida `cryptography`), con migración/respaldo/recuperación probados (`tests/test_wallet_encryption.py`) — el cifrado es opcional, no el default. Sin versión gráfica ni móvil, sin HSM. | **[DEMOSTRADO]** firma y cifrado opcional; **[PENDIENTE]** HSM/hardware wallet, UI |
-| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (67 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
+| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (71 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
 
-Pruebas automatizadas actuales: **67/67 pasan** (`pytest tests/`, corrida el
+Pruebas automatizadas actuales: **71/71 pasan** (`pytest tests/`, corrida el
 2026-12-13, reproducida además en un virtualenv limpio con instalación
 hash-locked), incluyendo integración para exchanges
 (`tests/test_exchange_integration.py`), persistencia de cadena

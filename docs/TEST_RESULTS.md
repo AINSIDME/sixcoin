@@ -180,7 +180,7 @@ Suite completa, re-ejecutada tras agregar siete archivos de prueba nuevos:
 
 ```
 $ python -m pytest tests/ -q
-67 passed in ~10-26s   (variación normal entre corridas, ninguna prueba es flaky:
+71 passed in ~20-40s   (variación normal entre corridas, ninguna prueba es flaky:
                          se repitió varias veces durante esta sesión con el mismo resultado)
 ```
 
@@ -198,7 +198,7 @@ Pruebas nuevas, por archivo:
 Reproducibilidad confirmada de nuevo con las tres dependencias nuevas
 (`cryptography`, `cffi`, `pycparser`, agregadas para el cifrado de
 wallet): instalación `--require-hashes` y suite completa corridas en un
-virtualenv desechable, mismo resultado (67/67).
+virtualenv desechable, mismo resultado (71/71).
 
 ### Un error real encontrado y corregido en esta ampliación
 
@@ -282,3 +282,33 @@ y el saldo correctos por HTTP real. Transcripción completa en
 explícita: todo esto corrió en procesos separados **en esta misma
 máquina** — no se probó entre dos máquinas físicas distintas.
 **[PENDIENTE]** esa verificación.
+
+## 10. Ampliación 2026-12-13 (continuación): reintento P2P con backoff, validación de NETWORK_MAGIC, partición de 3 nodos
+
+Suite completa tras agregar tres archivos de prueba más:
+
+```
+$ python -m pytest tests/ -q
+71 passed in ~20-40s   (repetido 3 veces en esta sesión, mismo resultado cada vez)
+```
+
+| Archivo | Pruebas | Qué demuestra |
+|---|---:|---|
+| `test_p2p_resilience.py` | 3 | `connect_with_retry()` se recupera si el peer arranca tarde (conecta aunque nadie escuchaba en el primer intento); el hilo de reintento se detiene al llamar `node.stop()`; una partición real de 3 nodos (1 aislado contra 2), con cada lado minando su propia rama, converge al reconectar en el mismo hash de tip, el mismo saldo, y una emisión total circulante exactamente igual a `subsidy_at_height()` sumada hasta la altura final — ni perdida ni duplicada por el reorg |
+| `test_p2p_network_isolation.py` | 1 | Dos nodos en procesos reales separados, uno en `local-dev` y otro en `testnet-v1`, terminan con `peers=0` en ambos — el handshake rechaza la conexión por `NETWORK_MAGIC` distinto en vez de dejarlos gossipeando datos que ninguno puede usar |
+
+Ambas correcciones (`sixcoin/p2p.py::connect_with_retry`, `sixcoin/node.py::_on_hello`)
+se verificaron en los dos sentidos con `git stash`/edición temporal: las
+pruebas nuevas fallan contra el código sin la corrección y pasan con ella.
+Detalle de diseño y motivación en `docs/ROADMAP_PENDING.md`.
+
+### Demo de `testnet-v1` re-verificada con las correcciones aplicadas
+
+`scripts/demo_testnet_v1.py` se corrió de nuevo de punta a punta después de
+agregar el reintento con backoff y la validación de `NETWORK_MAGIC`, para
+confirmar que ninguna de las dos correcciones rompió el flujo real de 2
+operadores: `DEMO PASSED` de nuevo — convergencia en altura 12, transferencia
+de 5 coins confirmada en altura 13, saldo de B igual en ambos nodos, reinicio
+real del proceso de A con `tip_height` idéntico antes/después, explorador de
+solo lectura sirviendo datos correctos. `scripts/demo_three_nodes.py`
+(`local-dev`) también se re-confirmó: `DEMO PASSED`.

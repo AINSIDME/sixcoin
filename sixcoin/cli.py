@@ -88,8 +88,13 @@ def cmd_node(args: argparse.Namespace) -> None:
     if args.peers:
         for p in args.peers.split(","):
             host, port = p.split(":")
-            ok = node.connect_peer(host, int(port))
-            print(f"[{node.name}] connect to {p}: {'ok' if ok else 'failed'}")
+            # Retries with backoff in a background thread instead of a single
+            # one-shot attempt: two independent operators starting their
+            # nodes close together will very often have one side try to
+            # connect before the other's listener is up yet, which used to
+            # fail silently and permanently (see docs/ROADMAP_PENDING.md).
+            node.connect_peer_with_retry(host, int(port))
+            print(f"[{node.name}] connecting to {p} (retrying with backoff until it succeeds or the node stops)")
 
     try:
         while True:
