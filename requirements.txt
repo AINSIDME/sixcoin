@@ -1,0 +1,9 @@
+# Runtime dependencies, pinned and hash-locked for reproducible installs.
+# Verified 2026-12-13 against PyPI; both wheels are self-contained (zero
+# further transitive dependencies -- see docs/TEST_RESULTS.md). Install with:
+#   pip install --require-hashes -r requirements.txt
+# which refuses to install anything whose downloaded bytes don't match the
+# hash recorded here -- the mechanism docs/THREAT_MODEL.md section 6 refers
+# to as mitigating a compromised PyPI package.
+coincurve==21.0.0 --hash=sha256:5dd7b66b83b143f3ad3861a68fc0279167a0bae44fe3931547400b7a200e90b1
+pqcrypto==1.0.0 --hash=sha256:d65d0fdbd2bfcfd80193d1d499142e63dd8ea6a072e1dc68b1b36fd49f9fdc8f

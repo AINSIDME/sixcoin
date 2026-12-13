@@ -1,0 +1,196 @@
+"""Ties together chainstate, mempool and the P2P layer into a running node.
+
+All chain/mempool mutation happens under a single lock: P2P message
+handlers, the mining loop and the RPC server all call into this node from
+different threads, and the chainstate's snapshot/rollback reorg logic is
+not safe to interleave with itself.
+"""
+from __future__ import annotations
+
+import threading
+from typing import Optional
+
+from . import miner, params
+from .block import Block
+from .chainstate import Blockchain, ConsensusError
+from .mempool import Mempool, MempoolRejectError
+from .p2p import P2PNode, Peer
+from .transaction import Transaction
+
+
+class Node:
+    def __init__(self, host: str, port: int, genesis: Block, require_hybrid_pq: bool = params.HYBRID_PQ_REQUIRED_DEFAULT,
+                 name: str = "") -> None:
+        self.name = name or f"{host}:{port}"
+        self.chain = Blockchain(genesis, require_hybrid_pq=require_hybrid_pq)
+        self.mempool = Mempool(self.chain)
+        self.p2p = P2PNode(host, port)
+        self.orphans: dict[str, Block] = {}
+        self.lock = threading.RLock()
+        self.log: list[str] = []
+        self._mining = False
+
+        self.p2p.on_peer_connected = self._on_peer_connected
+        self.p2p.on("hello", self._on_hello)
+        self.p2p.on("get_blocks", self._on_get_blocks)
+        self.p2p.on("blocks", self._on_blocks)
+        self.p2p.on("inv_block", self._on_inv_block)
+        self.p2p.on("get_block", self._on_get_block)
+        self.p2p.on("block", self._on_block)
+        self.p2p.on("inv_tx", self._on_inv_tx)
+        self.p2p.on("get_tx", self._on_get_tx)
+        self.p2p.on("tx", self._on_tx)
+        self.p2p.on("ping", lambda peer, msg: peer.send({"t": "pong"}))
+
+    def _logmsg(self, msg: str) -> None:
+        self.log.append(msg)
+        if len(self.log) > 2000:
+            self.log = self.log[-2000:]
+
+    # -- lifecycle ------------------------------------------------------
+    def start(self) -> None:
+        self.p2p.start()
+
+    def stop(self) -> None:
+        self.p2p.stop()
+
+    def connect_peer(self, host: str, port: int) -> Optional[Peer]:
+        return self.p2p.connect(host, port)
+
+    # -- P2P handlers -----------------------------------------------------
+    def _on_peer_connected(self, peer: Peer) -> None:
+        with self.lock:
+            peer.send({"t": "hello", "best_height": self.chain.tip_height, "best_hash": self.chain.tip_hash})
+
+    def _on_hello(self, peer: Peer, msg: dict) -> None:
+        peer.best_height = msg["best_height"]
+        peer.best_hash = msg["best_hash"]
+        with self.lock:
+            if peer.best_height > self.chain.tip_height:
+                peer.send({"t": "get_blocks", "from_height": self.chain.tip_height})
+
+    def _on_get_blocks(self, peer: Peer, msg: dict) -> None:
+        with self.lock:
+            h = msg["from_height"] + 1
+            out = []
+            while h <= self.chain.tip_height and len(out) < 50:
+                bh = self.chain.hash_at_height(h)
+                out.append(self.chain.get_block(bh).to_dict())
+                h += 1
+        peer.send({"t": "blocks", "blocks": out})
+
+    def _on_blocks(self, peer: Peer, msg: dict) -> None:
+        for bd in msg["blocks"]:
+            self._try_accept_block(Block.from_dict(bd), peer)
+        with self.lock:
+            caught_up = self.chain.tip_height >= peer.best_height
+        if not caught_up:
+            peer.send({"t": "get_blocks", "from_height": self.chain.tip_height})
+
+    def _on_inv_block(self, peer: Peer, msg: dict) -> None:
+        with self.lock:
+            known = msg["hash"] in self.chain.blocks or msg["hash"] in self.orphans
+        if not known:
+            peer.send({"t": "get_block", "hash": msg["hash"]})
+
+    def _on_get_block(self, peer: Peer, msg: dict) -> None:
+        with self.lock:
+            block = self.chain.get_block(msg["hash"])
+        if block:
+            peer.send({"t": "block", "block": block.to_dict()})
+
+    def _on_block(self, peer: Peer, msg: dict) -> None:
+        self._try_accept_block(Block.from_dict(msg["block"]), peer)
+
+    def _on_inv_tx(self, peer: Peer, msg: dict) -> None:
+        with self.lock:
+            known = msg["txid"] in self.mempool.txs
+        if not known:
+            peer.send({"t": "get_tx", "txid": msg["txid"]})
+
+    def _on_get_tx(self, peer: Peer, msg: dict) -> None:
+        with self.lock:
+            tx = self.mempool.txs.get(msg["txid"])
+        if tx:
+            peer.send({"t": "tx", "tx": tx.to_dict()})
+
+    def _on_tx(self, peer: Peer, msg: dict) -> None:
+        tx = Transaction.from_dict(msg["tx"])
+        try:
+            self.accept_transaction(tx, from_peer=peer)
+        except MempoolRejectError as e:
+            self._logmsg(f"rejected tx {tx.txid()[:12]} from {peer.addr}: {e}")
+
+    # -- core operations, callable directly (same-process) or from RPC ---
+    def accept_transaction(self, tx: Transaction, from_peer: Optional[Peer] = None) -> int:
+        with self.lock:
+            fee = self.mempool.accept(tx)
+        self.p2p.broadcast({"t": "inv_tx", "txid": tx.txid()}, exclude=from_peer)
+        self._logmsg(f"accepted tx {tx.txid()[:12]} fee={fee}")
+        return fee
+
+    def _try_accept_block(self, block: Block, from_peer: Optional[Peer]) -> None:
+        bhash = block.block_hash()
+        with self.lock:
+            if bhash in self.chain.blocks:
+                return
+            try:
+                result: Optional[str] = self.chain.accept_block(block)
+            except KeyError:
+                self.orphans[bhash] = block
+                result = None
+            except ConsensusError as e:
+                self._logmsg(f"rejected block {bhash[:12]}: {e}")
+                return
+
+        if result is None:  # orphan: ask whoever sent it for the missing parent
+            if from_peer:
+                from_peer.send({"t": "get_block", "hash": block.prev_hash})
+            return
+
+        with self.lock:
+            self.mempool.reject_conflicts_with(block.txs)
+            self.mempool.remove_confirmed(block.txs)
+        self._logmsg(f"{result} block {bhash[:12]} height={block.height}")
+        self.p2p.broadcast({"t": "inv_block", "hash": bhash, "height": block.height}, exclude=from_peer)
+        self._resolve_orphans(bhash)
+
+    def _resolve_orphans(self, parent_hash: str) -> None:
+        ready = [h for h, b in self.orphans.items() if b.prev_hash == parent_hash]
+        for h in ready:
+            block = self.orphans.pop(h)
+            self._try_accept_block(block, None)
+
+    def mine_blocks(self, count: int, reward_address: str, max_attempts_per_block: int = 50_000_000) -> list[str]:
+        mined = []
+        for _ in range(count):
+            with self.lock:
+                txs = self.mempool.select_for_block()
+                template = self.chain.build_block_template(self.chain.tip_height + 1, txs, reward_address)
+            found = miner.mine(template, max_attempts_per_block)
+            if found is None:
+                break
+            with self.lock:
+                try:
+                    result = self.chain.accept_block(found)
+                except (ConsensusError, KeyError):
+                    continue  # chain moved under us (another node/thread beat us); just retry next iteration
+                self.mempool.reject_conflicts_with(found.txs)
+                self.mempool.remove_confirmed(found.txs)
+            bhash = found.block_hash()
+            mined.append(bhash)
+            self._logmsg(f"mined block {bhash[:12]} height={found.height}")
+            self.p2p.broadcast({"t": "inv_block", "hash": bhash, "height": found.height})
+        return mined
+
+    def info(self) -> dict:
+        with self.lock:
+            return {
+                "name": self.name,
+                "tip_height": self.chain.tip_height,
+                "tip_hash": self.chain.tip_hash,
+                "mempool_size": len(self.mempool),
+                "utxo_count": len(self.chain.utxo),
+                "peers": len(self.p2p.peers),
+                "require_hybrid_pq": self.chain.require_hybrid_pq,
+            }

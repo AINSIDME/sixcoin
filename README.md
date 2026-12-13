@@ -1,0 +1,96 @@
+# SixCoin (prototipo de laboratorio)
+
+Una criptomoneda y blockchain propias, de código abierto, construidas desde
+cero en Python para una **red local de pruebas**, con el objetivo de igualar
+a Bitcoin en reglas de consenso específicas y verificables —no en seguridad
+económica real, que requiere una red pública (ver `docs/SECURITY_COMPARISON.md`).
+
+**Nombre provisional, monedas sin ningún valor. No usar con fondos reales.**
+Ver `docs/ROADMAP_PENDING.md` para todo lo que falta antes de considerar
+siquiera una red pública de prueba.
+
+## Empezar en 2 minutos
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+.venv\Scripts\python -m pytest tests/ -v        # 40 pruebas, ~4 segundos
+.venv\Scripts\python scripts\demo_three_nodes.py  # demo real de 3 nodos, de punta a punta
+```
+
+(En bash: `python3 -m venv .venv && source .venv/bin/activate && pip install --require-hashes -r requirements.txt -r requirements-dev.txt`.)
+
+## Qué hay acá
+
+| Documento | Contenido |
+|---|---|
+| `docs/SECURITY_COMPARISON.md` | Tabla de comparación con Bitcoin, propiedad por propiedad, con qué está demostrado/estimado/pendiente |
+| `docs/THREAT_MODEL.md` | Modelo de amenazas: atacantes, defensas, prueba ejecutada por cada una |
+| `docs/EMISSION.md` | Suministro máximo, calendario de emisión, por qué no hay llave de administrador |
+| `docs/TEST_RESULTS.md` | Salida real de cada prueba y de la demo de 3 nodos, con los 2 errores reales que las pruebas encontraron y corrigieron |
+| `docs/ROADMAP_PENDING.md` | Todo lo que falta, sin disfraz, antes de cualquier uso con fondos reales |
+
+## Estructura del código
+
+```
+sixcoin/
+  crypto.py       # ECDSA secp256k1 (coincurve/libsecp256k1), ML-DSA-44 (FIPS 204), direcciones base58check
+  params.py       # Reglas de consenso: emisión, dificultad, límites de bloque/mempool/red
+  transaction.py  # Transacciones UTXO estilo Bitcoin: P2PKH, multisig m-de-n, sighash
+  block.py        # Bloques, árbol Merkle, prueba de trabajo
+  utxo.py         # El conjunto de UTXO (estado autoritativo)
+  chainstate.py   # El motor de consenso: validación de bloques y reorganizaciones
+  mempool.py      # Transacciones pendientes, con límites de tamaño
+  wallet.py       # Firma en dos fases (mostrar -> aprobar -> firmar), multisig
+  p2p.py          # Red gossip TCP con límites anti-DoS
+  node.py         # Une chainstate + mempool + p2p en un nodo que corre
+  rpc.py          # API HTTP local (127.0.0.1 solamente) para la wallet
+  miner.py        # Minero de prueba de trabajo, simple a propósito
+  cli.py          # `python -m sixcoin.cli ...`
+
+tests/            # 40 pruebas automatizadas (pytest) -- ver docs/TEST_RESULTS.md
+scripts/          # Demo de 3 nodos, generación de SBOM, verificación de integridad de release
+docs/             # Los 5 documentos de la tabla de arriba
+```
+
+## Comandos de la CLI
+
+```powershell
+# Crear la red (una vez)
+python -m sixcoin.cli wallet-newaddress --wallet demo_run\wallet_a.json --label alice
+python -m sixcoin.cli genesis-init --address <direccion_de_alice> --out demo_run\genesis.json
+
+# Levantar un nodo
+python -m sixcoin.cli node --host 127.0.0.1 --port 19201 --rpc-port 19301 `
+    --genesis demo_run\genesis.json --peers 127.0.0.1:19202,127.0.0.1:19203
+
+# Minar, consultar saldo, enviar (contra el RPC de cualquier nodo)
+python -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19301 --address <direccion> --blocks 5
+python -m sixcoin.cli wallet-balance --rpc http://127.0.0.1:19301 --address <direccion>
+python -m sixcoin.cli wallet-send --rpc http://127.0.0.1:19301 --wallet demo_run\wallet_a.json `
+    --frm <direccion_a> --to <direccion_b> --amount 100000000 --fee 1000
+```
+
+Ver `scripts/run_three_nodes.ps1` / `.sh` para lanzar los 3 nodos de una vez,
+y `scripts/demo_three_nodes.py` para la versión automatizada con
+aserciones (la que generó `docs/TEST_RESULTS.md`).
+
+## Por qué desde cero y no un fork de Bitcoin Core
+
+Ver `docs/SECURITY_COMPARISON.md` sección 0 para la justificación completa.
+En resumen: el motor de consenso entero de este repositorio (~800 líneas)
+cabe en una revisión humana completa; modificar Bitcoin Core con el mismo
+nivel de rigor que tuvo el original no es alcanzable en una sesión, y un
+fork superficial daría una falsa sensación de seguridad heredada que no
+existe. Sí se reusan las mismas primitivas criptográficas que usa Bitcoin
+Core (`libsecp256k1` vía `coincurve`, SHA-256/RIPEMD-160 de OpenSSL), no
+reimplementaciones propias de esas partes sensibles.
+
+## Estado de cada afirmación
+
+Cada tabla en `docs/` marca sus filas como:
+- **[DEMOSTRADO]**: hay una prueba en `tests/` o una ejecución registrada en `docs/TEST_RESULTS.md` que lo verifica.
+- **[ESTIMADO]**: cálculo aritmético con supuestos explícitos, no código de consenso ejecutado.
+- **[PENDIENTE]**: no abordado en este prototipo, listado en `docs/ROADMAP_PENDING.md`.
+
+No hay afirmaciones de seguridad sin uno de esos tres rótulos.

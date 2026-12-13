@@ -1,0 +1,170 @@
+"""Command-line entrypoint: `python -m sixcoin.cli <command> ...`
+
+Subcommands:
+  genesis-init   create a shared genesis.json for a local test network
+  node           run a node (P2P + RPC) using a genesis.json
+  wallet         newaddress / balance / send / mine, talking to a node's RPC
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+import urllib.request
+from pathlib import Path
+
+from . import crypto, params
+from .block import Block, genesis_block
+from .node import Node
+from .rpc import run_rpc_server
+from .wallet import Wallet, prepare_send, approve_and_sign, SpendableUTXO
+
+
+def _rpc_get(base: str, path: str) -> dict:
+    with urllib.request.urlopen(f"{base}{path}", timeout=10) as r:
+        return json.loads(r.read())
+
+
+def _rpc_post(base: str, path: str, payload: dict) -> dict:
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(f"{base}{path}", data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def cmd_genesis_init(args: argparse.Namespace) -> None:
+    target = params.target_from_bits(params.INITIAL_DIFFICULTY_BITS)
+    genesis = genesis_block(args.address, target, params.GENESIS_TIMESTAMP)
+    Path(args.out).write_text(json.dumps({"genesis": genesis.to_dict()}, indent=2))
+    print(f"genesis hash: {genesis.block_hash()}")
+    print(f"wrote {args.out}")
+
+
+def cmd_node(args: argparse.Namespace) -> None:
+    gdata = json.loads(Path(args.genesis).read_text())
+    genesis = Block.from_dict(gdata["genesis"])
+    node = Node(args.host, args.port, genesis, require_hybrid_pq=args.hybrid_pq, name=args.name)
+    node.start()
+    run_rpc_server(node, args.rpc_host, args.rpc_port)
+    print(f"[{node.name}] p2p listening on {args.host}:{args.port}, rpc on {args.rpc_host}:{args.rpc_port}")
+    print(f"[{node.name}] genesis {genesis.block_hash()[:16]}  tip height {node.chain.tip_height}")
+
+    if args.peers:
+        for p in args.peers.split(","):
+            host, port = p.split(":")
+            ok = node.connect_peer(host, int(port))
+            print(f"[{node.name}] connect to {p}: {'ok' if ok else 'failed'}")
+
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print(f"[{node.name}] shutting down")
+        node.stop()
+
+
+def cmd_wallet_newaddress(args: argparse.Namespace) -> None:
+    w = Wallet(args.wallet)
+    addr = w.new_address(label=args.label or "", with_pq=args.pq)
+    print(addr)
+
+
+def cmd_wallet_balance(args: argparse.Namespace) -> None:
+    hash160 = crypto.address_to_hash160(args.address).hex()
+    result = _rpc_get(args.rpc, f"/balance?hash160={hash160}")
+    print(f"{result['balance']} ({result['balance'] / params.COIN:.8f} coins)")
+
+
+def cmd_wallet_send(args: argparse.Namespace) -> None:
+    w = Wallet(args.wallet)
+    from_hash160 = crypto.address_to_hash160(args.frm).hex()
+    utxo_data = _rpc_get(args.rpc, f"/utxos?hash160={from_hash160}")["utxos"]
+    available = [SpendableUTXO(u["txid"], u["index"], u["value"], args.frm) for u in utxo_data]
+
+    request = prepare_send(available, args.to, args.amount, args.fee, change_address=args.frm)
+    print("--- Review before approving ---")
+    print(request.human_summary())
+    print("--------------------------------")
+    if not args.yes:
+        answer = input("Sign and broadcast this exact transaction? [y/N] ")
+        if answer.strip().lower() != "y":
+            print("aborted")
+            return
+
+    tx = approve_and_sign(request, w, use_hybrid_pq=args.hybrid_pq)
+    result = _rpc_post(args.rpc, "/submit_tx", {"tx": tx.to_dict()})
+    print(f"broadcast txid {result.get('txid')} fee {result.get('fee')}")
+
+
+def cmd_wallet_mine(args: argparse.Namespace) -> None:
+    result = _rpc_post(args.rpc, "/mine", {"blocks": args.blocks, "address": args.address})
+    print(f"mined {len(result['mined'])} block(s), tip height now {result['tip_height']}")
+
+
+def cmd_node_info(args: argparse.Namespace) -> None:
+    print(json.dumps(_rpc_get(args.rpc, "/info"), indent=2))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="sixcoin")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    gi = sub.add_parser("genesis-init")
+    gi.add_argument("--address", required=True)
+    gi.add_argument("--out", default="genesis.json")
+    gi.set_defaults(func=cmd_genesis_init)
+
+    nd = sub.add_parser("node")
+    nd.add_argument("--host", default="127.0.0.1")
+    nd.add_argument("--port", type=int, required=True)
+    nd.add_argument("--rpc-host", default="127.0.0.1")
+    nd.add_argument("--rpc-port", type=int, required=True)
+    nd.add_argument("--genesis", default="genesis.json")
+    nd.add_argument("--peers", default="", help="comma-separated host:port list")
+    nd.add_argument("--hybrid-pq", action="store_true")
+    nd.add_argument("--name", default="")
+    nd.set_defaults(func=cmd_node)
+
+    ni = sub.add_parser("node-info")
+    ni.add_argument("--rpc", required=True)
+    ni.set_defaults(func=cmd_node_info)
+
+    wa = sub.add_parser("wallet-newaddress")
+    wa.add_argument("--wallet", required=True)
+    wa.add_argument("--label", default="")
+    wa.add_argument("--pq", action="store_true")
+    wa.set_defaults(func=cmd_wallet_newaddress)
+
+    wb = sub.add_parser("wallet-balance")
+    wb.add_argument("--rpc", required=True)
+    wb.add_argument("--address", required=True)
+    wb.set_defaults(func=cmd_wallet_balance)
+
+    ws = sub.add_parser("wallet-send")
+    ws.add_argument("--wallet", required=True)
+    ws.add_argument("--rpc", required=True)
+    ws.add_argument("--frm", required=True)
+    ws.add_argument("--to", required=True)
+    ws.add_argument("--amount", type=int, required=True)
+    ws.add_argument("--fee", type=int, default=0)
+    ws.add_argument("--yes", action="store_true")
+    ws.add_argument("--hybrid-pq", action="store_true")
+    ws.set_defaults(func=cmd_wallet_send)
+
+    wm = sub.add_parser("wallet-mine")
+    wm.add_argument("--rpc", required=True)
+    wm.add_argument("--address", required=True)
+    wm.add_argument("--blocks", type=int, default=1)
+    wm.set_defaults(func=cmd_wallet_mine)
+
+    return p
+
+
+def main(argv=None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
