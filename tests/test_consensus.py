@@ -90,6 +90,54 @@ def test_reject_duplicate_txid_in_block():
         chain.accept_block(found)
 
 
+def test_reject_timestamp_moving_backwards():
+    chain, kp = fresh_chain()
+    from sixcoin import miner
+    template = chain.build_block_template(chain.tip_height + 1, [], kp.address)
+    template.timestamp = chain.tip_block().timestamp - 1  # strictly before the parent
+    found = miner.mine(template)
+    with pytest.raises(ConsensusError, match="timestamp-too-old"):
+        chain.accept_block(found)
+
+
+def test_reject_timestamp_too_far_in_future():
+    chain, kp = fresh_chain()
+    from sixcoin import miner
+    template = chain.build_block_template(chain.tip_height + 1, [], kp.address)
+    template.timestamp += 7201  # one second past the 7200s allowance
+    found = miner.mine(template)
+    with pytest.raises(ConsensusError, match="timestamp-too-far-in-future"):
+        chain.accept_block(found)
+
+
+def test_reject_too_many_txs():
+    chain, kp = fresh_chain()
+    template = chain.build_block_template(chain.tip_height + 1, [], kp.address)
+    # Distinct (not duplicate) placeholder txs -- the duplicate-txid check
+    # runs before the too-many-txs check, so these must each have a unique
+    # txid. Signatures are never checked: validate_block_structure() raises
+    # before any transaction is cryptographically validated.
+    for i in range(params.MAX_BLOCK_TXS + 1 - len(template.txs)):
+        template.txs.append(Transaction(
+            inputs=[TxIn(f"{i:064x}", 0)],
+            outputs=[TxOut.to_address(1, crypto.KeyPair.generate().address)],
+        ))
+    assert len(template.txs) == params.MAX_BLOCK_TXS + 1
+    with pytest.raises(ConsensusError, match="too-many-txs"):
+        chain.accept_block(template)  # unmined: structure checks raise first
+
+
+def test_reject_block_too_large():
+    chain, kp = fresh_chain()
+    template = chain.build_block_template(chain.tip_height + 1, [], kp.address)
+    oversized = TxOut(value=1, script={"type": "p2pkh", "hash160": "00" * 20,
+                                        "padding": "x" * (params.MAX_BLOCK_SIZE_BYTES + 1)})
+    template.txs.append(Transaction(inputs=[TxIn("1" * 64, 0)], outputs=[oversized]))
+    assert template.serialized_size() > params.MAX_BLOCK_SIZE_BYTES
+    with pytest.raises(ConsensusError, match="block-too-large"):
+        chain.accept_block(template)  # unmined: structure checks raise first
+
+
 def test_coinbase_maturity_enforced():
     chain, kp = fresh_chain()
     mempool = Mempool(chain)

@@ -25,18 +25,18 @@ auditoría, constituir una entidad legal).
 | Campo | Estado real | Tag |
 |---|---|---|
 | **Nombre** | "SixCoin" — nombre de trabajo usado en el código, commits y documentación. Nunca se registró como marca ni se decidió formalmente como nombre final. | **[PENDIENTE]** decisión de branding |
-| **Ticker** | No hay ningún ticker declarado en el código. (Este documento usa "SXC" solo como marcador de posición en la sección 3; no está reservado en ningún lado.) | **[PENDIENTE]** |
+| **Ticker** | No hay ningún ticker declarado en el código. Propuesta: `SIXC` (ver `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md`) — `SIX` ya está tomado por un activo real no relacionado (SIX Network); `SIXC` no aparece en CoinMarketCap ni CoinGecko al 2026-12-13, señal razonable de disponibilidad, no garantía. No está reservado en ningún lado. | **[PENDIENTE]** tu confirmación |
 | **Suministro máximo** | Tres parametrizaciones **distintas** ahora (ver `docs/EMISSION.md`): `local-dev` (la original, agota en horas), `testnet-v1` (nueva, ≈100,000 monedas, agota en ≈7.6 días — pensada para observar un ciclo de emisión completo en una red real pero todavía solo corrida en esta máquina) y la "propuesta de producción" (`HALVING_INTERVAL=210,000`, bloques de 10 min, ≈21,000,000 monedas) — **recomendada para mainnet, con justificación, en `docs/EMISSION.md` sección 7, pero nunca ejecutada como código de consenso a esa escala**. Ninguna de las tres es la decisión de mainnet. | **[ESTIMADO]** la cifra de producción; **[DEMOSTRADO]** el mecanismo en `local-dev`/`testnet-v1`; **[PENDIENTE]** la decisión de mainnet |
 | **Calendario de emisión** | La función `subsidy_at_height()` es determinista y está probada en sus límites bajo los tres perfiles (`tests/test_emission.py`, `tests/test_network_profiles.py`). El *calendario en años* de mainnet depende de qué parámetros de producción se fijen (ver fila anterior). | **[DEMOSTRADO]** el mecanismo; **[PENDIENTE]** el calendario final de mainnet |
 | **Código fuente** | Existe, en este equipo, en un repositorio Git local. **No está publicado en GitHub ni en ningún host público** — no hay URL que un exchange o un auditor externo pueda abrir. | **[PENDIENTE]** — bloqueador duro, ver sección 4 |
-| **Red** | Dos redes locales distintas: `local-dev` (hasta 3 procesos, `scripts/demo_three_nodes.py`) y `testnet-v1` (2 operadores independientes con wallets y directorios separados, con transferencia y reinicio real de nodo, `scripts/demo_testnet_v1.py`) — **ambas en `127.0.0.1`, en esta misma máquina**. **Nunca existió una red accesible desde una segunda máquina física, ni una mainnet.** | **[DEMOSTRADO]** lo que sí corrió (ambas redes locales); **[PENDIENTE]** cualquier red entre máquinas reales |
+| **Red** | Dos redes locales distintas: `local-dev` (hasta 3 procesos, `scripts/demo_three_nodes.py`) y `testnet-v1` (2 operadores independientes con wallets y directorios separados, con transferencia y reinicio real de nodo, `scripts/demo_testnet_v1.py`) — **ambas en `127.0.0.1`, en esta misma máquina**. **Nunca existió una red accesible desde una segunda máquina física, ni una mainnet.** Un script para la prueba real entre dos máquinas ya existe y se verificó (como dos procesos en loopback) que funciona correctamente (`scripts/cross_machine_test.py`, `docs/CROSS_MACHINE_TEST_PLAN.md`); la corrida real entre dos máquinas sigue pendiente de acceso a una segunda máquina. | **[DEMOSTRADO]** lo que sí corrió (ambas redes locales, y la lógica del script de dos máquinas en loopback); **[PENDIENTE]** la corrida real entre máquinas físicas |
 | **Explorador de bloques** | Construido (`scripts/explorer.py`): estructuralmente de solo lectura (sin ningún manejador de escritura, verificado por inspección en `tests/test_explorer.py`), corrido contra un nodo real local y sirviendo páginas de bloque/dirección por HTTP. **No está publicado ni es alcanzable fuera de esta máquina.** | **[DEMOSTRADO]** el mecanismo; **[PENDIENTE]** publicarlo |
 | **Billetera** | CLI funcional con firma en dos fases (revisión humana antes de firmar — ver `sixcoin/wallet.py`), probada en `tests/test_wallet_security.py`. Ahora puede cifrarse en reposo con passphrase (AES-256-GCM + scrypt, vía la librería mantenida `cryptography`), con migración/respaldo/recuperación probados (`tests/test_wallet_encryption.py`) — el cifrado es opcional, no el default. Sin versión gráfica ni móvil, sin HSM. | **[DEMOSTRADO]** firma y cifrado opcional; **[PENDIENTE]** HSM/hardware wallet, UI |
-| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (479 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
+| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (483 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
 
-Pruebas automatizadas actuales: **479/479 pasan** (`pytest tests/`, corrida el
+Pruebas automatizadas actuales: **483/483 pasan** (`pytest tests/`, corrida el
 2026-12-13, reproducida además en un virtualenv limpio con instalación
-hash-locked) — 76 pruebas distintas más 403 variantes parametrizadas de
+hash-locked) — 80 pruebas distintas más 403 variantes parametrizadas de
 fuzzing con semillas fijas (`random.Random`, sin agregar dependencias
 nuevas) sobre el parser de transacciones/bloques y el parser de mensajes
 P2P, que encontraron y verificaron la corrección de un `RecursionError` no
@@ -50,10 +50,15 @@ validación de `NETWORK_MAGIC` y partición de red con 3 y 5 nodos
 emisión de cada perfil ya existente (`tests/test_emission_immutability.py`),
 persistencia de cadena (`tests/test_persistence.py`), perfiles de red
 (`tests/test_network_profiles.py`), wallet cifrada
-(`tests/test_wallet_encryption.py`) y el explorador de solo lectura
-(`tests/test_explorer.py`). Ver `docs/TEST_RESULTS.md` para el detalle
-histórico, `docs/EXCHANGE_INTEGRATION_GUIDE.md` y
-`docs/TESTNET_V1_GUIDE.md` para las pruebas nuevas.
+(`tests/test_wallet_encryption.py`), el explorador de solo lectura
+(`tests/test_explorer.py`), y cuatro reglas de consenso que antes solo se
+ejercitaban indirectamente -- timestamp inválido (pasado y futuro) y
+bloque/cantidad de transacciones excesiva (`tests/test_consensus.py`). Ver
+`docs/TEST_RESULTS.md` para el detalle histórico,
+`docs/EXCHANGE_INTEGRATION_GUIDE.md` y `docs/TESTNET_V1_GUIDE.md` para las
+pruebas nuevas, y `docs/INDEPENDENT_REVIEW_CHECKLIST.md` para un punto de
+entrada único organizado por área (custodia de claves, consenso y
+emisión, depósitos/retiros, liquidez) pensado para un revisor externo.
 
 ## 2. Requisitos oficiales vigentes (verificados hoy, 2026-12-13)
 
@@ -170,7 +175,10 @@ En orden de qué tan fuera del alcance de este repositorio está cada uno:
    proyecto.
 6. **Market maker / liquidez.** Ninguno de los dos exchanges provee
    liquidez: la espera del proyecto. Sin mercado real, no hay a quién
-   designar como market maker.
+   designar como market maker. Ver `docs/LIQUIDITY_PLAN.md` para las
+   opciones (market maker contratado, uno propio, o ninguno al inicio) y
+   qué tendría que existir antes de cualquiera de las tres -- un plan para
+   evaluar, no un compromiso de liquidez.
 
 Ninguno de estos seis puntos se resuelve escribiendo más código. Son,
 todos, decisiones y recursos que dependen de vos, no de este repositorio.

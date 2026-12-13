@@ -192,13 +192,15 @@ def main() -> int:
     explorer_proc = None
     explorer_log = None
     # Operator A comes up first and is confirmed listening *before* operator
-    # B starts: B's own startup makes one outbound P2P connection attempt to
-    # A (cli.py's cmd_node calls connect_peer exactly once, with no retry),
-    # so A must already be accepting connections or that one attempt fails
-    # and the two nodes never find each other. Starting both at once (the
-    # first version of this script did) races that single attempt against
-    # A's listener coming up and silently leaves them unconnected forever --
-    # a real bug this run caught, not a hypothetical one.
+    # B starts. This used to be required: cli.py's cmd_node made exactly one
+    # outbound connect attempt with no retry, so starting both at once (the
+    # first version of this script did) raced that single attempt against
+    # A's listener coming up and silently left them unconnected forever -- a
+    # real bug this run caught, not a hypothetical one. cmd_node now calls
+    # connect_peer_with_retry() (exponential backoff, see
+    # sixcoin/p2p.py::P2PNode.connect_with_retry and
+    # tests/test_p2p_resilience.py), so this strict ordering is no longer
+    # strictly necessary -- kept anyway as cheap, explicit defense.
     proc_b, log_b = None, None
     proc_a, log_a = start_node("operator-a", op_a, PORT_A, RPC_A, str(genesis_a), "", chain_store_a)
     try:

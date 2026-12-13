@@ -121,8 +121,13 @@ no versionado) para la transcripción completa. **[DEMOSTRADO]**
 - **Dos máquinas físicas reales** (IP distinta, NAT, firewall, latencia de
   internet real). Todo lo de la sección 5 corrió en procesos separados
   **en esta misma máquina**, sobre `127.0.0.1` — una limitación explícita
-  del entorno de esta sesión, no del diseño del protocolo.
-  **[PENDIENTE]**
+  del entorno de esta sesión, no del diseño del protocolo. Un script listo
+  para esa prueba real ya existe (`scripts/cross_machine_test.py` +
+  `scripts/compare_cross_machine_results.py`) y se verificó que su lógica
+  funciona correctamente como dos procesos en loopback — ver
+  `docs/CROSS_MACHINE_TEST_PLAN.md` para qué acceso exacto falta para
+  correrlo de verdad. **[PENDIENTE]** la corrida real entre máquinas
+  físicas.
 - Más de dos operadores independientes a la vez.
 - Cualquier medición de rendimiento bajo carga sostenida, o de tiempo de
   sincronización de un nodo nuevo contra una cadena de tamaño realista

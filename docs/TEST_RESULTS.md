@@ -363,3 +363,74 @@ Detalle de diseño y motivación de cada ítem en `docs/ROADMAP_PENDING.md`.
 `scripts/demo_three_nodes.py` (`local-dev`): `DEMO PASSED` de nuevo tras
 estos cambios. `scripts/demo_testnet_v1.py` (`testnet-v1`, 2 operadores
 reales): re-ejecutada de punta a punta tras estos cambios.
+
+## 12. Ampliación 2026-12-13 (continuación 3): script de prueba entre dos máquinas, 4 reglas de consenso sin test dedicado
+
+Tras el pedido de avanzar hacia mainnet y una cotización real, antes de
+tocar nada de Kraken o del génesis se revisó qué faltaba de lo técnico:
+
+```
+$ python -m pytest tests/ -q
+483 passed in 49.50s
+```
+
+De 479 a 483: se agregaron 4 pruebas a `tests/test_consensus.py` que antes
+no existían -- `test_reject_timestamp_moving_backwards`,
+`test_reject_timestamp_too_far_in_future`, `test_reject_too_many_txs`,
+`test_reject_block_too_large`. Las cuatro reglas ya estaban implementadas
+en `sixcoin/chainstate.py::validate_block_structure` desde antes de esta
+sesión, pero ninguna tenía un test que las apuntara directamente -- se
+notó la ausencia al escribir `docs/INDEPENDENT_REVIEW_CHECKLIST.md` y
+tener que decidir, fila por fila, si cada afirmación era
+**[DEMOSTRADO]** o no. Verificadas en ambos sentidos: se deshabilitó
+temporalmente (reemplazando cada `raise ConsensusError(...)` por `pass`)
+cada una de las cuatro, se confirmó que las 4 pruebas nuevas fallan (cada
+una cae al siguiente chequeo de la cadena, `hash-does-not-meet-target`,
+confirmando que de verdad ejercitan la regla deshabilitada), y se
+restauró el archivo (`git checkout`) confirmando que las 483 pruebas
+vuelven a pasar.
+
+Se construyó además `scripts/cross_machine_test.py` -- el script real
+para correr la prueba entre dos máquinas pendiente desde
+`docs/TESTNET_V1_GUIDE.md` sección 6 -- más
+`scripts/compare_cross_machine_results.py` para verificar los resultados
+de ambos lados. Verificación realizada (ver detalle completo en
+`docs/CROSS_MACHINE_TEST_PLAN.md`):
+
+- Corrida completa como dos procesos reales en loopback: operador A minó a
+  maduración, esperó la conexión de B, envió una transferencia, confirmó
+  el saldo de B desde su propio nodo, reinició su proceso de nodo de
+  verdad y confirmó `tip_height`/`tip_hash` idénticos antes y después, y
+  escribió `result.json`. Operador B se conectó, sincronizó hasta la
+  misma altura y hash, y escribió el suyo.
+- **Bug real encontrado y corregido durante esta verificación**: la
+  primera versión de `operator-b` decidía que había terminado de
+  sincronizar con una heurística de "la altura dejó de cambiar durante
+  N segundos" -- en la corrida real disparó demasiado pronto, cerrando el
+  nodo de B mientras A todavía estaba minando. Corregido reemplazando la
+  heurística por una señal explícita (Enter interactivo, o
+  `--auto-finalize-after` para corridas desatendidas).
+- **Bug real encontrado y corregido**: `genesis_hash_of()` leía el bloque
+  génesis directamente del nivel superior del JSON, pero `genesis-init`
+  en realidad escribe `{"genesis": {...}, "network_profile": ...}` --
+  corregido para leer la clave anidada. Confirmado con el `genesis_hash`
+  real coincidiendo exactamente entre A y B tras la corrección.
+- El camino de comparación con fallo (direcciones que no coinciden) y el
+  camino exitoso (fixture armado a mano para coincidir exactamente) se
+  verificaron ambos contra `compare_cross_machine_results.py`.
+
+Lo que esta verificación demuestra es la lógica de automatización, no las
+condiciones de una red real entre dos máquinas físicas (NAT, firewall,
+latencia real) -- eso sigue **[PENDIENTE]**, documentado con el acceso
+exacto que se necesitaría en `docs/CROSS_MACHINE_TEST_PLAN.md` sección 2.
+
+También se agregaron `docs/LIQUIDITY_PLAN.md` (plan, no un hecho --
+ningún mercado ni market maker existe) y
+`docs/INDEPENDENT_REVIEW_CHECKLIST.md` (punto de entrada único para un
+revisor externo, organizado por custodia de claves, consenso y emisión,
+depósitos/retiros, y liquidez, con puntero directo a cada test). Se
+propuso un ticker (`SIXC`) en `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md` y
+`docs/EXCHANGE_LISTING_STATUS.md`, verificado por búsqueda web contra
+CoinMarketCap/CoinGecko como señal de disponibilidad, no como garantía;
+sigue pendiente de tu confirmación, igual que los parámetros finales de
+mainnet (`docs/EMISSION.md` sección 7).
