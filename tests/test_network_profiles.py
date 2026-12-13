@@ -34,6 +34,26 @@ def test_testnet_v1_profile_is_distinct_from_local_dev():
     assert params.ACTIVE_NETWORK_PROFILE == "testnet-v1"
 
 
+def test_mainnet_profile_is_distinct_from_both_test_profiles():
+    """Mainnet's consensus parameters were confirmed 2026-12-13
+    (docs/EMISSION.md section 7) -- no genesis exists for it yet, but the
+    profile itself must already be as isolated from local-dev/testnet-v1
+    as they are from each other."""
+    params.apply_network_profile("local-dev")
+    local_magic, local_byte = params.NETWORK_MAGIC, params.ADDRESS_VERSION_BYTE
+
+    params.apply_network_profile("testnet-v1")
+    testnet_magic, testnet_byte = params.NETWORK_MAGIC, params.ADDRESS_VERSION_BYTE
+
+    params.apply_network_profile("mainnet")
+    assert params.NETWORK_MAGIC not in (local_magic, testnet_magic)
+    assert params.ADDRESS_VERSION_BYTE not in (local_byte, testnet_byte)
+    assert params.HALVING_INTERVAL == 210_000
+    assert params.INITIAL_SUBSIDY == 50 * params.COIN
+    assert params.TARGET_BLOCK_TIME_SECONDS == 600
+    assert params.ACTIVE_NETWORK_PROFILE == "mainnet"
+
+
 def test_address_generated_under_one_profile_rejected_under_another():
     params.apply_network_profile("testnet-v1")
     testnet_address = crypto.KeyPair.generate().address  # stamped with testnet-v1's version byte

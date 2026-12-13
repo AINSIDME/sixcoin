@@ -208,18 +208,40 @@ sea en sí mismo una ventaja técnica, sino por tres razones concretas:
    todavía (ver `docs/ROADMAP_PENDING.md`). Partir del valor de Bitcoin es
    la opción que menos supuestos no verificados introduce.
 
-**Esto es una recomendación, no una decisión tomada.** El máximo y el
-calendario definitivos de mainnet — y, con ellos, `NETWORK_MAGIC`,
-`ADDRESS_VERSION_BYTE`, `INITIAL_DIFFICULTY_BITS` (que depende del hashrate
-real que la red termine teniendo, no de una suposición de laboratorio) y el
-timestamp de génesis — **requieren tu decisión explícita** antes de que
-exista ningún código con un perfil `"mainnet"`. Nada en este repositorio
-define ese perfil hoy. Una vez lanzado, cambiar `HALVING_INTERVAL` o el
-máximo sería un cambio de consenso incompatible con la cadena ya existente
-(un hard fork) — y hoy no existe un mecanismo de activación de cambios de
-consenso (ver `docs/ROADMAP_PENDING.md`, sección de gobernanza), así que
-esa decisión, una vez tomada y lanzada, es efectivamente irreversible con
-las herramientas actuales.
+**Actualización 2026-12-13: confirmada.** Confirmaste esta propuesta
+(`HALVING_INTERVAL=210,000`, bloques de 10 min, subsidio inicial 50 coins,
+máximo ≈20,999,999.9769 coins) y el ticker `SIXC`. El perfil `"mainnet"`
+ya existe en `sixcoin/params.py::NETWORK_PROFILES` con estos parámetros
+exactos — **[DEMOSTRADO]** `tests/test_network_profiles.py::test_mainnet_profile_is_distinct_from_both_test_profiles`
+y `tests/test_emission_immutability.py` (que ahora también pinea
+`"mainnet"`, igual que a `local-dev`/`testnet-v1`, contra un cambio
+accidental futuro).
+
+Dos cosas siguen explícitamente sin decidir, a propósito, y no están
+implicadas por lo anterior:
+- **`INITIAL_DIFFICULTY_BITS`** en el perfil `"mainnet"` es un *placeholder*
+  (mismo orden de magnitud que `testnet-v1`), no una medición — depende del
+  hashrate real de la red, que no puede existir antes de que la red exista.
+  Requiere recalibrarse con `scripts/calibrate_mining.py` contra hardware
+  de minado real antes de un lanzamiento honesto.
+- **El timestamp de génesis** (`genesis_timestamp` en el perfil) es la
+  fecha en que confirmaste estos parámetros, no necesariamente la fecha de
+  lanzamiento — se puede (y probablemente deba) fijar con un timestamp real
+  al momento del lanzamiento efectivo.
+- **Definir el perfil en código es reversible** (es configuración, nada
+  minó todavía contra él). **Correr `genesis-init --network-profile
+  mainnet` y distribuir el `genesis.json` resultante es el acto real e
+  irreversible de lanzamiento, y eso NO se hizo** — sigue sujeto a tu
+  aprobación explícita por separado, igual que la publicación del código y
+  cualquier despliegue público (ninguno de los cuales existe todavía, así
+  que lanzar mainnet hoy no tendría a quién más sumarse).
+
+Una vez que exista un genesis real y distribuido, cambiar `HALVING_INTERVAL`
+o el máximo sería un cambio de consenso incompatible con la cadena ya
+existente (un hard fork) — y hoy no existe un mecanismo de activación de
+cambios de consenso (ver `docs/ROADMAP_PENDING.md`, sección de
+gobernanza), así que esa decisión, una vez tomada el genesis lanzado, sería
+efectivamente irreversible con las herramientas actuales.
 
 ### Por qué `testnet-v1` usa un tercer juego de números, a propósito
 

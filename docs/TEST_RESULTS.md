@@ -432,5 +432,57 @@ depósitos/retiros, y liquidez, con puntero directo a cada test). Se
 propuso un ticker (`SIXC`) en `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md` y
 `docs/EXCHANGE_LISTING_STATUS.md`, verificado por búsqueda web contra
 CoinMarketCap/CoinGecko como señal de disponibilidad, no como garantía;
-sigue pendiente de tu confirmación, igual que los parámetros finales de
-mainnet (`docs/EMISSION.md` sección 7).
+en ese momento seguía pendiente de tu confirmación, igual que los
+parámetros finales de mainnet (`docs/EMISSION.md` sección 7) -- ver
+sección 13 para la confirmación real.
+
+## 13. Ampliación 2026-12-13 (continuación 4): mainnet confirmado, perfil agregado al código
+
+Confirmaste, vía pregunta directa: (a) la propuesta de parámetros de
+mainnet tal cual (`HALVING_INTERVAL=210_000`, bloques de 10 min, subsidio
+inicial 50 monedas, máximo ≈20,999,999.9769 monedas), (b) el ticker
+`SIXC`, y (c) que para la prueba entre dos máquinas vos corrés el lado de
+operador B en tu propia segunda máquina y me pasás el `result.json`
+resultante, en vez de darme acceso remoto directo.
+
+Con eso confirmado -- y solo con eso confirmado -- se agregó el perfil
+`"mainnet"` a `sixcoin/params.py::NETWORK_PROFILES`, con los parámetros
+exactos recién confirmados y `ADDRESS_VERSION_BYTE=0x1E` (distinto de
+`local-dev` y `testnet-v1`, y deliberadamente no igual al `0x00` de
+Bitcoin, seguiendo la convención ya existente del proyecto). El cómputo
+del suministro total (`python -c "..."`) dio exactamente
+`20999999.9769` monedas, coincidiendo con la cifra de
+`docs/EMISSION.md` sección 7. `INITIAL_DIFFICULTY_BITS=21` quedó marcado
+explícitamente como **placeholder** -- no hay hashrate real de mainnet
+porque mainnet no existe todavía; requiere recalibrarse con
+`scripts/calibrate_mining.py` antes de un lanzamiento honesto.
+
+Se agregó el perfil `"mainnet"` a las constantes esperadas de
+`tests/test_emission_immutability.py`, y un test nuevo,
+`test_mainnet_profile_is_distinct_from_both_test_profiles`, a
+`tests/test_network_profiles.py`. Verificado en ambos sentidos: se
+rompió temporalmente `HALVING_INTERVAL` (vía `Edit`, no `git checkout`,
+porque el archivo tenía otros cambios reales sin commitear que no se
+querían descartar), se confirmó que exactamente los tests esperados
+fallan, y se restauró el valor correcto con otro `Edit`. Suite completa:
+
+```
+$ python -m pytest tests/ -q
+484 passed in 43.10s
+```
+
+483 -> 484: la única prueba nueva es la de distinción del perfil
+`mainnet` (80 -> 81 pruebas distintas; las 403 variantes de fuzzing no
+cambiaron). Se actualizó `docs/EMISSION.md` sección 7 para reflejar la
+confirmación, y se propagó la misma actualización (ticker confirmado,
+parámetros de mainnet confirmados y ya en código, conteo de 484 pruebas)
+a `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md`, `docs/EXCHANGE_LISTING_STATUS.md`,
+`README.md` y `docs/INDEPENDENT_REVIEW_CHECKLIST.md`.
+
+Importante lo que esto NO es: definir el perfil en código es reversible
+(nada minó todavía contra él). Correr
+`genesis-init --network-profile mainnet` de verdad y distribuir el
+`genesis.json` resultante es el acto real, efectivamente irreversible,
+de lanzamiento -- y eso deliberadamente no se hizo. Sigue sujeto, igual
+que la publicación del código, el despliegue público y el envío de la
+solicitud a Kraken, a tu aprobación explícita y separada.

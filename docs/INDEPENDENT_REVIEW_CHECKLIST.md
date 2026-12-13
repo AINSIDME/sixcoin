@@ -65,7 +65,7 @@ no técnicas.
 ## 5. Cómo correr todo lo anterior, de una
 
 ```bash
-python -m pytest tests/ -v          # 483 pruebas (80 distintas + 403 variantes de fuzzing)
+python -m pytest tests/ -v          # 484 pruebas (81 distintas + 403 variantes de fuzzing)
 python scripts/demo_three_nodes.py  # demo real de 3 nodos, local-dev
 python scripts/demo_testnet_v1.py   # demo real de 2 operadores, testnet-v1
 ```

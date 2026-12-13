@@ -13,10 +13,21 @@ by manual local iteration (never by the unit test suite, which overrides
 individual constants per-test via monkeypatch instead of switching
 profiles). "testnet-v1" is a *separate, documented* parameter set for
 SixCoin's first public testnet -- distinct from both local-dev and from
-any eventual mainnet proposal (docs/EMISSION.md section 2), so that no
-one parameter set is accidentally mistaken for a production decision.
-Selecting mainnet's final max supply and emission schedule is explicitly
-NOT done here: see docs/EMISSION.md section 7.
+mainnet (docs/EMISSION.md section 2), so that no one parameter set is
+accidentally mistaken for a production decision.
+
+"mainnet" exists as a named profile with its consensus parameters
+confirmed (2026-12-13, docs/EMISSION.md section 7: max supply, halving
+interval, block time, initial subsidy) -- but no genesis for it has been
+created, let alone distributed. Defining this profile in code is
+reversible (it is configuration, nothing has mined against it); actually
+running `genesis-init --network-profile mainnet` and distributing the
+resulting genesis.json is the real, effectively-irreversible launch act,
+and that has deliberately NOT been done. `INITIAL_DIFFICULTY_BITS` for
+this profile is an explicit placeholder, not a decision: a real value
+depends on actual network hashrate that cannot exist before launch (see
+the profile's own comment below) and must be recalibrated with
+scripts/calibrate_mining.py against real mining hardware first.
 """
 
 NETWORK_MAGIC = "sixcoin-local-testnet-1"  # included in every signature's sighash
@@ -135,6 +146,38 @@ NETWORK_PROFILES: dict[str, dict] = {
         "initial_difficulty_bits": 21,
         "coinbase_maturity": 10,
         "address_version_byte": 0x7A,
+    },
+    # Mainnet. Parameters confirmed by the project owner on 2026-12-13
+    # (docs/EMISSION.md section 7: ~21,000,000 max supply, Bitcoin-equivalent
+    # 210,000-block halving interval and 10-minute block time, chosen for the
+    # three reasons given there -- not because copying Bitcoin's order of
+    # magnitude is itself a technical advantage). Ticker: SIXC (confirmed the
+    # same day; not used anywhere in this module, it has no code meaning).
+    #
+    # What is explicitly NOT decided by this entry existing:
+    #   - genesis_timestamp below is the date these parameters were
+    #     confirmed, not a launch date -- pick a real one (and consider
+    #     regenerating with it) at actual launch time, since the genesis
+    #     hash depends on it.
+    #   - initial_difficulty_bits is a placeholder (same order of magnitude
+    #     as testnet-v1's own calibrated value), not a measured result --
+    #     real mainnet hashrate cannot exist before mainnet exists. Running
+    #     scripts/calibrate_mining.py against real mining hardware and
+    #     recalibrating this value is required before an honest launch.
+    #   - No genesis.json for this profile has been created or distributed.
+    #     Defining the profile is reversible; running genesis-init under it
+    #     and distributing the result is the real launch act, and that is a
+    #     separate decision, not implied by this entry.
+    "mainnet": {
+        "network_magic": "sixcoin-mainnet",
+        "genesis_timestamp": 1797120000,  # 2026-12-13T00:00:00Z -- confirmation date, not necessarily launch date
+        "initial_subsidy": 50 * COIN,
+        "halving_interval": 210_000,
+        "target_block_time_seconds": 600,
+        "retarget_interval": 2016,
+        "initial_difficulty_bits": 21,  # PLACEHOLDER -- see module docstring and comment above
+        "coinbase_maturity": 100,
+        "address_version_byte": 0x1E,
     },
 }
 

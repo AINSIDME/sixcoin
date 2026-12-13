@@ -2,8 +2,10 @@
 docs/EMISSION.md, the rule that no code change may increase an existing
 network profile's maximum supply.
 
-Once real nodes exist running a given profile (even just "local-dev" and
-"testnet-v1" in this prototype), changing its INITIAL_SUBSIDY or
+Once a profile's parameters are a deliberate decision rather than a draft
+(even just "local-dev" and "testnet-v1" in this prototype, and now
+"mainnet" too -- confirmed 2026-12-13, no genesis created yet), changing
+its INITIAL_SUBSIDY or
 HALVING_INTERVAL retroactively is a consensus-breaking hard fork, not an
 ordinary edit -- there is no activation mechanism (docs/ROADMAP_PENDING.md,
 "Actualizaciones de consenso / gobernanza") that could roll such a change
@@ -37,6 +39,18 @@ EXPECTED = {
         "halving_interval": 1000,
         "address_version_byte": 0x7A,
         "total_supply": 9_999_999_989_000,  # == 99,999.99989 coins
+    },
+    # Mainnet: parameters confirmed by the project owner on 2026-12-13
+    # (docs/EMISSION.md section 7). Pinned here like the others the moment
+    # they stopped being a proposal -- no genesis has been created under
+    # this profile yet, but the parameters themselves are now a deliberate
+    # decision, not a draft that's fine to drift.
+    "mainnet": {
+        "network_magic": "sixcoin-mainnet",
+        "initial_subsidy": 50 * params.COIN,
+        "halving_interval": 210_000,
+        "address_version_byte": 0x1E,
+        "total_supply": 2_099_999_997_690_000,  # == 20,999,999.9769 coins
     },
 }
 

@@ -14,7 +14,7 @@ siquiera una red pública de prueba.
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install --require-hashes -r requirements.txt -r requirements-dev.txt
-.venv\Scripts\python -m pytest tests/ -v        # 483 pruebas (80 distintas + 403 variantes
+.venv\Scripts\python -m pytest tests/ -v        # 484 pruebas (81 distintas + 403 variantes
                                                    # parametrizadas de fuzzing con semillas fijas), ~30-40 segundos
 .venv\Scripts\python scripts\demo_three_nodes.py  # demo real de 3 nodos (local-dev), de punta a punta
 .venv\Scripts\python scripts\demo_testnet_v1.py   # demo real de 2 operadores independientes (testnet-v1),
@@ -56,7 +56,7 @@ sixcoin/
   exchange_integration.py  # Detección de depósitos y confirmaciones, para integradores
   cli.py          # `python -m sixcoin.cli ...`
 
-tests/            # 483 pruebas automatizadas (pytest, incluye fuzzing parametrizado) -- ver docs/TEST_RESULTS.md
+tests/            # 484 pruebas automatizadas (pytest, incluye fuzzing parametrizado) -- ver docs/TEST_RESULTS.md
 scripts/          # Demos de 3 nodos y de testnet-v1, explorador de solo lectura, SBOM, verificación de release
 docs/             # Los 9 documentos de la tabla de arriba
 ```
