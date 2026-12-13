@@ -32,16 +32,27 @@ auditoría, constituir una entidad legal).
 | **Red** | Dos redes locales distintas: `local-dev` (hasta 3 procesos, `scripts/demo_three_nodes.py`) y `testnet-v1` (2 operadores independientes con wallets y directorios separados, con transferencia y reinicio real de nodo, `scripts/demo_testnet_v1.py`) — **ambas en `127.0.0.1`, en esta misma máquina**. **Nunca existió una red accesible desde una segunda máquina física, ni una mainnet.** | **[DEMOSTRADO]** lo que sí corrió (ambas redes locales); **[PENDIENTE]** cualquier red entre máquinas reales |
 | **Explorador de bloques** | Construido (`scripts/explorer.py`): estructuralmente de solo lectura (sin ningún manejador de escritura, verificado por inspección en `tests/test_explorer.py`), corrido contra un nodo real local y sirviendo páginas de bloque/dirección por HTTP. **No está publicado ni es alcanzable fuera de esta máquina.** | **[DEMOSTRADO]** el mecanismo; **[PENDIENTE]** publicarlo |
 | **Billetera** | CLI funcional con firma en dos fases (revisión humana antes de firmar — ver `sixcoin/wallet.py`), probada en `tests/test_wallet_security.py`. Ahora puede cifrarse en reposo con passphrase (AES-256-GCM + scrypt, vía la librería mantenida `cryptography`), con migración/respaldo/recuperación probados (`tests/test_wallet_encryption.py`) — el cifrado es opcional, no el default. Sin versión gráfica ni móvil, sin HSM. | **[DEMOSTRADO]** firma y cifrado opcional; **[PENDIENTE]** HSM/hardware wallet, UI |
-| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (71 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
+| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (479 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
 
-Pruebas automatizadas actuales: **71/71 pasan** (`pytest tests/`, corrida el
+Pruebas automatizadas actuales: **479/479 pasan** (`pytest tests/`, corrida el
 2026-12-13, reproducida además en un virtualenv limpio con instalación
-hash-locked), incluyendo integración para exchanges
-(`tests/test_exchange_integration.py`), persistencia de cadena
-(`tests/test_persistence.py`), perfiles de red (`tests/test_network_profiles.py`),
-wallet cifrada (`tests/test_wallet_encryption.py`) y el explorador de solo
-lectura (`tests/test_explorer.py`). Ver `docs/TEST_RESULTS.md` para el
-detalle histórico, `docs/EXCHANGE_INTEGRATION_GUIDE.md` y
+hash-locked) — 76 pruebas distintas más 403 variantes parametrizadas de
+fuzzing con semillas fijas (`random.Random`, sin agregar dependencias
+nuevas) sobre el parser de transacciones/bloques y el parser de mensajes
+P2P, que encontraron y verificaron la corrección de un `RecursionError` no
+capturado ante JSON profundamente anidado
+(`tests/test_fuzz_parsers.py`). Incluye además integración para exchanges
+(`tests/test_exchange_integration.py`), un escenario adversarial de doble
+gasto vía reorg coordinada sobre P2P real
+(`tests/test_adversarial_reorg.py`), reintento de conexión P2P,
+validación de `NETWORK_MAGIC` y partición de red con 3 y 5 nodos
+(`tests/test_p2p_resilience.py`), inmutabilidad de los parámetros de
+emisión de cada perfil ya existente (`tests/test_emission_immutability.py`),
+persistencia de cadena (`tests/test_persistence.py`), perfiles de red
+(`tests/test_network_profiles.py`), wallet cifrada
+(`tests/test_wallet_encryption.py`) y el explorador de solo lectura
+(`tests/test_explorer.py`). Ver `docs/TEST_RESULTS.md` para el detalle
+histórico, `docs/EXCHANGE_INTEGRATION_GUIDE.md` y
 `docs/TESTNET_V1_GUIDE.md` para las pruebas nuevas.
 
 ## 2. Requisitos oficiales vigentes (verificados hoy, 2026-12-13)

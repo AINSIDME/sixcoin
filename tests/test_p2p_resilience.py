@@ -182,3 +182,81 @@ def test_partition_then_reconnect_converges_with_conserved_emission():
         node_a.stop()
         node_b.stop()
         node_c.stop()
+
+
+def test_asymmetric_five_node_partition_heals_through_a_single_bridge():
+    """Extends the 3-node case to 5 nodes split into two unequal groups
+    (3 vs 2) joined only by a single bridge link -- closer to a real
+    network split, where one WAN link going down can separate two whole
+    clusters that stay internally connected to each other the whole time.
+    """
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+
+    majority = [_new_node(f"m{i}", genesis) for i in range(3)]
+    minority = [_new_node(f"n{i}", genesis) for i in range(2)]
+    all_nodes = majority + minority
+    try:
+        m1, m2, m3 = majority
+        n1, n2 = minority
+        assert m2.connect_peer(m1.p2p.host, m1.p2p.port) is not None
+        assert m3.connect_peer(m2.p2p.host, m2.p2p.port) is not None
+        assert n2.connect_peer(n1.p2p.host, n1.p2p.port) is not None
+        bridge = n1.connect_peer(m1.p2p.host, m1.p2p.port)
+        assert bridge is not None
+
+        m1.mine_blocks(2, kp.address)
+
+        def all_synced_at(height):
+            heights = [n.chain.tip_height for n in all_nodes]
+            hashes = [n.chain.tip_hash for n in all_nodes]
+            return heights == [height] * 5 and len(set(hashes)) == 1
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline and not all_synced_at(2):
+            time.sleep(0.1)
+        assert all_synced_at(2)
+
+        # Sever the one bridge between the two clusters.
+        bridge.close("simulated partition")
+
+        def bridge_down():
+            return len(n1.p2p.peers) == 1 and len(m1.p2p.peers) == 1  # each lost only the bridge
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline and not bridge_down():
+            time.sleep(0.1)
+        assert bridge_down()
+
+        maj_kp = crypto.KeyPair.generate()
+        min_kp = crypto.KeyPair.generate()
+        m1.mine_blocks(5, maj_kp.address)
+        n1.mine_blocks(2, min_kp.address)
+
+        deadline = time.time() + 5.0
+        while time.time() < deadline and not (m2.chain.tip_height == 7 and n2.chain.tip_height == 4):
+            time.sleep(0.1)
+        assert m1.chain.tip_height == m2.chain.tip_height == m3.chain.tip_height == 7
+        assert n1.chain.tip_height == n2.chain.tip_height == 4
+        assert m1.chain.tip_hash != n1.chain.tip_hash
+
+        # Heal: reconnect the bridge.
+        assert n1.connect_peer(m1.p2p.host, m1.p2p.port) is not None
+
+        deadline = time.time() + 10.0
+        while time.time() < deadline and not all_synced_at(7):
+            time.sleep(0.1)
+        assert all_synced_at(7), [n.chain.tip_height for n in all_nodes]
+
+        h160_majority = crypto.address_to_hash160(maj_kp.address).hex()
+        h160_minority = crypto.address_to_hash160(min_kp.address).hex()
+        expected_total = sum(params.subsidy_at_height(h) for h in range(m1.chain.tip_height + 1))
+        for node in all_nodes:
+            assert node.chain.utxo.balance_of_address(h160_majority) == 5 * params.subsidy_at_height(3)
+            assert node.chain.utxo.balance_of_address(h160_minority) == 0
+            actual_total = sum(e.value for e in node.chain.utxo.snapshot().values())
+            assert actual_total == expected_total
+    finally:
+        for node in all_nodes:
+            node.stop()

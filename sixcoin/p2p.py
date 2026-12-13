@@ -114,6 +114,19 @@ class Peer:
                         msg = json.loads(line.decode("utf-8"))
                     except (UnicodeDecodeError, json.JSONDecodeError):
                         continue  # malformed message: ignored, not fatal
+                    except RecursionError:
+                        # json.loads() is recursive-descent: a message built from
+                        # deeply nested arrays/objects (e.g. "[[[[...]]]]" tens of
+                        # thousands deep, well under MAX_MESSAGE_BYTES) blows the
+                        # interpreter's recursion limit instead of raising
+                        # JSONDecodeError. Found by actually sending one: it killed
+                        # this thread with an uncaught traceback instead of being
+                        # silently ignored like any other malformed message (the
+                        # node itself survived -- each peer has its own thread --
+                        # but that one peer's connection died noisily and without
+                        # the usual disconnect bookkeeping). Treated the same as
+                        # any other unparseable line.
+                        continue
                     if not isinstance(msg, dict) or "t" not in msg:
                         continue
                     try:

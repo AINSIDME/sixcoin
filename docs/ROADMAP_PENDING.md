@@ -173,22 +173,67 @@ autor, no una afirmación implícita de que está cubierto.
 
 ## Pruebas no ejecutadas en esta fase
 - Rendimiento bajo carga sostenida con múltiples perfiles de ancho de banda
-  de nodo (sección 2 del pedido de escalabilidad).
+  de nodo (sección 2 del pedido de escalabilidad). Sigue **[PENDIENTE]**.
 - Partición de red con **exactamente 3 nodos** (minoría de 1 contra mayoría
   de 2, reconexión, reorg de 4 bloques) está **[DEMOSTRADO]** en
   `tests/test_p2p_resilience.py::test_partition_then_reconnect_converges_with_conserved_emission`
   — los 3 nodos convergen en el mismo hash de tip, el mismo saldo, y la
   emisión total circulante (suma de todos los UTXOs) coincide exactamente
   con `subsidy_at_height()` sumada hasta la altura final, probando que el
-  reorg no perdió ni duplicó monedas. Sigue **[PENDIENTE]**: particiones
-  con más de 3 nodos, particiones asimétricas (más de dos grupos a la
-  vez), y particiones sostenidas por tiempos largos con tráfico real de
-  transacciones concurrente.
-- Reorganizaciones profundas (>4 bloques) o adversariales coordinadas (la
-  partición de arriba ejercita una reorg real de 4 bloques vía P2P, pero
-  no un escenario adversarial deliberado — p. ej. minería egoísta o un
-  intento de doble gasto cronometrado).
-- Fuzzing del parser de mensajes P2P y del parser JSON de transacciones/bloques.
+  reorg no perdió ni duplicó monedas.
+- Partición **asimétrica de 5 nodos**, unida por un único enlace puente
+  (`m1-m2-m3` mayoritario y `n1-n2` minoritario, conectados solo por
+  `n1→m1`), con el puente cortado, cada lado minando su propia rama, y el
+  puente restaurado, también está **[DEMOSTRADO]** en
+  `tests/test_p2p_resilience.py::test_asymmetric_five_node_partition_heals_through_a_single_bridge`
+  — los 5 nodos convergen igual, con los mismos chequeos de saldo y
+  conservación de emisión. Sigue **[PENDIENTE]**: particiones con más de
+  dos grupos simultáneos, y particiones sostenidas por tiempos largos con
+  tráfico real de transacciones concurrente.
+- Reorganización adversarial coordinada (minería egoísta / doble gasto
+  cronometrado) está **[DEMOSTRADO]** en
+  `tests/test_adversarial_reorg.py::test_attacker_reorgs_away_a_shallow_deposit_via_real_p2p_reveal`
+  — a diferencia de
+  `tests/test_exchange_integration.py::test_reorg_can_remove_a_shallow_deposit`
+  (que arma la rama competidora llamando directamente a un solo objeto
+  `Blockchain`), este test usa dos objetos `Node` P2P reales: el atacante
+  confirma públicamente un depósito a 1 confirmación mientras ya tenía
+  preparada, en secreto, una rama más larga desde el mismo punto de
+  bifurcación que gasta el mismo UTXO hacia una dirección propia; al
+  revelar solo el hash del nuevo tip vía `inv_block`, el nodo de la
+  "casa de cambio" lo pide, descubre que es huérfano, y camina la cadena
+  hacia atrás bloque por bloque (el mismo mecanismo que resuelve un bloque
+  tardío cualquiera) hasta reorganizarse sobre la rama del atacante. El
+  mismo test confirma, a continuación, que un segundo depósito honesto
+  confirmado a 3 bloques de profundidad —ya sin ventaja privada que el
+  atacante pueda ejercer— no se ve afectado: el riesgo es específico a
+  confirmar antes de superar la ventaja privada real de un atacante, no
+  una afirmación general de que las confirmaciones no sirven. Sigue
+  **[PENDIENTE]**: minería egoísta sostenida contra un atacante con poder
+  de cómputo medido explícitamente como fracción del total de la red (acá
+  el "poder" del atacante es simplemente "tuvo 2 bloques preparados de
+  antemano", no una tasa de hash relativa).
+- Fuzzing del parser de mensajes P2P y del parser JSON de
+  transacciones/bloques está **[DEMOSTRADO]** en
+  `tests/test_fuzz_parsers.py` (datos aleatorios con semillas fijas de
+  `random.Random`, sin agregar `hypothesis` como dependencia nueva) —
+  encontró un bug real: `json.loads()` es de descenso recursivo y lanza
+  `RecursionError` (no `json.JSONDecodeError`) ante JSON profundamente
+  anidado bien por debajo de `MAX_MESSAGE_BYTES`, lo que mataba el hilo
+  `_recv_loop` de ese peer con una traza no capturada en
+  `sixcoin/p2p.py::Peer._recv_loop`. Corregido agregando
+  `except RecursionError: continue` junto a la excepción ya existente;
+  verificado reproduciendo el bug de forma aislada antes y después de la
+  corrección, y confirmando que el test de regresión falla sin ella.
+- Mecanizar como test la regla "ningún cambio puede aumentar la emisión
+  máxima de un perfil de red ya existente" está **[DEMOSTRADO]** en
+  `tests/test_emission_immutability.py` — fija como constantes exactas los
+  parámetros (`network_magic`, `initial_subsidy`, `halving_interval`,
+  `address_version_byte`) y el suministro total de cada perfil existente
+  (`local-dev`, `testnet-v1`), y lo cruza además contra la función viva
+  `subsidy_at_height()`, no solo contra el diccionario estático — un
+  cambio accidental en `sixcoin/params.py::NETWORK_PROFILES` para un
+  perfil ya existente ahora rompe la suite en vez de pasar en silencio.
 - Cualquier medición de descentralización real (solo tiene sentido con
   operadores independientes en una red pública).
 

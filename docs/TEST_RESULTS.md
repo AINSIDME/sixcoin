@@ -312,3 +312,54 @@ de 5 coins confirmada en altura 13, saldo de B igual en ambos nodos, reinicio
 real del proceso de A con `tip_height` idéntico antes/después, explorador de
 solo lectura sirviendo datos correctos. `scripts/demo_three_nodes.py`
 (`local-dev`) también se re-confirmó: `DEMO PASSED`.
+
+## 11. Ampliación 2026-12-13 (continuación 2): partición asimétrica de 5 nodos, reorg adversarial vía P2P real, fuzzing, inmutabilidad de emisión
+
+Suite completa tras agregar tres archivos de prueba más y extender uno existente:
+
+```
+$ python -m pytest tests/ -q
+479 passed in 33.61s
+```
+
+De esas 479, 403 son variantes parametrizadas con semillas fijas de las
+dos funciones de fuzzing en `test_fuzz_parsers.py` (200 + 200 variantes de
+`Transaction.from_dict`/`Block.from_dict` más 3 pruebas no parametrizadas
+del mismo archivo); las 76 restantes son pruebas distintas.
+
+| Archivo | Pruebas | Qué demuestra |
+|---|---:|---|
+| `test_p2p_resilience.py` (extendido) | 4 | Suma a lo ya existente una partición **asimétrica de 5 nodos** unidos por un único enlace puente (`m1-m2-m3` mayoritario, `n1-n2` minoritario, solo `n1→m1` los conecta): cortar el puente, minar en ambos lados con alturas distintas, reconectar, y converger los 5 en el mismo tip/saldo/emisión total — generalización del caso de 3 nodos a una topología donde la reconexión depende de un solo enlace, no de una malla completa |
+| `test_emission_immutability.py` | 3 | Fija como constantes exactas los parámetros (`network_magic`, `initial_subsidy`, `halving_interval`, `address_version_byte`) y el suministro máximo total de cada perfil de red ya existente, cruzados además contra la función viva `subsidy_at_height()` — un cambio accidental a un perfil existente en `params.py` rompe la suite en vez de pasar en silencio |
+| `test_fuzz_parsers.py` | 403 | Datos aleatorios con semilla fija (`random.Random`, sin agregar `hypothesis` como dependencia nueva) contra `Transaction.from_dict`, `Block.from_dict`, y el parser de mensajes P2P en vivo contra un `P2PNode` real — encontró un bug real: `json.loads()` es de descenso recursivo y lanza `RecursionError` (no `json.JSONDecodeError`) ante JSON profundamente anidado muy por debajo de `MAX_MESSAGE_BYTES`, lo que mataba el hilo `_recv_loop` de ese peer con una traza no capturada. Corregido con `except RecursionError: continue` en `sixcoin/p2p.py::Peer._recv_loop` |
+| `test_adversarial_reorg.py` | 1 | Doble gasto vía reorg deliberada sobre **dos objetos `Node` P2P reales** (no un solo `Blockchain` manipulado directamente, a diferencia de `test_exchange_integration.py::test_reorg_can_remove_a_shallow_deposit`): el atacante confirma públicamente un depósito a 1 confirmación mientras ya tenía lista en secreto una rama más larga desde el mismo punto de bifurcación que gasta el mismo UTXO hacia una dirección propia; revela solo el hash del nuevo tip vía `inv_block`, la "casa de cambio" lo pide, descubre que es huérfano, camina la cadena hacia atrás bloque por bloque hasta el ancestro común, y se reorganiza — el depósito desaparece y el saldo del atacante aparece en su lugar, con la emisión total intacta. El mismo test confirma que un segundo depósito honesto a 3 confirmaciones, ya sin ventaja privada que el atacante pueda ejercer, no se ve afectado |
+
+Verificación bidireccional aplicada a cada corrección/prueba nueva:
+
+- El bug de `RecursionError` se reprodujo de forma aislada con un script
+  standalone (traza real impresa antes de la corrección, comportamiento
+  limpio después), y se confirmó que el test de regresión falla si se
+  renombra temporalmente la excepción capturada.
+- El test de reorg adversarial se confirmó que falla
+  (`exchange never reached tip ...`, el nodo de la "casa de cambio" se
+  queda en la rama pública) si se comenta la línea que revela la rama
+  privada vía `inv_block`, y pasa de nuevo al restaurarla.
+- Durante el desarrollo del test de reorg adversarial se encontró y
+  corrigió un error de construcción del propio test (no del código bajo
+  prueba): los dos bloques de la rama privada se armaron con timestamps
+  relativos al punto de bifurcación (+1, +2 segundos) en vez de con el
+  reloj real; como el resto de la prueba corre en menos de un segundo, el
+  siguiente bloque minado honestamente (con `timestamp=int(time.time())`,
+  igual que en producción) terminaba antes que esos timestamps
+  artificialmente adelantados, y la regla de consenso "el timestamp no
+  puede retroceder" (`sixcoin/chainstate.py`, `ConsensusError("timestamp-too-old")`)
+  lo rechazaba una y otra vez. Corregido usando `max(int(time.time()), ...)`
+  para los timestamps de la rama privada, igual que usa el resto del nodo.
+
+Detalle de diseño y motivación de cada ítem en `docs/ROADMAP_PENDING.md`.
+
+### Demos re-verificadas con todo lo anterior aplicado
+
+`scripts/demo_three_nodes.py` (`local-dev`): `DEMO PASSED` de nuevo tras
+estos cambios. `scripts/demo_testnet_v1.py` (`testnet-v1`, 2 operadores
+reales): re-ejecutada de punta a punta tras estos cambios.
