@@ -1,9 +1,16 @@
 # Runtime dependencies, pinned and hash-locked for reproducible installs.
-# Verified 2026-12-13 against PyPI; both wheels are self-contained (zero
-# further transitive dependencies -- see docs/TEST_RESULTS.md). Install with:
+# Verified 2026-12-13 against PyPI; coincurve and pqcrypto are
+# self-contained -- see docs/TEST_RESULTS.md. cryptography (added this
+# revision, for sixcoin/wallet.py's passphrase-encrypted wallet format)
+# pulls in cffi/pycparser, so those two are pinned here too: pip's
+# --require-hashes mode requires a hash for every package in the
+# dependency tree, not just the ones imported directly. Install with:
 #   pip install --require-hashes -r requirements.txt
 # which refuses to install anything whose downloaded bytes don't match the
 # hash recorded here -- the mechanism docs/THREAT_MODEL.md section 6 refers
 # to as mitigating a compromised PyPI package.
 coincurve==21.0.0 --hash=sha256:5dd7b66b83b143f3ad3861a68fc0279167a0bae44fe3931547400b7a200e90b1
 pqcrypto==1.0.0 --hash=sha256:d65d0fdbd2bfcfd80193d1d499142e63dd8ea6a072e1dc68b1b36fd49f9fdc8f
+cryptography==51.0.1 --hash=sha256:4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854
+cffi==2.1.1 --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
+pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e

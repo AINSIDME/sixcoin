@@ -14,8 +14,10 @@ siquiera una red pública de prueba.
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install --require-hashes -r requirements.txt -r requirements-dev.txt
-.venv\Scripts\python -m pytest tests/ -v        # 40 pruebas, ~4 segundos
-.venv\Scripts\python scripts\demo_three_nodes.py  # demo real de 3 nodos, de punta a punta
+.venv\Scripts\python -m pytest tests/ -v        # 67 pruebas, ~15-25 segundos
+.venv\Scripts\python scripts\demo_three_nodes.py  # demo real de 3 nodos (local-dev), de punta a punta
+.venv\Scripts\python scripts\demo_testnet_v1.py   # demo real de 2 operadores independientes (testnet-v1),
+                                                   # con transferencia y reinicio de nodo incluidos
 ```
 
 (En bash: `python3 -m venv .venv && source .venv/bin/activate && pip install --require-hashes -r requirements.txt -r requirements-dev.txt`.)
@@ -27,8 +29,12 @@ python -m venv .venv
 | `docs/SECURITY_COMPARISON.md` | Tabla de comparación con Bitcoin, propiedad por propiedad, con qué está demostrado/estimado/pendiente |
 | `docs/THREAT_MODEL.md` | Modelo de amenazas: atacantes, defensas, prueba ejecutada por cada una |
 | `docs/EMISSION.md` | Suministro máximo, calendario de emisión, por qué no hay llave de administrador |
-| `docs/TEST_RESULTS.md` | Salida real de cada prueba y de la demo de 3 nodos, con los 2 errores reales que las pruebas encontraron y corrigieron |
+| `docs/TEST_RESULTS.md` | Salida real de cada prueba y de ambas demos (3 nodos y `testnet-v1`), con los errores reales que encontraron y cómo se corrigieron |
 | `docs/ROADMAP_PENDING.md` | Todo lo que falta, sin disfraz, antes de cualquier uso con fondos reales |
+| `docs/EXCHANGE_LISTING_STATUS.md` | Estado real del proyecto frente a Kraken/Coinbase, requisitos oficiales verificados, y bloqueos concretos |
+| `docs/EXCHANGE_INTEGRATION_GUIDE.md` | Sincronización de nodo, detección de depósitos, confirmaciones, reorgs y retiros, con las pruebas que lo demuestran |
+| `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md` | Borrador (en inglés, no enviado) de solicitud de listado, campo por campo |
+| `docs/TESTNET_V1_GUIDE.md` | Red `testnet-v1`: identidad propia, cómo sincronizar un nodo externo, explorador de solo lectura, qué se verificó y qué queda pendiente |
 
 ## Estructura del código
 
@@ -41,17 +47,22 @@ sixcoin/
   utxo.py         # El conjunto de UTXO (estado autoritativo)
   chainstate.py   # El motor de consenso: validación de bloques y reorganizaciones
   mempool.py      # Transacciones pendientes, con límites de tamaño
-  wallet.py       # Firma en dos fases (mostrar -> aprobar -> firmar), multisig
+  wallet.py       # Firma en dos fases (mostrar -> aprobar -> firmar), multisig, wallet cifrada (passphrase, AES-GCM+scrypt)
   p2p.py          # Red gossip TCP con límites anti-DoS
   node.py         # Une chainstate + mempool + p2p en un nodo que corre
   rpc.py          # API HTTP local (127.0.0.1 solamente) para la wallet
   miner.py        # Minero de prueba de trabajo, simple a propósito
+  exchange_integration.py  # Detección de depósitos y confirmaciones, para integradores
   cli.py          # `python -m sixcoin.cli ...`
 
-tests/            # 40 pruebas automatizadas (pytest) -- ver docs/TEST_RESULTS.md
-scripts/          # Demo de 3 nodos, generación de SBOM, verificación de integridad de release
-docs/             # Los 5 documentos de la tabla de arriba
+tests/            # 67 pruebas automatizadas (pytest) -- ver docs/TEST_RESULTS.md
+scripts/          # Demos de 3 nodos y de testnet-v1, explorador de solo lectura, SBOM, verificación de release
+docs/             # Los 9 documentos de la tabla de arriba
 ```
+
+`scripts/explorer.py` es un explorador de bloques mínimo y de solo lectura
+(sin ningún manejador de escritura) que habla con un nodo solo a través de
+su RPC existente — ver `docs/TESTNET_V1_GUIDE.md` sección 4.
 
 ## Comandos de la CLI
 
@@ -74,6 +85,28 @@ python -m sixcoin.cli wallet-send --rpc http://127.0.0.1:19301 --wallet demo_run
 Ver `scripts/run_three_nodes.ps1` / `.sh` para lanzar los 3 nodos de una vez,
 y `scripts/demo_three_nodes.py` para la versión automatizada con
 aserciones (la que generó `docs/TEST_RESULTS.md`).
+
+### Wallet cifrada con passphrase
+
+```powershell
+# Proteger una wallet existente (en texto plano) con una passphrase.
+# La passphrase NUNCA se pasa como argumento -- solo por variable de entorno
+# o, si se omite --passphrase-env, de forma interactiva (sin eco en pantalla).
+$env:MI_PASSPHRASE = "..."
+python -m sixcoin.cli wallet-encrypt --wallet demo_run\wallet_a.json --passphrase-env MI_PASSPHRASE
+
+# Usarla (wallet-newaddress / wallet-send aceptan --passphrase-env igual)
+python -m sixcoin.cli wallet-balance --rpc http://127.0.0.1:19301 --address <direccion>
+python -m sixcoin.cli wallet-send --rpc http://127.0.0.1:19301 --wallet demo_run\wallet_a.json `
+    --frm <direccion_a> --to <direccion_b> --amount 100000000 --fee 1000 --passphrase-env MI_PASSPHRASE
+```
+
+### Red `testnet-v1` (en vez de la red local de demo)
+
+Agregar `--network-profile testnet-v1` a `genesis-init`, `node`,
+`wallet-newaddress` y `wallet-send` (ver `docs/TESTNET_V1_GUIDE.md` para la
+guía completa, incluida la sincronización de un nodo externo y el
+explorador de solo lectura).
 
 ## Por qué desde cero y no un fork de Bitcoin Core
 

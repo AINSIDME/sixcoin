@@ -20,6 +20,8 @@ from dataclasses import dataclass
 
 from coincurve import PrivateKey, PublicKey
 
+from . import params
+
 try:
     from pqcrypto.sign import ml_dsa_44 as _mldsa
     PQ_AVAILABLE = True
@@ -66,11 +68,11 @@ def b58decode(s: str) -> bytes:
     return b"\x00" * n_leading_ones + body
 
 
-VERSION_BYTE = 0x3F  # arbitrary, distinguishes SixCoin test addresses from real networks
-
-
 def address_from_pubkey(pubkey_bytes: bytes) -> str:
-    payload = bytes([VERSION_BYTE]) + hash160(pubkey_bytes)
+    # Reads params.ADDRESS_VERSION_BYTE at call time (not a module-level
+    # constant here) so an address is always stamped with whichever network
+    # profile is active when it is generated -- see params.apply_network_profile.
+    payload = bytes([params.ADDRESS_VERSION_BYTE]) + hash160(pubkey_bytes)
     checksum = sha256d(payload)[:4]
     return b58encode(payload + checksum)
 
@@ -80,7 +82,7 @@ def address_to_hash160(address: str) -> bytes:
     payload, checksum = raw[:-4], raw[-4:]
     if sha256d(payload)[:4] != checksum:
         raise ValueError("invalid address checksum")
-    if payload[0] != VERSION_BYTE:
+    if payload[0] != params.ADDRESS_VERSION_BYTE:
         raise ValueError("invalid address version byte")
     return payload[1:]
 

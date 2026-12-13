@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 TRACKED_SUFFIXES = {".py", ".txt", ".md", ".ps1", ".sh"}
-EXCLUDE_DIR_NAMES = {".venv", "__pycache__", ".git", "node_modules", ".pytest_cache", "demo_run"}
+EXCLUDE_DIR_NAMES = {".venv", "__pycache__", ".git", "node_modules", ".pytest_cache", "demo_run",
+                      "testnet_v1_run", "my_wallet"}
 EXCLUDE_FILE_NAMES = {"SHA256SUMS"}
 
 

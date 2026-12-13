@@ -1,10 +1,22 @@
-"""Consensus parameters for SixCoin local test networks.
+"""Consensus parameters for SixCoin.
 
 These values are deliberately scaled down from Bitcoin's (small halving
 interval, low starting difficulty, fast target block time) so that a full
 emission curve, several difficulty retargets and a reorg can all be observed
 in a short local-network demo on ordinary hardware with a pure-Python miner.
 They are NOT a claim about appropriate values for any public network.
+
+Multiple named profiles coexist deliberately (see NETWORK_PROFILES below
+and docs/EXCHANGE_LISTING_STATUS.md section 1): "local-dev" is this
+module's long-standing default, used by scripts/demo_three_nodes.py and
+by manual local iteration (never by the unit test suite, which overrides
+individual constants per-test via monkeypatch instead of switching
+profiles). "testnet-v1" is a *separate, documented* parameter set for
+SixCoin's first public testnet -- distinct from both local-dev and from
+any eventual mainnet proposal (docs/EMISSION.md section 2), so that no
+one parameter set is accidentally mistaken for a production decision.
+Selecting mainnet's final max supply and emission schedule is explicitly
+NOT done here: see docs/EMISSION.md section 7.
 """
 
 NETWORK_MAGIC = "sixcoin-local-testnet-1"  # included in every signature's sighash
@@ -40,6 +52,14 @@ MAX_BLOCK_SIZE_BYTES = 2_000_000
 
 COINBASE_MATURITY = 10  # blocks before a coinbase output can be spent (Bitcoin: 100)
 
+# Base58check address version byte (crypto.py reads this at call time, same
+# as every other constant here). Bitcoin itself uses a different P2PKH
+# version byte for mainnet vs. testnet so a wallet cannot accidentally pay a
+# mainnet-shaped address with testnet coins or vice versa; each SixCoin
+# profile below does the same, with values that are NOT numerically related
+# to Bitcoin's own (0x00 mainnet / 0x6F testnet) -- only the same idea.
+ADDRESS_VERSION_BYTE = 0x3F
+
 # Post-quantum hybrid signatures: when True, every transaction input MUST carry
 # a valid ML-DSA-44 signature in addition to its classical ECDSA signature.
 # Default False models "not yet activated"; flipping it models a flag-day
@@ -66,3 +86,75 @@ def subsidy_at_height(height: int) -> int:
     if halvings >= 64:
         return 0
     return INITIAL_SUBSIDY >> halvings
+
+
+# ---------------------------------------------------------------------------
+# Named network profiles. Every value above this point is "local-dev" --
+# the profile every existing test, script and manual command used before
+# profiles existed, left exactly as it was so nothing that already worked
+# changes behavior by default. apply_network_profile() mutates this
+# module's globals in place (the same way tests already monkeypatch
+# individual constants); every function in this module re-reads its
+# globals on every call, so calling it before building a genesis block or
+# starting a node is enough -- no other module needs to change.
+#
+# All participating nodes, and any wallet signing against them, MUST use
+# the same profile: NETWORK_MAGIC differs per profile specifically so a
+# signature produced under one can never validate under another (see
+# Transaction.sighash_preimage, which includes the network string) --
+# mixing profiles is rejected as "wrong-network", not silently accepted.
+NETWORK_PROFILES: dict[str, dict] = {
+    "local-dev": {
+        "network_magic": "sixcoin-local-testnet-1",
+        "genesis_timestamp": 1700000000,
+        "initial_subsidy": 50 * COIN,
+        "halving_interval": 150,
+        "target_block_time_seconds": 2,
+        "retarget_interval": 10,
+        "initial_difficulty_bits": 16,
+        "coinbase_maturity": 10,
+        "address_version_byte": 0x3F,
+    },
+    # SixCoin's first public testnet identity (docs/EXCHANGE_LISTING_STATUS.md,
+    # docs/EMISSION.md section 7). Chosen to be slow enough to look and feel
+    # like a real, independently-operable network rather than a demo
+    # fixture, while staying fast enough to actually observe a halving and
+    # several retargets within a practical testing session -- see
+    # docs/EMISSION.md section 7 for the exact reasoning behind each value.
+    # NOT a statement of mainnet's eventual parameters.
+    "testnet-v1": {
+        "network_magic": "sixcoin-testnet-v1",
+        "genesis_timestamp": 1797120000,  # 2026-12-13T00:00:00Z, fixed at profile creation
+        "initial_subsidy": 50 * COIN,
+        "halving_interval": 1000,
+        "target_block_time_seconds": 20,
+        "retarget_interval": 10,
+        # ~99,000 effective attempts/sec measured (see INITIAL_DIFFICULTY_BITS
+        # comment above) * 20s target ~= 2,000,000 attempts -> bits=21
+        # (2**21 = 2,097,152) lands close to that average.
+        "initial_difficulty_bits": 21,
+        "coinbase_maturity": 10,
+        "address_version_byte": 0x7A,
+    },
+}
+
+ACTIVE_NETWORK_PROFILE = "local-dev"
+
+
+def apply_network_profile(name: str) -> None:
+    global ACTIVE_NETWORK_PROFILE, NETWORK_MAGIC, GENESIS_TIMESTAMP, INITIAL_SUBSIDY, \
+        HALVING_INTERVAL, TARGET_BLOCK_TIME_SECONDS, RETARGET_INTERVAL, \
+        INITIAL_DIFFICULTY_BITS, COINBASE_MATURITY, ADDRESS_VERSION_BYTE
+    if name not in NETWORK_PROFILES:
+        raise ValueError(f"unknown network profile {name!r}; known: {sorted(NETWORK_PROFILES)}")
+    p = NETWORK_PROFILES[name]
+    ACTIVE_NETWORK_PROFILE = name
+    NETWORK_MAGIC = p["network_magic"]
+    GENESIS_TIMESTAMP = p["genesis_timestamp"]
+    INITIAL_SUBSIDY = p["initial_subsidy"]
+    HALVING_INTERVAL = p["halving_interval"]
+    TARGET_BLOCK_TIME_SECONDS = p["target_block_time_seconds"]
+    RETARGET_INTERVAL = p["retarget_interval"]
+    INITIAL_DIFFICULTY_BITS = p["initial_difficulty_bits"]
+    COINBASE_MATURITY = p["coinbase_maturity"]
+    ADDRESS_VERSION_BYTE = p["address_version_byte"]

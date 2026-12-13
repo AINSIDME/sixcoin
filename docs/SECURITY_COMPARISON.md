@@ -84,6 +84,15 @@ el sighash liga red+entradas+salidas exactas, multisig m-de-n probado.
 prototipo no tiene cuentas administrativas ni capa de servicio custodial —
 ver `docs/ROADMAP_PENDING.md`).
 
+Protección en reposo de la clave privada: `wallet.json` ahora admite
+cifrado autenticado opcional (AES-256-GCM + scrypt, vía la librería
+mantenida `cryptography`), con migración de una wallet existente,
+respaldo y recuperación probados, y la passphrase nunca viaja por
+argumentos de proceso ni queda en logs (`tests/test_wallet_encryption.py`).
+**[DEMOSTRADO]** el mecanismo de cifrado; sigue **[PENDIENTE]** integración
+con HSM/billetera de hardware, y el cifrado sigue siendo opcional, no el
+formato por defecto.
+
 ## 5. IA fuera del consenso y la firma
 
 Este repositorio no contiene ninguna llamada a un servicio de IA/LLM en

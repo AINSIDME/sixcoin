@@ -7,7 +7,9 @@ not safe to interleave with itself.
 """
 from __future__ import annotations
 
+import json
 import threading
+from pathlib import Path
 from typing import Optional
 
 from . import miner, params
@@ -20,7 +22,7 @@ from .transaction import Transaction
 
 class Node:
     def __init__(self, host: str, port: int, genesis: Block, require_hybrid_pq: bool = params.HYBRID_PQ_REQUIRED_DEFAULT,
-                 name: str = "") -> None:
+                 name: str = "", chain_store: Optional[str] = None) -> None:
         self.name = name or f"{host}:{port}"
         self.chain = Blockchain(genesis, require_hybrid_pq=require_hybrid_pq)
         self.mempool = Mempool(self.chain)
@@ -29,6 +31,7 @@ class Node:
         self.lock = threading.RLock()
         self.log: list[str] = []
         self._mining = False
+        self.chain_store = chain_store
 
         self.p2p.on_peer_connected = self._on_peer_connected
         self.p2p.on("hello", self._on_hello)
@@ -56,6 +59,54 @@ class Node:
 
     def connect_peer(self, host: str, port: int) -> Optional[Peer]:
         return self.p2p.connect(host, port)
+
+    # -- persistence ------------------------------------------------------
+    # Deliberately simple and auditable: the whole active chain is stored as
+    # a list of block dicts, the same wire format used by P2P and RPC. On
+    # load, every block (except genesis, already built from genesis.json) is
+    # replayed through the normal accept_block() consensus path -- loading
+    # from disk re-validates everything exactly as receiving it from a peer
+    # would, it is never trusted blindly. This trades compactness (no
+    # separate UTXO-set snapshot format) for having only one code path that
+    # can ever build chain state.
+    def load_chain_store(self) -> int:
+        """Replays previously-persisted blocks from chain_store, if any.
+        Returns the number of blocks loaded. No-op if chain_store is unset
+        or the file does not exist yet."""
+        if not self.chain_store:
+            return 0
+        path = Path(self.chain_store)
+        if not path.exists():
+            return 0
+        data = json.loads(path.read_text())
+        stored_blocks = data.get("blocks", [])
+        if not stored_blocks:
+            return 0
+        stored_genesis_hash = Block.from_dict(stored_blocks[0]).block_hash()
+        if stored_genesis_hash != self.chain.tip_hash and self.chain.tip_height == 0:
+            raise ValueError(
+                f"chain store genesis ({stored_genesis_hash[:16]}) does not match "
+                f"this node's genesis.json ({self.chain.tip_hash[:16]})"
+            )
+        loaded = 0
+        with self.lock:
+            for bd in stored_blocks[1:]:
+                block = Block.from_dict(bd)
+                result = self.chain.accept_block(block)
+                if result not in ("connected", "reorged", "accepted-side-branch", "duplicate"):
+                    raise ConsensusError(f"unexpected accept_block result while loading chain store: {result}")
+                loaded += 1
+        return loaded
+
+    def _persist_chain(self) -> None:
+        if not self.chain_store:
+            return
+        with self.lock:
+            blocks = [self.chain.get_block(h).to_dict() for h in self.chain.active_chain]
+        path = Path(self.chain_store)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps({"blocks": blocks}))
+        tmp.replace(path)
 
     # -- P2P handlers -----------------------------------------------------
     def _on_peer_connected(self, peer: Peer) -> None:
@@ -151,6 +202,7 @@ class Node:
         with self.lock:
             self.mempool.reject_conflicts_with(block.txs)
             self.mempool.remove_confirmed(block.txs)
+        self._persist_chain()
         self._logmsg(f"{result} block {bhash[:12]} height={block.height}")
         self.p2p.broadcast({"t": "inv_block", "hash": bhash, "height": block.height}, exclude=from_peer)
         self._resolve_orphans(bhash)
@@ -177,6 +229,7 @@ class Node:
                     continue  # chain moved under us (another node/thread beat us); just retry next iteration
                 self.mempool.reject_conflicts_with(found.txs)
                 self.mempool.remove_confirmed(found.txs)
+            self._persist_chain()
             bhash = found.block_hash()
             mined.append(bhash)
             self._logmsg(f"mined block {bhash[:12]} height={found.height}")
@@ -187,6 +240,8 @@ class Node:
         with self.lock:
             return {
                 "name": self.name,
+                "network_profile": params.ACTIVE_NETWORK_PROFILE,
+                "network_magic": params.NETWORK_MAGIC,
                 "tip_height": self.chain.tip_height,
                 "tip_hash": self.chain.tip_hash,
                 "mempool_size": len(self.mempool),

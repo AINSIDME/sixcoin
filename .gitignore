@@ -3,6 +3,19 @@ __pycache__/
 *.pyc
 .pytest_cache/
 demo_run/
+testnet_v1_run/
+testnet_v1_run_output.log
 SHA256SUMS
 sbom.json
 *.tmp
+
+# Real (if worthless-test-coin) wallet material and ad-hoc local runs --
+# never meant to be published. A wallet.json is sensitive whether it is
+# cleartext or passphrase-encrypted (encryption only protects it at rest
+# against someone without the passphrase, not against being published to
+# a place attackers can brute-force it offline forever); a .cleartext.bak
+# is cleartext by definition, from wallet-encrypt's own migration step.
+my_wallet/
+*.cleartext.bak
+node.log
+node_restart.log

@@ -8,7 +8,10 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
+import os
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -17,7 +20,31 @@ from . import crypto, params
 from .block import Block, genesis_block
 from .node import Node
 from .rpc import run_rpc_server
-from .wallet import Wallet, prepare_send, approve_and_sign, SpendableUTXO
+from .wallet import Wallet, migrate_to_encrypted, prepare_send, approve_and_sign, SpendableUTXO
+
+
+def _wallet_passphrase_for_open(passphrase_env: str | None, wallet_path: str) -> str | None:
+    """Passphrase to use for opening/creating `wallet_path`, or None for a
+    plain cleartext wallet. A named environment variable always wins (for
+    scripted/non-interactive use -- never a bare --passphrase argument,
+    which would leak into shell history and this process's argument
+    list). Otherwise, prompts interactively (getpass: no echo) only if the
+    file on disk is already encrypted, so creating a brand-new cleartext
+    wallet is never unexpectedly forced to be interactive."""
+    if passphrase_env:
+        passphrase = os.environ.get(passphrase_env)
+        if passphrase is None:
+            raise SystemExit(f"environment variable {passphrase_env!r} is not set")
+        return passphrase
+    p = Path(wallet_path)
+    if p.exists():
+        try:
+            raw = json.loads(p.read_text())
+        except json.JSONDecodeError:
+            return None
+        if raw.get("encrypted"):
+            return getpass.getpass(f"Passphrase for {wallet_path}: ")
+    return None
 
 
 def _rpc_get(base: str, path: str) -> dict:
@@ -25,27 +52,36 @@ def _rpc_get(base: str, path: str) -> dict:
         return json.loads(r.read())
 
 
-def _rpc_post(base: str, path: str, payload: dict) -> dict:
+def _rpc_post(base: str, path: str, payload: dict, timeout: int = 600) -> dict:
     data = json.dumps(payload).encode()
     req = urllib.request.Request(f"{base}{path}", data=data, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
 
 def cmd_genesis_init(args: argparse.Namespace) -> None:
+    params.apply_network_profile(args.network_profile)
     target = params.target_from_bits(params.INITIAL_DIFFICULTY_BITS)
     genesis = genesis_block(args.address, target, params.GENESIS_TIMESTAMP)
-    Path(args.out).write_text(json.dumps({"genesis": genesis.to_dict()}, indent=2))
+    Path(args.out).write_text(json.dumps({"genesis": genesis.to_dict(), "network_profile": args.network_profile}, indent=2))
+    print(f"network profile: {args.network_profile} (magic={params.NETWORK_MAGIC!r})")
     print(f"genesis hash: {genesis.block_hash()}")
     print(f"wrote {args.out}")
 
 
 def cmd_node(args: argparse.Namespace) -> None:
     gdata = json.loads(Path(args.genesis).read_text())
+    profile = gdata.get("network_profile", args.network_profile)
+    params.apply_network_profile(profile)
     genesis = Block.from_dict(gdata["genesis"])
-    node = Node(args.host, args.port, genesis, require_hybrid_pq=args.hybrid_pq, name=args.name)
+    node = Node(args.host, args.port, genesis, require_hybrid_pq=args.hybrid_pq, name=args.name,
+                chain_store=args.chain_store)
+    if args.chain_store:
+        loaded = node.load_chain_store()
+        print(f"[{node.name}] loaded {loaded} block(s) from {args.chain_store}, tip height {node.chain.tip_height}")
     node.start()
     run_rpc_server(node, args.rpc_host, args.rpc_port)
+    print(f"[{node.name}] network profile: {profile} (magic={params.NETWORK_MAGIC!r})")
     print(f"[{node.name}] p2p listening on {args.host}:{args.port}, rpc on {args.rpc_host}:{args.rpc_port}")
     print(f"[{node.name}] genesis {genesis.block_hash()[:16]}  tip height {node.chain.tip_height}")
 
@@ -64,19 +100,38 @@ def cmd_node(args: argparse.Namespace) -> None:
 
 
 def cmd_wallet_newaddress(args: argparse.Namespace) -> None:
-    w = Wallet(args.wallet)
+    params.apply_network_profile(args.network_profile)
+    passphrase = _wallet_passphrase_for_open(args.passphrase_env, args.wallet)
+    w = Wallet(args.wallet, passphrase=passphrase)
     addr = w.new_address(label=args.label or "", with_pq=args.pq)
-    print(addr)
+    print(addr)  # stdout carries exactly the address -- scripts rely on that; everything else goes to stderr
+    if not w.is_encrypted:
+        print("note: this wallet file is NOT encrypted (cleartext private keys). "
+              "See 'wallet-encrypt' to protect it with a passphrase.", file=sys.stderr)
 
 
 def cmd_wallet_balance(args: argparse.Namespace) -> None:
+    params.apply_network_profile(args.network_profile)
     hash160 = crypto.address_to_hash160(args.address).hex()
     result = _rpc_get(args.rpc, f"/balance?hash160={hash160}")
     print(f"{result['balance']} ({result['balance'] / params.COIN:.8f} coins)")
 
 
+def cmd_wallet_encrypt(args: argparse.Namespace) -> None:
+    passphrase = os.environ.get(args.passphrase_env)
+    if passphrase is None:
+        raise SystemExit(f"environment variable {args.passphrase_env!r} is not set")
+    backup = migrate_to_encrypted(args.wallet, passphrase, keep_cleartext_backup=not args.no_backup)
+    print(f"{args.wallet} is now passphrase-encrypted")
+    if backup:
+        print(f"cleartext backup kept at {backup} -- delete it securely once you have "
+              f"confirmed the new encrypted file opens with your passphrase")
+
+
 def cmd_wallet_send(args: argparse.Namespace) -> None:
-    w = Wallet(args.wallet)
+    params.apply_network_profile(args.network_profile)
+    passphrase = _wallet_passphrase_for_open(args.passphrase_env, args.wallet)
+    w = Wallet(args.wallet, passphrase=passphrase)
     from_hash160 = crypto.address_to_hash160(args.frm).hex()
     utxo_data = _rpc_get(args.rpc, f"/utxos?hash160={from_hash160}")["utxos"]
     available = [SpendableUTXO(u["txid"], u["index"], u["value"], args.frm) for u in utxo_data]
@@ -112,6 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
     gi = sub.add_parser("genesis-init")
     gi.add_argument("--address", required=True)
     gi.add_argument("--out", default="genesis.json")
+    gi.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
     gi.set_defaults(func=cmd_genesis_init)
 
     nd = sub.add_parser("node")
@@ -123,6 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
     nd.add_argument("--peers", default="", help="comma-separated host:port list")
     nd.add_argument("--hybrid-pq", action="store_true")
     nd.add_argument("--name", default="")
+    nd.add_argument("--chain-store", default=None,
+                     help="path to persist the chain to disk; loaded (and re-validated) on startup if present")
+    nd.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES),
+                     help="used only if --genesis's file predates network_profile tagging")
     nd.set_defaults(func=cmd_node)
 
     ni = sub.add_parser("node-info")
@@ -133,12 +193,23 @@ def build_parser() -> argparse.ArgumentParser:
     wa.add_argument("--wallet", required=True)
     wa.add_argument("--label", default="")
     wa.add_argument("--pq", action="store_true")
+    wa.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
+    wa.add_argument("--passphrase-env", default=None,
+                     help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
     wa.set_defaults(func=cmd_wallet_newaddress)
 
     wb = sub.add_parser("wallet-balance")
     wb.add_argument("--rpc", required=True)
     wb.add_argument("--address", required=True)
+    wb.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
     wb.set_defaults(func=cmd_wallet_balance)
+
+    we = sub.add_parser("wallet-encrypt")
+    we.add_argument("--wallet", required=True)
+    we.add_argument("--passphrase-env", required=True,
+                     help="name of an env var holding the new passphrase -- never pass a passphrase as a bare argument")
+    we.add_argument("--no-backup", action="store_true", help="skip writing a cleartext .bak copy first (not recommended)")
+    we.set_defaults(func=cmd_wallet_encrypt)
 
     ws = sub.add_parser("wallet-send")
     ws.add_argument("--wallet", required=True)
@@ -149,6 +220,9 @@ def build_parser() -> argparse.ArgumentParser:
     ws.add_argument("--fee", type=int, default=0)
     ws.add_argument("--yes", action="store_true")
     ws.add_argument("--hybrid-pq", action="store_true")
+    ws.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
+    ws.add_argument("--passphrase-env", default=None,
+                     help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
     ws.set_defaults(func=cmd_wallet_send)
 
     wm = sub.add_parser("wallet-mine")

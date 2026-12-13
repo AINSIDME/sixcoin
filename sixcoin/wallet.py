@@ -26,26 +26,94 @@ someone said" to "funds move". Recovery (restoring access to a wallet file)
 means having the secret keys or passphrase; nothing here can be socially
 engineered into moving funds without a valid signature.
 
-Known limitation, documented rather than hidden: wallet.json below stores
-private keys in cleartext on disk. That is adequate for a local test
-network holding worthless test coins and is explicitly NOT adequate for
-real funds. docs/ROADMAP_PENDING.md lists OS-keychain/HSM-backed storage
-and passphrase-encrypted key files as required before any real deployment.
+Key storage: a wallet.json file can be either cleartext (this project's
+original, still-default format, adequate only for a local test network
+holding worthless test coins) or passphrase-encrypted (new in this
+revision -- see ENCRYPTED WALLET FORMAT below). Encryption is opt-in,
+never silently forced, so every existing cleartext wallet and every
+script that never passes a passphrase keeps working unchanged.
+
+ENCRYPTED WALLET FORMAT: authenticated encryption (AES-256-GCM) over the
+same plain-JSON key list this module always used, via `cryptography`
+(pyca/cryptography -- the actively maintained Python binding to OpenSSL
+that this project did not previously depend on; chosen over hand-rolling
+AES/GCM with stdlib primitives, which has none, and over a second
+dependency when one maintained library already covers both the AEAD
+cipher and the KDF). The encryption key is derived from the passphrase
+with scrypt (RFC 7914; `docs/ROADMAP_PENDING.md` had named Argon2id or
+scrypt as acceptable -- scrypt was picked here specifically because it
+ships inside `cryptography` itself, so encrypting a wallet adds zero new
+dependencies beyond the one). AES-GCM is authenticated: a wrong passphrase
+or any tampering with the file is detected and rejected (WalletError),
+never silently "decrypted" into garbage keys. See migrate_to_encrypted()
+for converting an existing cleartext wallet, and
+tests/test_wallet_encryption.py for the behavior this claims: wrong
+passphrase rejected, tampered ciphertext rejected, round-trip migration
+of a real wallet file, and a backup/recovery cycle.
+
+A passphrase is a secret with the same blast radius as a private key: the
+CLI (sixcoin/cli.py) never accepts one as a bare command-line argument
+(visible in shell history and to anyone who can list this process's
+arguments) -- only via an environment variable name (--passphrase-env) or
+an interactive, non-echoing prompt (getpass). Neither this module nor
+cli.py ever prints, logs, or returns a passphrase or a decrypted
+secret_hex/sec_hex value in any user-facing output.
 """
 from __future__ import annotations
 
+import getpass
 import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+
 from . import crypto, params
 from .transaction import Transaction, TxIn, TxOut
+
+WALLET_FORMAT_VERSION = 2
+# scrypt cost parameters at RFC 7914's "interactive login" strength
+# (N=2**14, r=8, p=1): deliberately not the memory-hardest setting
+# available, so opening a wallet stays fast on ordinary hardware; still
+# far beyond what a GPU/ASIC passphrase-guessing attack can brute-force
+# casually compared to no KDF at all.
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 1
+_AEAD_ASSOCIATED_DATA = b"sixcoin-wallet-v2"
 
 
 class WalletError(Exception):
     pass
+
+
+def _derive_key(passphrase: str, salt: bytes, n: int = _SCRYPT_N, r: int = _SCRYPT_R, p: int = _SCRYPT_P) -> bytes:
+    return Scrypt(salt=salt, length=32, n=n, r=r, p=p).derive(passphrase.encode("utf-8"))
+
+
+def _encrypt_payload(data: dict, passphrase: str) -> dict:
+    salt = os.urandom(16)
+    nonce = os.urandom(12)
+    key = _derive_key(passphrase, salt)
+    ciphertext = AESGCM(key).encrypt(nonce, json.dumps(data).encode("utf-8"), _AEAD_ASSOCIATED_DATA)
+    return {
+        "version": WALLET_FORMAT_VERSION,
+        "encrypted": True,
+        "kdf": {"algorithm": "scrypt", "n": _SCRYPT_N, "r": _SCRYPT_R, "p": _SCRYPT_P, "salt": salt.hex()},
+        "nonce": nonce.hex(),
+        "ciphertext": ciphertext.hex(),
+    }
+
+
+def _decrypt_payload(raw: dict, passphrase: str) -> dict:
+    kdf = raw["kdf"]
+    key = _derive_key(passphrase, bytes.fromhex(kdf["salt"]), kdf["n"], kdf["r"], kdf["p"])
+    try:
+        plaintext = AESGCM(key).decrypt(bytes.fromhex(raw["nonce"]), bytes.fromhex(raw["ciphertext"]), _AEAD_ASSOCIATED_DATA)
+    except Exception as e:  # AEAD tag mismatch: wrong passphrase or tampered file -- never return partial/garbage data
+        raise WalletError("wrong passphrase, or the wallet file is corrupted/tampered") from e
+    return json.loads(plaintext)
 
 
 @dataclass
@@ -66,15 +134,27 @@ class StoredPQKey:
 
 
 class Wallet:
-    def __init__(self, path: str) -> None:
+    def __init__(self, path: str, passphrase: Optional[str] = None) -> None:
         self.path = Path(path)
         self.keys: list[StoredKey] = []
         self.pq_keys: dict[str, StoredPQKey] = {}  # keyed by the classical address it's paired with
+        # Kept only in memory for this Wallet object's lifetime; never
+        # written to disk, logged, or included in any to_dict()-style output.
+        self._passphrase = passphrase
+        self.is_encrypted = False
         if self.path.exists():
             self._load()
 
     def _load(self) -> None:
-        data = json.loads(self.path.read_text())
+        raw = json.loads(self.path.read_text())
+        if raw.get("encrypted"):
+            if self._passphrase is None:
+                raise WalletError(f"{self.path} is passphrase-encrypted; a passphrase is required to open it")
+            data = _decrypt_payload(raw, self._passphrase)
+            self.is_encrypted = True
+        else:
+            data = raw
+            self.is_encrypted = False
         self.keys = [StoredKey(**k) for k in data.get("keys", [])]
         self.pq_keys = {addr: StoredPQKey(**k) for addr, k in data.get("pq_keys", {}).items()}
 
@@ -84,9 +164,14 @@ class Wallet:
             "pq_keys": {addr: {"label": k.label, "pub_hex": k.pub_hex, "sec_hex": k.sec_hex}
                         for addr, k in self.pq_keys.items()},
         }
+        # Encrypts iff a passphrase is set on this object -- a wallet never
+        # silently switches format: it stays cleartext unless a passphrase
+        # was explicitly provided when constructing or migrating it.
+        payload = _encrypt_payload(data, self._passphrase) if self._passphrase is not None else data
+        self.is_encrypted = self._passphrase is not None
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2))
+        tmp.write_text(json.dumps(payload, indent=2))
         os.replace(tmp, self.path)
 
     def new_address(self, label: str = "", with_pq: bool = False) -> str:
@@ -112,6 +197,42 @@ class Wallet:
         if stored is None:
             return None
         return bytes.fromhex(stored.pub_hex), bytes.fromhex(stored.sec_hex)
+
+
+def migrate_to_encrypted(path: str, passphrase: str, keep_cleartext_backup: bool = True) -> Optional[Path]:
+    """Converts an existing cleartext wallet.json to the passphrase-encrypted
+    format in place. Returns the path of the cleartext backup written before
+    the conversion (so a lost/mistyped passphrase during this operation can
+    never destroy the original keys), or None if keep_cleartext_backup is
+    False. The backup is itself cleartext -- it exists only to make this one
+    operation safe, and should be deleted (securely, not just unlinked) once
+    the operator has confirmed the new encrypted file opens correctly."""
+    p = Path(path)
+    if not p.exists():
+        raise WalletError(f"no wallet file at {path} to migrate")
+    raw = json.loads(p.read_text())
+    if raw.get("encrypted"):
+        raise WalletError(f"{path} is already encrypted")
+
+    backup_path: Optional[Path] = None
+    if keep_cleartext_backup:
+        backup_path = p.with_name(p.name + ".cleartext.bak")
+        backup_path.write_text(p.read_text())
+
+    w = Wallet(path, passphrase=passphrase)  # loads the still-cleartext file normally
+    w.save()  # now encrypts, because self._passphrase is set
+    return backup_path
+
+
+def resolve_passphrase(passphrase_env: Optional[str], prompt: str = "Wallet passphrase: ") -> Optional[str]:
+    """Reads a passphrase from an environment variable (for scripted/test
+    use) or, if none was named, interactively via getpass (no echo, never
+    appears in shell history or this process's argument list the way a
+    --passphrase=... flag would). Returns None only if passphrase_env names
+    a variable that is unset -- callers decide whether that is an error."""
+    if passphrase_env:
+        return os.environ.get(passphrase_env)
+    return getpass.getpass(prompt)
 
 
 @dataclass

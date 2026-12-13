@@ -4,24 +4,43 @@ Estado de cada afirmación marcado como: **[DEMOSTRADO]** (probado en la red
 local de este repositorio), **[ESTIMADO]** (cálculo aritmético con supuestos
 explícitos, no corrido como código de consenso) o **[PENDIENTE]**.
 
-## 1. Dos parametrizaciones distintas, y por qué
+## 1. Tres parametrizaciones distintas, y por qué
 
-Este repositorio corre con los parámetros de `sixcoin/params.py`, elegidos
-deliberadamente **rápidos** para que una demo local pueda minar suficientes
-bloques como para observar el calendario de emisión completo en minutos:
+Desde esta revisión, `sixcoin/params.py` define **perfiles de red**
+nombrados (`params.NETWORK_PROFILES`, aplicados con
+`params.apply_network_profile(nombre)`) en vez de un único juego de
+constantes global. Ninguno de los tres es, todavía, una decisión de
+mainnet:
 
-| Parámetro | Valor en este prototipo | Valor "producción" propuesto |
-|---|---:|---:|
-| `INITIAL_SUBSIDY` | 50 coins | 50 coins |
-| `HALVING_INTERVAL` | 150 bloques | 210,000 bloques |
-| `TARGET_BLOCK_TIME_SECONDS` | 5 s | 600 s (10 min, como Bitcoin) |
-| Tiempo hasta supply máximo | ≈ 13.3 horas | ≈ 132 años |
+| Parámetro | `local-dev` (demo local, default histórico) | `testnet-v1` (testnet pública, nueva) | "producción" propuesta (sin implementar) |
+|---|---:|---:|---:|
+| `INITIAL_SUBSIDY` | 50 coins | 50 coins | 50 coins |
+| `HALVING_INTERVAL` | 150 bloques | 1,000 bloques | 210,000 bloques |
+| `TARGET_BLOCK_TIME_SECONDS` | 2 s | 20 s | 600 s (10 min, como Bitcoin) |
+| `INITIAL_DIFFICULTY_BITS` | 16 | 21 | — (depende del hashrate real de la red, que no existe aún) |
+| `ADDRESS_VERSION_BYTE` | `0x3F` | `0x7A` | — (a decidir) |
+| **Suministro máximo** | ≈ 14,999.9999835 ≈ **15,000 coins** | ≈ 99,999.99989 ≈ **100,000 coins** | 20,999,999.9769 ≈ **21,000,000 coins** |
+| Tiempo hasta supply máximo | ≈ 2.75 horas | ≈ 7.6 días | ≈ 132 años |
 
-Las dos tablas de este documento corresponden a **parametrizaciones
-distintas**: la sección 2 usa los valores de producción propuestos (porque
-"cuántas monedas en el año 1/5/10/20" solo tiene sentido con un tiempo de
-bloque realista); la sección 5 usa los valores reales del prototipo, porque
-ahí es donde se *ejecutan* las pruebas.
+Los tres comparten la misma fórmula (`subsidy_at_height`, halving
+geométrico) y el mismo código de consenso — difieren solo en los números,
+nunca en la lógica. **[DEMOSTRADO]** por inspección: ninguna rama de
+`chainstate.py` lee qué perfil está activo, solo lee las constantes del
+módulo `params` en el momento de validar cada bloque.
+
+`local-dev` y `testnet-v1` tienen, además, un **`NETWORK_MAGIC`** y un
+**`ADDRESS_VERSION_BYTE`** distintos entre sí — una transacción firmada bajo
+un perfil no verifica bajo el otro (se rechaza como "wrong-network"), y una
+dirección generada bajo un perfil no decodifica bajo el otro (se rechaza
+como "invalid address version byte"). **[DEMOSTRADO]**
+(`tests/test_network_profiles.py`).
+
+Las tablas de este documento usan, cada una, la parametrización que
+corresponde a lo que miden: la sección 2 usa la propuesta de "producción"
+(porque "cuántas monedas en el año 1/5/10/20" solo tiene sentido con un
+tiempo de bloque realista); la sección 5 usa `local-dev`, porque ahí es
+donde corren hoy las pruebas automatizadas; la sección 7 (nueva) compara
+las tres y recomienda un camino.
 
 ## 2. Suministro máximo propuesto (parametrización de producción)
 
@@ -144,3 +163,64 @@ comparación depende del precio de mercado de la moneda, que ningún cálculo
 de laboratorio puede fijar. Es, explícitamente, la misma incertidumbre que
 enfrenta Bitcoin a medida que su propia emisión decae; no se reclama haberla
 resuelto.
+
+## 7. Recomendación para mainnet, y por qué `testnet-v1` no es esa decisión
+
+**Recomendación: adoptar la "propuesta de producción" (`HALVING_INTERVAL =
+210,000`, bloques de 10 min, máximo ≈21,000,000 coins) como punto de
+partida para mainnet** — no porque copiar el orden de magnitud de Bitcoin
+sea en sí mismo una ventaja técnica, sino por tres razones concretas:
+
+1. **Es un parámetro ya entendido y auditable por terceros.** Cualquiera
+   que evalúe este proyecto (un exchange, un auditor, otro desarrollador)
+   ya tiene intuición sobre qué implica un halving cada ~4 años con bloques
+   de 10 minutos — reduce cuánto hay que explicar y revisar desde cero.
+2. **Suministro finito sin ambigüedad inflacionaria.** La serie geométrica
+   converge a una cifra fija y conocida de antemano (sección 2), sin
+   necesidad de un mecanismo de gobernanza que decida la emisión después
+   del lanzamiento.
+3. **No depende de que este laboratorio mida algo que no puede medir.** La
+   alternativa — elegir un `TARGET_BLOCK_TIME_SECONDS` "optimizado" para
+   esta cadena en particular — requeriría datos reales de propagación de
+   bloques en una red con nodos geográficamente distribuidos, que no existe
+   todavía (ver `docs/ROADMAP_PENDING.md`). Partir del valor de Bitcoin es
+   la opción que menos supuestos no verificados introduce.
+
+**Esto es una recomendación, no una decisión tomada.** El máximo y el
+calendario definitivos de mainnet — y, con ellos, `NETWORK_MAGIC`,
+`ADDRESS_VERSION_BYTE`, `INITIAL_DIFFICULTY_BITS` (que depende del hashrate
+real que la red termine teniendo, no de una suposición de laboratorio) y el
+timestamp de génesis — **requieren tu decisión explícita** antes de que
+exista ningún código con un perfil `"mainnet"`. Nada en este repositorio
+define ese perfil hoy. Una vez lanzado, cambiar `HALVING_INTERVAL` o el
+máximo sería un cambio de consenso incompatible con la cadena ya existente
+(un hard fork) — y hoy no existe un mecanismo de activación de cambios de
+consenso (ver `docs/ROADMAP_PENDING.md`, sección de gobernanza), así que
+esa decisión, una vez tomada y lanzada, es efectivamente irreversible con
+las herramientas actuales.
+
+### Por qué `testnet-v1` usa un tercer juego de números, a propósito
+
+`testnet-v1` (sección 1) **no es un borrador de la decisión de mainnet** —
+es deliberadamente más rápido (máximo ≈100,000 coins en ≈7.6 días) para que
+una red pública real, con operadores independientes, pueda observar en
+días un ciclo de emisión completo — incluyendo la caída de la recompensa de
+bloque a cero — en vez de en 132 años. Mezclar esto con la decisión de
+mainnet sería un error: por eso tiene su propio `NETWORK_MAGIC` y
+`ADDRESS_VERSION_BYTE`, que hacen que una transacción o dirección de
+`testnet-v1` sea rechazada explícitamente si se intenta usar bajo cualquier
+otro perfil. **[DEMOSTRADO]** (`tests/test_network_profiles.py`).
+
+### Cómo cambia el presupuesto de seguridad cuando bajan las recompensas
+
+La tabla de la sección 6 (estimación en coins/día de comisiones, bajo los
+parámetros de `local-dev`) muestra el mecanismo pero no su escala temporal
+real. Con `testnet-v1`, por primera vez en este proyecto, **la transición
+completa de "ingreso dominado por la recompensa de bloque" a "ingreso
+dominado por comisiones" ocurre en días, no en décadas**, lo que la hace
+observable empíricamente por primera vez — algo que ni este prototipo ni
+Bitcoin mismo pueden mostrar hoy sobre su propia red real a escala de
+producción. **Esa medición todavía no se ejecutó** (requeriría dejar
+corriendo `testnet-v1` con tráfico de transacciones real durante varios
+días) — queda **[PENDIENTE]**, ahora con una ruta concreta para dejar de
+estarlo, en vez de ser una pregunta que solo se puede estimar en papel.

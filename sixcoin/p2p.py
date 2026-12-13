@@ -189,6 +189,19 @@ class P2PNode:
             sock = socket.create_connection((host, port), timeout=timeout)
         except OSError:
             return None
+        # create_connection() leaves the socket's timeout set to the connect-phase
+        # `timeout` above -- it does NOT reset it to blocking once connected. Left
+        # alone, the very next recv() call in _recv_loop() silently raises
+        # socket.timeout (an OSError subclass) after that many idle seconds,
+        # which is swallowed by _recv_loop's `except OSError: pass` and causes a
+        # spurious self-disconnect -- which then cascades into closing the other
+        # side too, once it sees EOF. A real two-node sync hit this: both peers
+        # looked connected for a few seconds, then both silently dropped to
+        # peers=0 with no error anywhere, simply because neither side had sent
+        # anything since the initial "hello" handshake. Accepted (inbound)
+        # sockets from _accept_loop never had this problem -- only the
+        # connecting side's socket carries this leftover timeout.
+        sock.settimeout(None)
         with self._peers_lock:
             if len(self.peers) >= params.MAX_PEER_CONNECTIONS:
                 sock.close()

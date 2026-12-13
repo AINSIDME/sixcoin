@@ -173,3 +173,112 @@ partición de red con más de 3 nodos, reorganizaciones profundas (>2
 bloques), fuzzing de parsers, y cualquier medición de descentralización
 real. Ninguna de estas tiene un número en este documento porque no se
 ejecutaron -- no se inventó un valor para rellenar la tabla.
+
+## 9. Ampliación 2026-12-13: testnet-v1, wallet cifrada, persistencia, explorador
+
+Suite completa, re-ejecutada tras agregar siete archivos de prueba nuevos:
+
+```
+$ python -m pytest tests/ -q
+67 passed in ~10-26s   (variación normal entre corridas, ninguna prueba es flaky:
+                         se repitió varias veces durante esta sesión con el mismo resultado)
+```
+
+Pruebas nuevas, por archivo:
+
+| Archivo | Pruebas | Qué demuestra |
+|---|---:|---|
+| `test_persistence.py` | 2 | Un nodo nuevo, apuntando al mismo `--chain-store`, recupera el mismo `tip_height` y saldo que el nodo que lo escribió, incluso tras seguir minando entre reinicios |
+| `test_exchange_integration.py` | 3 | Detección de depósitos con confirmaciones crecientes; un depósito de 1 confirmación desaparece si pierde una reorganización; un retiro de punta a punta con el flujo de firma en dos fases |
+| `test_network_profiles.py` | 5 | `testnet-v1` tiene `NETWORK_MAGIC`/`ADDRESS_VERSION_BYTE` distintos de `local-dev`; una dirección de un perfil se rechaza bajo el otro; `testnet-v1` rechaza emisión excesiva y aplica su propio límite de halving, con el mismo código de consenso |
+| `test_wallet_encryption.py` | 10 | Ida y vuelta de una wallet cifrada con la passphrase correcta; rechazo de passphrase incorrecta y de ciphertext manipulado; migración de una wallet en texto plano con respaldo; ciclo de respaldo/recuperación; la CLI nunca expone la passphrase en argumentos del proceso ni en su salida |
+| `test_explorer.py` | 4 | El manejador del explorador no tiene ningún método `do_POST`/`do_PUT`/`do_DELETE`; sus páginas muestran la altura/perfil de red, el contenido real de un bloque minado, y el saldo real de una dirección |
+| `test_p2p_sync.py` | 3 | Dos nodos reales, conectados por TCP de loopback real, permanecen conectados más allá del viejo timeout de 5s de la fase de conexión; un bloque minado después de ese período igual se propaga por P2P. Regresión directa del bug descripto más abajo — se confirmó que las 3 pruebas fallan contra el código sin la corrección (`git stash`) y pasan con ella |
+
+Reproducibilidad confirmada de nuevo con las tres dependencias nuevas
+(`cryptography`, `cffi`, `pycparser`, agregadas para el cifrado de
+wallet): instalación `--require-hashes` y suite completa corridas en un
+virtualenv desechable, mismo resultado (67/67).
+
+### Un error real encontrado y corregido en esta ampliación
+
+`cmd_wallet_newaddress` empezó a imprimir una segunda línea de aviso
+("wallet NOT encrypted...") en `stdout` cuando la wallet es en texto
+plano. Los scripts de demo (`demo_three_nodes.py`, `demo_testnet_v1.py`)
+asumían que `stdout` de ese comando es *exactamente* la dirección, y
+fallaron al intentar usar las dos líneas juntas como si fueran una
+dirección. Corregido moviendo ese aviso a `stderr` — `stdout` vuelve a
+llevar solo la dirección, que es lo que cualquier script que la parsea
+espera.
+
+### Tres errores reales más, encontrados al correr la demo de `testnet-v1` de punta a punta
+
+1. **Carrera de conexión P2P sin reintento.** Al arrancar los dos procesos
+   de operador casi simultáneamente, con una sola entrada de peer
+   declarada por lado, el operador B nunca sincronizó — `cli.py::cmd_node`
+   llama `connect_peer()` una sola vez, sin reintento, y ese único intento
+   puede llegar antes de que el otro nodo esté escuchando. Corregido en el
+   script (arrancar A, confirmar con `/info` que ya escucha, recién ahí
+   arrancar B); el defecto de fondo en `connect_peer`/`cmd_node` (sin
+   reintento) queda documentado como pendiente en `docs/ROADMAP_PENDING.md`.
+2. **Minado real más lento de lo esperado, por contención de CPU ajena a
+   SixCoin.** La primera corrida completa de la demo agotó el timeout de
+   600s esperando 12 bloques a `bits=21`. La causa no fue un error de
+   consenso ni una mala calibración de dificultad: dos procesos de
+   `pytest` quedaron corriendo en segundo plano desde pasos anteriores de
+   esta sesión (olvidados, no detenidos), compitiendo por CPU con el nodo
+   que minaba. Al detenerlos y calibrar en limpio con el nuevo
+   `scripts/calibrate_mining.py`, `bits=21` promedia ~22.9s/bloque en esta
+   máquina — en línea con la estimación de `sixcoin/params.py`. Aun así,
+   un timeout fijo sobre una única petición HTTP bloqueante es frágil ante
+   cualquier variación real de carga, no solo la de esta sesión. Se
+   corrigió `scripts/demo_testnet_v1.py` (`mine_n_blocks()`) para que el
+   `/mine` corra en un hilo de fondo mientras el script sondea `/info` —
+   la misma fuente de verdad que usaría cualquier operador u otro nodo —
+   en vez de depender de que esa petición vuelva a tiempo. Detalle completo
+   en `docs/ROADMAP_PENDING.md` sección "Robustez de red hallada al
+   construir la demo de testnet-v1".
+3. **El bug real de fondo: el socket del lado que conecta nunca vuelve a
+   modo bloqueante.** Con los dos errores anteriores corregidos, la demo
+   llegó por primera vez a la etapa de convergencia — y ahí los dos nodos
+   se quedaron para siempre en `peers=0`, sin ningún error. La causa:
+   `P2PNode.connect()` (`sixcoin/p2p.py`) usa
+   `socket.create_connection(..., timeout=5.0)` para la fase de conexión
+   pero nunca restaura `sock.settimeout(None)` después. El primer
+   `recv()` sin mensajes durante 5s lanza `socket.timeout` (subclase de
+   `OSError`, silenciada por `_recv_loop`), autodesconectando ese lado —
+   lo que a su vez cierra el otro. A la dificultad real de `testnet-v1`
+   (~21-23s/bloque) eso pasa casi siempre; a la de `local-dev`
+   (fracciones de segundo) el tráfico real de bloques llega antes de los
+   5s y el bug nunca se manifiesta, por eso `demo_three_nodes.py` nunca lo
+   mostró pese a compartir el mismo código. Corregido agregando
+   `sock.settimeout(None)` justo después de conectar. **[DEMOSTRADO]**:
+   `tests/test_p2p_sync.py` (3 pruebas nuevas) se verificó explícitamente
+   en ambos sentidos con `git stash` — falla de forma determinística
+   contra el código sin la corrección y pasa con ella — y la corrección se
+   reconfirmó con una corrida completa y real de principio a fin de
+   `scripts/demo_testnet_v1.py` (sección siguiente). Detalle completo en
+   `docs/ROADMAP_PENDING.md`.
+
+### Demo real de `testnet-v1`: dos operadores, transferencia, reinicio de nodo
+
+`scripts/demo_testnet_v1.py`, corrida real con procesos separados (no
+simulada), con `DEMO PASSED` como resultado final el 2026-12-13:
+operador A crea la wallet y el único genesis de `testnet-v1`
+(hash `ba9c397e2407e356f044fe841889097bb716d9f4b9a42a03ecc51dc521c94f75`);
+operador B recibe esos mismos bytes de `genesis.json` (nunca los
+regenera) y su propia wallet independiente; ambos nodos convergen por
+P2P real a la altura 12 (mismo hash de tip en ambos, consultado por
+separado); se transfieren 5 coins de A a B (txid
+`c22f6a031c626a35746f41a360658df38d8d80477b114ac5e72cbd35f88112e0`) y
+ambos nodos, consultados por separado, coinciden en el saldo resultante
+de B (500,000,000 unidades = 5 coins); **se reinicia de verdad el
+proceso del nodo de A** (se termina el proceso y se vuelve a lanzar) y el
+`tip_height` (13) se recupera idéntico desde `--chain-store`; un
+explorador de solo lectura conectado al nodo de B sirve el perfil de red
+y el saldo correctos por HTTP real. Transcripción completa en
+`testnet_v1_run/TEST_RESULTS_transcript.txt` (no versionada; ver
+`docs/TESTNET_V1_GUIDE.md` sección 5 para el resumen). Limitación
+explícita: todo esto corrió en procesos separados **en esta misma
+máquina** — no se probó entre dos máquinas físicas distintas.
+**[PENDIENTE]** esa verificación.
