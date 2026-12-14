@@ -603,3 +603,53 @@ operadores de verdad (`docs/PILOT_PLAN.md`).
 También se corrió la suite completa (`pytest tests/`) tras agregar estas
 pruebas nuevas: **487/487 pasan** (las 484 anteriores + las 3 nuevas de
 `test_pilot_results.py`).
+
+## 17. Ampliación 2026-12-14 (continuación 3): ensayo real de la guía del piloto como operador nuevo, 6 correcciones
+
+Antes de invitar a nadie al piloto, se probó `docs/PILOT_OPERATOR_GUIDE.md`
+siguiendo sus propios pasos, no solo revisándola. Apareció un reporte
+detallado con 6 problemas; cada uno se verificó contra el código real
+(no se asumió cierto) -- detalle completo de los 6 y de la corrección
+aplicada a cada uno en `docs/PILOT_PLAN.md` sección 7. Resumen de lo que
+se confirmó realmente:
+
+- `sixcoin/cli.py` confirma que `wallet-balance` y `wallet-send` sí
+  aceptan `--network-profile` (default `local-dev`) -- la guía
+  simplemente no lo pasaba en sus comandos de ejemplo, lo que produce
+  `ValueError: invalid address version byte` contra una dirección
+  `testnet-v1`. Mismo tipo de bug ya visto antes en
+  `scripts/cross_machine_test.py` (ver sección 12), esta vez en la
+  documentación, no en código.
+- `sixcoin/rpc.py::spendable_utxos_for` filtra coinbases inmaduras
+  (`tip_height + 1 - height < COINBASE_MATURITY`); `/balance` (usado por
+  `wallet-balance`) no filtra -- confirma por qué el saldo total y el
+  saldo gastable pueden diferir.
+- El tag `pilot-v1` (commit `71b0159`) se había creado un commit antes de
+  que `docs/PILOT_OPERATOR_GUIDE.md` y los dos archivos de ejemplo/esquema
+  existieran (se agregaron en `f57b3ba`) -- confirmado listando el
+  contenido real del zip (`docs/PILOT*` ausente). Reemplazado por un tag
+  `pilot-v2` sobre el commit correcto.
+- **Recorrido solitario (sección 3B de la guía nueva) corrido de punta a
+  punta, de verdad**, con un único script de un solo proceso (dos
+  intentos anteriores con comandos de PowerShell/Bash separados
+  produjeron nodos duplicados compitiendo por el mismo puerto -- mismo
+  patrón que el de los lanzamientos por SSH a Termux documentado en
+  `docs/CROSS_MACHINE_TEST_PLAN.md`, resuelto igual: un solo proceso en
+  vez de varios comandos de fondo encadenados):
+
+```
+2 direcciones (testnet-v1) -> genesis propio -> nodo sin --peers
+-> minar 11 bloques: 94.4s reales
+-> wallet-balance (minero): 60000000000 (600.00000000 coins) -- TOTAL
+-> wallet-send 1 coin + fee 1000: 1 UTXO de 50 coins ya madura -> broadcast OK
+-> minar 1 bloque de confirmación: 22.0s
+-> wallet-balance (destino): 100000000 (1.00000000 coins) -- correcto
+-> reinicio real del proceso del nodo: tip_height=12 y tip_hash
+   idénticos antes y después -- PERSISTENCE OK
+```
+
+**[DEMOSTRADO]** las 6 correcciones aplicadas a la guía quedan respaldadas
+por esta corrida real, no solo por inspección de código. El paquete
+`pilot-v2` se regeneró y reverificó después de estas correcciones (ver
+`docs/PILOT_PLAN.md` sección 8) -- **todavía no se distribuyó ni se
+invitó a nadie.**

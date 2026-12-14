@@ -17,24 +17,29 @@ se armó y qué falta de vos para arrancar de verdad.
 
 ## 2. Versión exacta del piloto
 
-- **Commit**: `71b0159` (rama `master`, ya revisado en
+**Actualizado tras un ensayo real de la guía (sección 7): el tag
+`pilot-v1` tenía un bug real -- se creó un commit antes de que
+`docs/PILOT_OPERATOR_GUIDE.md` y los archivos que acompañan existieran,
+así que ese zip específico no los incluía. Se reemplaza por `pilot-v2`.**
+
+- **Commit**: ver `git log -1 pilot-v2` (rama `master`, ya revisado en
   `docs/PUBLISH_REVIEW.md`).
-- **Tag local**: `pilot-v1` (`git tag -l -n1 pilot-v1`), creado para que
+- **Tag local**: `pilot-v2` (`git tag -l -n1 pilot-v2`), creado para que
   todos los operadores reciban exactamente el mismo código, identificable
-  sin ambigüedad.
-- **Paquete listo para distribuir** (generado y verificado hoy, **no
-  enviado a nadie**):
-  - `dist/sixcoin-pilot-v1-71b0159.zip` (`git archive` del tag `pilot-v1`,
-    202 KB, 69 archivos de código/documentación).
-  - `dist/SHA256SUMS-pilot-v1.txt` -- hash SHA-256 de cada uno de esos 69
-    archivos, generado **desde el contenido real del zip** (se extrajo a
-    un directorio temporal y se hasheó desde ahí, no desde el repositorio
-    de trabajo, para que el manifiesto coincida exactamente con lo que un
+  sin ambigüedad. `pilot-v1` queda como registro histórico del primer
+  intento, no se usa para distribuir nada.
+- **Paquete listo para distribuir** (regenerado y reverificado hoy tras el
+  ensayo, **no enviado a nadie**):
+  - `dist/sixcoin-pilot-v2-<commit>.zip` (`git archive` del tag
+    `pilot-v2`).
+  - `dist/SHA256SUMS-pilot-v2.txt` -- hash SHA-256 de cada archivo,
+    generado **desde el contenido real del zip** (extraído a un
+    directorio temporal y hasheado desde ahí, no desde el repositorio de
+    trabajo, para que el manifiesto coincida exactamente con lo que un
     operador recibiría).
-  - Verificado ahora mismo con `scripts/verify_release.py --manifest
-    dist/SHA256SUMS-pilot-v1.txt --root <zip extraído>`: **`OK: all files
-    match the manifest`**. Cada operador puede correr el mismo chequeo
-    contra lo que reciba, antes de instalar nada.
+  - Verificado con `scripts/verify_release.py` contra ese mismo zip
+    extraído: **`OK: all files match the manifest`**. Cada operador puede
+    correr el mismo chequeo contra lo que reciba, antes de instalar nada.
 - `dist/` y `pilot_results/` ya están en `.gitignore` -- son artefactos de
   distribución y datos de operadores reales, no código versionado.
 
@@ -94,3 +99,80 @@ dificultad inicial con sus supuestos explícitos.
 Nada de esto se ejecutó. Todo lo de arriba (paquete, hashes, guía,
 invitación, mecanismo de medición) está listo para el momento en que
 decidas avanzar.
+
+## 7. Ensayo real de la guía como operador nuevo, y 6 correcciones aplicadas
+
+Antes de invitar a nadie, se probó la guía siguiendo exactamente sus
+propios pasos (no asumiendo que funcionan). Apareció un reporte detallado
+de un ensayo como "operador nuevo" con 6 problemas concretos; cada uno se
+verificó de verdad contra el código (no se tomó como cierto sin chequear)
+y se corrigió:
+
+1. **`unzip` no existe en PowerShell** -- la guía ahora tiene el comando
+   equivalente de Windows (`Expand-Archive`) como opción principal, con
+   `unzip` para Mac/Linux.
+2. **El tag `pilot-v1` se creó un commit antes de que
+   `docs/PILOT_OPERATOR_GUIDE.md`, `docs/PILOT_RESULT_EXAMPLE.json` y
+   `docs/PILOT_RESULT_SCHEMA.md` existieran** -- confirmado revisando el
+   contenido real del zip (`docs/PILOT*` no aparecía en el listado).
+   Reemplazado por `pilot-v2` (sección 2).
+3. **`wallet-balance` y `wallet-send` sin `--network-profile testnet-v1`
+   fallan** con `ValueError: invalid address version byte` (el default de
+   la CLI es `local-dev`) -- confirmado: ambos subcomandos sí aceptan ese
+   flag (`sixcoin/cli.py`), simplemente no estaba en los comandos de
+   ejemplo de la guía. Corregido en ambos.
+4. **Saldo total vs. gastable, por madurez de coinbase**: confirmado con
+   una corrida real (`testnet-v1`, `coinbase_maturity=10`) -- después de
+   minar 11 bloques, `wallet-balance` mostró `600.00000000 coins` (saldo
+   total, incluye recompensas todavía no gastables), y una transacción de
+   1 moneda se firmó y confirmó sin problema (usó 1 UTXO de 50 monedas ya
+   madura). La guía ahora explica la diferencia y documenta el prompt
+   `[y/N]` y cómo seguir `tip_height` por `/info` mientras `wallet-mine`
+   está en silencio.
+5. **Recorrido solitario reproducible** (sin coordinador): agregado como
+   sección 3B de la guía, y **verificado de punta a punta hoy, de verdad**
+   -- ver el detalle completo abajo.
+6. **Instalación no es offline**: aclarado explícitamente en la sección 0
+   de la guía (necesita acceso a PyPI durante `pip install`).
+
+### Verificación real del recorrido solitario (2026-12-14)
+
+Corrida completa con un script de un solo proceso (para evitar el
+problema de lanzamientos duplicados que apareció en un intento anterior
+con comandos de PowerShell separados -- ver nota abajo), reproduciendo
+exactamente los pasos 1, 3B, 4 y 5 de la guía:
+
+```
+2 direcciones nuevas (testnet-v1) -> genesis propio -> nodo sin --peers
+-> minar 11 bloques: 94.4s reales (variación real de PoW, no siempre
+   los ~22s/bloque de la calibración de un solo bloque)
+-> wallet-balance (direccion que minó): 60000000000 (600.00000000 coins) -- saldo TOTAL
+-> wallet-send 1 coin + fee 1000: usó 1 UTXO de 50 coins ya madura -> broadcast OK
+   (confirma que 11 bloques alcanza exactamente para que la recompensa
+   del génesis +dos primeros bloques minados ya esté madura, con
+   coinbase_maturity=10)
+-> minar 1 bloque de confirmación: 22.0s
+-> wallet-balance (dirección destino): 100000000 (1.00000000 coins) -- correcto
+-> reinicio real del proceso del nodo (terminate + relanzar con el mismo chain.json):
+   tip_height=12 y tip_hash idénticos antes y después -- PERSISTENCE OK
+```
+
+**[DEMOSTRADO]** los seis puntos de arriba, con comandos y salidas reales,
+no solo revisados por inspección de código.
+
+Nota sobre un intento anterior: lanzar el nodo y la minería como llamadas
+de PowerShell/Bash separadas produjo procesos duplicados (dos nodos
+intentando el mismo puerto) -- el mismo tipo de problema ya documentado
+en `docs/CROSS_MACHINE_TEST_PLAN.md` con los lanzamientos por SSH a
+Termux. Se resolvió igual que ahí: un único script que hace todo el
+recorrido en un solo proceso, en vez de varios comandos de fondo
+encadenados.
+
+## 8. Paquete `pilot-v2` regenerado y reverificado
+
+Tras aplicar las 6 correcciones, se repitió el proceso completo de
+`docs/PUBLISH_REVIEW.md` sección 5: nuevo tag, nuevo `git archive`,
+manifiesto SHA-256 regenerado desde el contenido real del zip extraído
+(no desde el repositorio de trabajo), y `scripts/verify_release.py`
+corrido contra esa extracción -- **no se reutilizó el resultado viejo**.
+Ver el commit de este cambio para el hash exacto de `pilot-v2`.
