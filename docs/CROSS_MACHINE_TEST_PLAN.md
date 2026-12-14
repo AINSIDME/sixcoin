@@ -401,6 +401,62 @@ python scripts/cross_machine_test.py operator-b --workdir ~/cross_machine_b2 \
 antes de escribir esto -- `--genesis` es obligatorio del lado de B,
 `--peer-timeout` solo existe del lado de A.)
 
-**No ejecutado todavía.** Falta que confirmes: marca/modelo de tu router
-(o que hagas el port forward vos mismo), y que el celular esté
-efectivamente en datos móviles antes de arrancar.
+### El resultado (2026-12-14): CROSS-MACHINE TEST PASSED, con NAT real
+
+Se corrió exactamente esta prueba, con un driver propio para el lado A
+(`operator-a` no es interactivo en una llamada en segundo plano: se
+escribió un script equivalente que, en vez de pedir la dirección de B por
+`input()`, la toma de un archivo que se fue completando una vez que B la
+imprimió) y el CLI real del lado B, en Termux, con el Wi-Fi apagado y
+datos móviles activos.
+
+- **Puerto 19601 confirmado alcanzable desde afuera antes de empezar**,
+  con un chequeo TCP externo real (`check-host.net`, nodo en Israel,
+  conexión exitosa en 0.006s) -- no un simulador ni una suposición.
+- **A** minó hasta maduración (11 bloques), **B** se conectó de verdad
+  sobre la IP pública de A (`<IP_PÚBLICA_DEL_OPERADOR_A>:19601`), atravesando el NAT
+  del router real (no la misma red, a diferencia de la ronda 1). Ambos
+  convergieron en `tip_height=12`, mismo `tip_hash`
+  (`00000157c73940d210f47a4a408075e270d294ac86f78b6d90088f78753d07ee`).
+- Transferencia real de 5 monedas (`500000000` unidades) de A a B,
+  confirmada con un bloque, verificada igual desde ambos nodos.
+- **A** se reinició (proceso real) y recuperó `tip_height`/`tip_hash`
+  idénticos desde `--chain-store`.
+- **B** también se reinició (manualmente, ya que `operator-b` no incluye
+  esta prueba) y recuperó el mismo `tip_height`/`tip_hash` y el mismo
+  saldo (`500000000`) desde su propio `chain.json`.
+- `compare_cross_machine_results.py` con los dos `result.json` reales
+  imprimió `CROSS-MACHINE TEST PASSED`.
+- Los dos nodos quedaron apagados al terminar (verificado con `netstat`:
+  nada escuchando en 19601/19602/19711/19712).
+
+Un problema real encontrado y resuelto en el camino: un proceso de nodo
+de la **ronda 1** (misma Wi-Fi) había quedado corriendo en el celular
+desde esa prueba anterior, ocupando los mismos puertos P2P/RPC
+(`19602`/`19712`). El primer intento de `operator-b` en esta ronda se
+chocó contra ese puerto ya ocupado (`OSError: Address already in use`
+al hacer `bind()`), pero el script externo no lo notó porque igual
+pudo hablar por RPC -- con el proceso viejo, no con el nuevo. Diagnóstico:
+`ps aux | grep python` en Termux encontró el PID viejo; se lo mató y el
+reintento conectó al primer intento. Antes de llegar a ese diagnóstico
+también se verificó, con una conexión TCP cruda de prueba desde el
+teléfono (`socket.create_connection`), que la ruta de red en sí
+funcionaba -- lo que ayudó a descartar un bloqueo de puerto del operador
+de datos móviles antes de sospechar del proceso duplicado.
+
+**Nota importante, no corregida en el script**: el proceso viejo se
+detuvo y la prueba pasó, pero `cross_machine_test.py` (y el driver
+equivalente usado para A) no detectan por sí solos este caso --
+`wait_for_rpc()` sólo comprueba que *algo* responde en el puerto RPC
+esperado, no que sea el proceso recién lanzado. Si un proceso viejo
+queda vivo ocupando esos mismos puertos, el script puede seguir adelante
+creyendo que habló con el nodo nuevo cuando en realidad habló con el
+viejo, sin ningún error visible. Sigue **[PENDIENTE]** agregar una
+verificación real (por ejemplo, comparar el PID lanzado por `Popen`
+contra el que efectivamente tiene el puerto abierto) antes de confiar en
+que el RPC que responde es el del proceso recién iniciado.
+
+Esto cierra el punto que quedaba **[PENDIENTE]** más arriba: ya hay una
+prueba real con NAT real atravesado (tráfico entrando desde fuera de la
+red por el puerto redirigido), no solo el firewall de Windows de la
+ronda 1.

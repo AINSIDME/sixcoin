@@ -653,3 +653,55 @@ por esta corrida real, no solo por inspección de código. El paquete
 `pilot-v2` se regeneró y reverificó después de estas correcciones (ver
 `docs/PILOT_PLAN.md` sección 8) -- **todavía no se distribuyó ni se
 invitó a nadie.**
+
+## 18. Prueba cross-machine real con NAT real (2026-12-14): PASSED
+
+Ver `docs/CROSS_MACHINE_TEST_PLAN.md` sección 7 para el detalle completo.
+Resumen:
+
+- Puerto P2P (`19601`) confirmado alcanzable desde afuera con un chequeo
+  TCP externo real (`check-host.net`, nodo en Israel, 0.006s, sin error)
+  antes de empezar -- no loopback, no simulado.
+- Operador A (esta PC, con port-forward real del router hacia el puerto
+  P2P) y operador B (un celular Android con Termux, Wi-Fi apagado, datos
+  móviles activos) se conectaron de verdad a través de internet,
+  atravesando el NAT del router -- a diferencia de la prueba PC+celular
+  anterior (misma Wi-Fi/subred, solo firewall de Windows de por medio).
+- Ambos convergieron en `tip_height=12`, mismo `tip_hash`
+  (`00000157c73940d210f47a4a408075e270d294ac86f78b6d90088f78753d07ee`).
+- Transferencia real de 5 monedas de A a B, confirmada con un bloque,
+  verificada igual desde ambos nodos (`500000000` unidades).
+- Los dos lados se reiniciaron (proceso real) y recuperaron el mismo
+  `tip_height`/`tip_hash` desde su `--chain-store`; B además conservó el
+  mismo saldo tras su reinicio.
+- `compare_cross_machine_results.py` con los dos `result.json` reales
+  imprimió `CROSS-MACHINE TEST PASSED`. Ambos nodos quedaron apagados al
+  terminar (confirmado con `netstat`).
+
+**Bug real encontrado y corregido en el camino**: un proceso de nodo de
+la prueba anterior (misma Wi-Fi) había quedado corriendo en el celular
+desde esa sesión, ocupando los mismos puertos P2P/RPC que el intento
+nuevo necesitaba. El nodo nuevo se caía al arrancar
+(`OSError: Address already in use` en el `bind()`), pero el script
+externo seguía viendo RPC "reachable" porque hablaba con el proceso
+viejo, no con el nuevo -- por eso parecía que simplemente nunca conectaba,
+sin ningún error visible. Diagnosticado con `ps aux | grep python` en
+Termux; una vez matado el proceso viejo, el reintento conectó al primer
+intento. Antes de llegar a ese diagnóstico se descartó un bloqueo de
+puerto del operador de datos móviles con una conexión TCP cruda de
+prueba (`socket.create_connection`) desde el propio teléfono, que sí
+funcionó -- señal de que el problema no era la red, sino un proceso
+duplicado (mismo patrón ya visto varias veces en este proyecto con
+lanzamientos de nodo en segundo plano).
+
+El proceso viejo se detuvo y la prueba pasó, pero esto sigue siendo un
+riesgo latente del script, no algo corregido: `cross_machine_test.py`
+sólo comprueba que el puerto RPC responde, no que responda el proceso
+que acaba de lanzar -- si un proceso viejo queda vivo en esos puertos, el
+script puede confundirlo con el nodo recién iniciado sin ningún error
+visible. Queda **[PENDIENTE]** agregar una verificación de PID real.
+
+**[DEMOSTRADO]**: NAT real atravesado, no solo firewall local. Esto
+cierra el punto que quedaba pendiente sobre si el requisito de red de un
+operador en otra red de verdad funciona antes de invitar a nadie al
+piloto cerrado.
