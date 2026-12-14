@@ -522,3 +522,48 @@ prueba terminó y no hace falta dejar ese puerto abierto. El cambio de
 perfil de red de esa Wi-Fi de "Public" a "Private" se dejó como está --
 es la clasificación correcta para la red doméstica real del dueño del
 proyecto, no algo específico de esta prueba que convenga revertir.
+
+## 15. Ampliación 2026-12-14 (continuación): escenarios de dificultad de mainnet y ensayo real de la ceremonia de génesis
+
+Dentro del mismo pedido de preparación amplia (publicación, auditoría,
+consulta legal, mainnet, Kraken -- ninguno de los pasos irreversibles
+tocado), se corrieron dos cosas nuevas de verdad, no solo cálculo en papel:
+
+**Escenarios de dificultad** (detalle y tabla completa en
+`docs/MAINNET_READINESS.md` sección 2): usando los 94,992 intentos/seg ya
+medidos arriba como aproximación de un solo minero de software, se calculó
+cuántos `bits` harían falta para acercarse al objetivo real de mainnet
+(600s/bloque) bajo 1/5/20/100 mineros concurrentes. Hallazgo concreto: el
+placeholder actual (`bits=21`) da ~22s/bloque con un solo minero de este
+tipo -- **27 veces más rápido que el objetivo de 600s**, no simplemente
+"sin confirmar". Viene de copiar el orden de magnitud de `testnet-v1`
+(objetivo 20s/bloque) sin ajustar al objetivo de 600s/bloque de mainnet.
+
+**Ensayo de la ceremonia de génesis**, bajo `testnet-v1` (nunca
+`mainnet`):
+
+```
+$ python -m sixcoin.cli wallet-newaddress --wallet .../wallet.json --label rehearsal --network-profile testnet-v1
+rNc1EN5Qg5NN7TEbnS6GatUrbuftoKFmEm
+
+$ python -m sixcoin.cli genesis-init --address rNc1EN5Qg5NN7TEbnS6GatUrbuftoKFmEm --out genesis.json --network-profile testnet-v1
+genesis hash: 3286c8a82ddaceca08c159ee9478a9c41ceaff4445e5ae6ff6fa6cbecf5c2a65
+
+# repetido una segunda vez, misma direccion, mismo perfil, archivo de salida distinto:
+$ python -m sixcoin.cli genesis-init --address rNc1EN5Qg5NN7TEbnS6GatUrbuftoKFmEm --out genesis_repeat.json --network-profile testnet-v1
+genesis hash: 3286c8a82ddaceca08c159ee9478a9c41ceaff4445e5ae6ff6fa6cbecf5c2a65   # idéntico
+
+# recómputo independiente del hash ya escrito, cargando el JSON y recalculando desde cero:
+>>> Block.from_dict(json.load(open("genesis.json"))["genesis"]).block_hash()
+'3286c8a82ddaceca08c159ee9478a9c41ceaff4445e5ae6ff6fa6cbecf5c2a65'   # idéntico otra vez
+```
+
+Confirma dos propiedades reales, no asumidas: el proceso es determinista
+(misma dirección + mismo perfil -> mismo hash, sin depender del reloj de
+pared ni de aleatoriedad oculta), y el hash es verificable por un camino de
+código independiente del que lo generó -- la base mecánica de lo que una
+ceremonia real de génesis necesitaría, aunque con un solo operador en una
+sola máquina, no con verificadores humanos independientes de verdad. Ver
+`docs/MAINNET_READINESS.md` sección 4 para qué le faltaría a esto para ser
+una ceremonia real, y qué evidencia justificaría fijar el génesis oficial
+de mainnet.

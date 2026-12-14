@@ -7,7 +7,10 @@ económica real, que requiere una red pública (ver `docs/SECURITY_COMPARISON.md
 
 **Nombre provisional, monedas sin ningún valor. No usar con fondos reales.**
 Ver `docs/ROADMAP_PENDING.md` para todo lo que falta antes de considerar
-siquiera una red pública de prueba.
+siquiera una red pública de prueba. El 2026-12-14 se corrió, por primera
+vez, una prueba real entre dos dispositivos físicos distintos (una PC y un
+celular Android, misma red Wi-Fi) — ver `docs/CROSS_MACHINE_TEST_PLAN.md`
+sección 6.
 
 ## Empezar en 2 minutos
 
@@ -36,6 +39,13 @@ python -m venv .venv
 | `docs/EXCHANGE_INTEGRATION_GUIDE.md` | Sincronización de nodo, detección de depósitos, confirmaciones, reorgs y retiros, con las pruebas que lo demuestran |
 | `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md` | Borrador (en inglés, no enviado) de solicitud de listado, campo por campo |
 | `docs/TESTNET_V1_GUIDE.md` | Red `testnet-v1`: identidad propia, cómo sincronizar un nodo externo, explorador de solo lectura, qué se verificó y qué queda pendiente |
+| `docs/CROSS_MACHINE_TEST_PLAN.md` | Prueba real entre dos dispositivos físicos (PC + Android), qué hizo falta y qué se encontró |
+| `docs/PUBLIC_TESTNET_OPERATOR_GUIDE.md` | Cómo correr un nodo de `testnet-v1` sin haber visto este repositorio antes, qué medir y a quién reportárselo |
+| `docs/MAINNET_READINESS.md` | Parámetros de mainnet confirmados vs. pendientes, escenarios de dificultad/hashrate, riesgo de concentración, ensayo real de la ceremonia de génesis |
+| `docs/PUBLISH_REVIEW.md` | Preparación para publicar en GitHub: auditoría de secretos/historial, qué incluir/excluir, licencia, cuenta vs. organización, versión identificable para revisión |
+| `docs/THIRD_PARTY_LICENSES.md` | Licencias de cada dependencia de terceros |
+| `docs/AUDIT_RFP.md` | Pedido de cotización de auditoría externa (borrador en inglés, no enviado) |
+| `docs/LEGAL_BRIEFING_ISRAEL.md` | Resumen de una página para consulta legal en Israel (borrador en inglés, no enviado) |
 
 ## Estructura del código
 
@@ -119,6 +129,12 @@ fork superficial daría una falsa sensación de seguridad heredada que no
 existe. Sí se reusan las mismas primitivas criptográficas que usa Bitcoin
 Core (`libsecp256k1` vía `coincurve`, SHA-256/RIPEMD-160 de OpenSSL), no
 reimplementaciones propias de esas partes sensibles.
+
+## Licencia
+
+MIT (`LICENSE`) — propuesta, ver `docs/PUBLISH_REVIEW.md` sección 3 para la
+comparación contra Apache 2.0 y por qué se recomienda MIT. Licencias de
+cada dependencia de terceros en `docs/THIRD_PARTY_LICENSES.md`.
 
 ## Estado de cada afirmación
 
