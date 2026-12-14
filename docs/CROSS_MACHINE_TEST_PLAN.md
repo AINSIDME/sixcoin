@@ -319,6 +319,88 @@ limpia que sí se reporta arriba -- otra confirmación más de que conviene
 siempre verificar el estado real de los procesos en vez de asumirlo a
 partir de la salida de un solo comando.
 
-**Esto cierra el último punto pendiente de todo el plan de prueba entre
-dos máquinas**: la red real, con NAT/firewall real de por medio, ya fue
-ejercitada y quedó demostrada, no solo planificada.
+**Precisión importante, corregida el 2026-12-14 (sección 7): la frase de
+abajo que decía que esto "cierra el último punto pendiente... con
+NAT real de por medio" sobrestimaba lo que se probó.** Las dos máquinas
+estaban en la misma red Wi-Fi/subred local -- el tráfico nunca atravesó
+el NAT del router (eso solo pasa con tráfico que entra desde *fuera* de
+la red, vía un puerto redirigido), solo el firewall de Windows de por
+medio, que sí era real y sí se resolvió. Sigue **[PENDIENTE]** probar con
+NAT real: un operador en una red físicamente distinta, con el router de
+esta PC redirigiendo el puerto hacia afuera. Ver sección 7 para el plan
+de esa prueba.
+
+## 7. Ronda 2 (planeada): NAT real, solo vos -- el celular en datos móviles, no en tu Wi-Fi
+
+Decisión 2026-12-14: en vez de invitar a un tercero al piloto todavía,
+probar primero el requisito de red real **vos solo**, usando tu propio
+celular -- pero esta vez desconectado de tu Wi-Fi de casa, con datos
+móviles, para que sea una red físicamente distinta de verdad (atraviesa
+el NAT de tu router, no solo el firewall de Windows como la ronda 1).
+Esto valida exactamente lo que le haría falta a un operador real de otra
+red antes de invitar a nadie.
+
+### Qué hace falta de tu lado (coordinador, esta PC)
+
+1. **Port forward real** en tu router doméstico: el puerto P2P elegido
+   (ej. `19601`) redirigido hacia la IP local de esta PC. Esto es nuevo
+   respecto a la ronda 1 -- ahí no hizo falta porque el celular estaba en
+   la misma red. Si me decís la marca/modelo de tu router te doy los
+   pasos exactos; si no, el patrón general es: entrar a la IP de gestión
+   del router (normalmente `192.168.1.1` o `192.168.0.1`) con usuario/clave
+   de administrador, buscar "Port Forwarding" / "NAT" / "Virtual Server",
+   y mapear el puerto TCP elegido hacia la IP local de esta PC.
+2. **Tu IP pública actual** (no la `192.168.x.x`): `curl ifconfig.me` o
+   buscar "cuál es mi ip" -- ese es el `--public-host` que necesita
+   `cross_machine_test.py operator-a`.
+3. **Regla de firewall de Windows para ese puerto** -- la que se agregó
+   en la ronda 1 ya se borró (sección 6); hace falta una nueva para este
+   intento. Puedo prepararla yo con tu aprobación, como la vez pasada.
+4. **Confirmar que el puerto quedó realmente alcanzable desde afuera**
+   antes de prender el celular con datos móviles -- un verificador de
+   puertos externo (buscando "port checker online") contra tu IP
+   pública y el puerto elegido confirma esto sin depender de que el
+   celular ya esté listo.
+
+### Qué hace falta de tu lado (celular)
+
+1. **Desactivar el Wi-Fi del celular y confirmar que está en datos
+   móviles** antes de arrancar -- si Termux sigue instalado de la ronda
+   1, no hace falta reinstalar nada, pero si pasó mucho tiempo o se
+   cerró la app, puede que SSH (`sshd`, puerto 8022) ya no esté corriendo
+   y haya que arrancarlo de nuevo con `sshd` en Termux.
+2. Con datos móviles, el celular ya no puede alcanzarme a mí por la IP
+   local de antes (`192.168.1.186`) -- para seguir coordinando por SSH
+   desde esta PC hace falta otra vía (ej. que vos corras los comandos en
+   el celular directamente, ya que coordinar SSH *hacia* un celular en
+   datos móviles desde esta PC tiene el mismo problema de NAT al revés;
+   más simple: esta vez coordino solo el lado de la PC, y vos corrés los
+   comandos del celular a mano siguiendo lo que te vaya pasando, en vez
+   de que yo entre por SSH).
+
+### Cómo correrlo
+
+Mismo mecanismo que la ronda 1 (`scripts/cross_machine_test.py`), con el
+`--public-host` apuntando a tu IP pública en vez de a tu IP local:
+
+```bash
+# En la PC (una vez el port forward y el firewall estén listos):
+python scripts/cross_machine_test.py operator-a --workdir ./cross_machine_a2 \
+  --public-host <tu IP pública> --p2p-port 19601 --rpc-port 19701 \
+  --network-profile testnet-v1 --peer-timeout 7200
+
+# En el celular (datos móviles, Termux) -- necesita el genesis.json que
+# operator-a escribe en su workdir, copiado antes de arrancar:
+python scripts/cross_machine_test.py operator-b --workdir ~/cross_machine_b2 \
+  --genesis ~/cross_machine_b2/genesis.json \
+  --peer-host <tu IP pública> --peer-port 19601 --rpc-port 19702 \
+  --network-profile testnet-v1
+```
+
+(Verificado contra `cross_machine_test.py operator-a/operator-b --help`
+antes de escribir esto -- `--genesis` es obligatorio del lado de B,
+`--peer-timeout` solo existe del lado de A.)
+
+**No ejecutado todavía.** Falta que confirmes: marca/modelo de tu router
+(o que hagas el port forward vos mismo), y que el celular esté
+efectivamente en datos móviles antes de arrancar.
