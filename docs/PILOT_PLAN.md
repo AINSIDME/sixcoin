@@ -4,6 +4,14 @@ Fecha: **2026-12-14**. Estado: **preparado, no iniciado** -- nadie fue
 invitado todavía, nadie recibió el código. Esto describe exactamente qué
 se armó y qué falta de vos para arrancar de verdad.
 
+**Decisión 2026-12-14**: empezar escalonado, no con los 3-5 de una. Ver
+sección 9 (orden de invitación) y sección 10 (qué tenés que preparar vos,
+como coordinador, antes de que el primer operador pueda conectarse de
+verdad desde otra red). El dato que más importa ahora: si alguien puede
+instalar y sincronizar siguiendo solo la guía, desde una red distinta a
+la tuya -- todavía nunca se probó eso específicamente (la corrida real
+del 2026-12-14, PC+celular, fue en la misma Wi-Fi).
+
 ## 1. Qué es, y qué no es
 
 - **Cerrado**: solo las personas que vos invites explícitamente, no una URL
@@ -188,3 +196,73 @@ confirmado que `Expand-Archive` extrae bien, que
 --root .` corre sin ajustar nada y devuelve `OK`, y que los 5 documentos
 `docs/PILOT_*` están presentes en la extracción real. **[DEMOSTRADO]**
 de punta a punta, con el paquete final, no con una versión intermedia.
+
+**Aclaración importante sobre la verificación de hoy**: lo que se
+confirmó de forma independiente fue la integridad del paquete (hashes,
+presencia de los documentos) -- la corrida completa de punta a punta y
+los 487 tests siguen siendo el resultado reportado en esta conversación,
+no algo verificado por una tercera parte todavía. No se conflacionan
+ambas cosas en ningún lado de este documento.
+
+## 9. Orden de invitación: escalonado, no los 3-5 juntos
+
+Decisión 2026-12-14: arrancar con **un solo operador de confianza, con
+Windows, en una red distinta a la tuya** (no la misma Wi-Fi que usaste en
+la corrida PC+celular del 2026-12-14 -- esa ya probó LAN, lo que falta es
+internet real). Ese operador sigue `docs/PILOT_OPERATOR_GUIDE.md`
+sección 3A sin ayuda en vivo. Criterio de éxito para pasar a la fase 2:
+
+1. **Sincronización** -- su nodo llega al mismo `tip_height`/`tip_hash`
+   que el tuyo.
+2. **Transferencia** -- una transacción de prueba entre los dos se
+   confirma y el saldo queda correcto en ambos lados.
+3. **Reinicio** -- su nodo (o el tuyo) se reinicia y el estado se
+   mantiene.
+
+Si los tres se cumplen, recién ahí se suman los otros dos operadores
+(hasta completar 3, con la opción de llegar a 5 si hace falta más dato).
+Si alguno falla, se corrige antes de sumar a nadie más -- el mismo
+principio que ya se aplicó al encontrar y arreglar los 6 problemas de la
+sección 7, pero ahora con una persona real en vez de un ensayo propio.
+
+**Elegir a esa persona y pasarle el paquete sigue siendo tu decisión y tu
+acción** -- no tengo forma de contactar a nadie por vos.
+
+## 10. Qué tenés que preparar vos (coordinador) antes de que el primer operador pueda conectarse
+
+La corrida real anterior (PC + celular) fue sobre la misma red Wi-Fi
+doméstica -- no necesitó alcanzar tu máquina desde fuera de tu red. Un
+operador en **otra red** sí necesita eso. Checklist, basado en lo que ya
+se aprendió resolviendo el mismo problema la vez pasada
+(`docs/CROSS_MACHINE_TEST_PLAN.md` secciones 1 y 6):
+
+1. **Redirigir ("port forward") el puerto P2P elegido** (ej. `19601`) en
+   tu router doméstico hacia tu máquina -- sin esto, nadie de otra red
+   puede llegar a tu nodo, sin importar qué más se configure. Esto es
+   nuevo respecto a la corrida anterior (ahí no hizo falta).
+2. **Tu IP pública** (buscá "cuál es mi ip" en cualquier buscador, o
+   `curl ifconfig.me`) es el `--host` que le vas a pasar al operador para
+   su `--peers` -- no tu IP local (`192.168.x.x`), esa solo sirve dentro
+   de tu propia red.
+3. **Regla de firewall de Windows para el puerto P2P**, si tu perfil de
+   red sigue bloqueando entrantes -- la vez pasada esto se resolvió
+   cambiando el perfil de la Wi-Fi de "Public" a "Private" (ya quedó así,
+   no hace falta tocarlo de nuevo) y agregando una regla temporal para el
+   puerto, que después se borró. Para esta nueva corrida hay que agregar
+   de nuevo una regla para el puerto P2P que seleccione (podés confirmar
+   que funciona pidiéndole al operador, antes de instalar nada, que haga
+   un `Test-NetConnection <tu IP pública> -Port <puerto>` desde su lado).
+4. **Nunca redirigir el puerto RPC** (el de `wallet-balance`/`wallet-mine`
+   /etc.) -- ese se queda siempre en `127.0.0.1`, solo el puerto P2P se
+   expone.
+5. **Generar el `genesis.json` de esta red** (una sola vez, con
+   `--network-profile testnet-v1`) y tenerlo listo para pasárselo al
+   operador junto con el paquete -- sección 2 de
+   `docs/TESTNET_V1_GUIDE.md` para por qué nunca se regenera.
+6. **Tu propio nodo corriendo** con `--host 0.0.0.0` (para aceptar
+   conexiones entrantes, no solo `127.0.0.1`) y el mismo puerto que
+   redirigiste, antes de que el operador intente conectarse.
+
+Nada de esto se hizo todavía -- es la preparación que falta de tu lado
+antes de que el operador de la sección 9 pueda siquiera intentar el
+paso 3A de la guía.

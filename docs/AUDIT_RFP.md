@@ -126,10 +126,15 @@ kind of engagement before committing to the full two-tier quote request.
 
 ## 6. Three messages ready to send (held for your review — not sent)
 
-Each shares only the technical summary below (project description,
-tech stack, scope areas, two-tier ask) — **not repository access**.
-Repository access would only be shared after scope fit is confirmed and
-you separately approve giving code access to a third party.
+**Decision 2026-12-14: send to Trail of Bits first**, one at a time, not
+all three in parallel — only send to Sigma Prime and Hacken afterward if
+a price comparison is wanted once Trail of Bits responds. Each shares
+only the technical summary below (project description, tech stack, scope
+areas, two-tier ask) — **not repository access**. Repository access would
+only be shared after scope fit is confirmed and you separately approve
+giving code access to a third party. **Not sent yet — ready to copy into
+[trailofbits.com/contact](https://trailofbits.com/contact) whenever you
+decide to send it; this assistant has no way to submit that form itself.**
 
 > Subject: Scoping question — security review of a from-scratch PoW
 > blockchain (Python, no smart contracts)
