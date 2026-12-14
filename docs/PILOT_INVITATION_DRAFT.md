@@ -37,3 +37,35 @@ adaptar el saludo según a quién se la mandes.
 - Está escrita asumiendo que son contactos personales tuyos, no
   desconocidos -- si preferís un tono más formal/distinto, o una versión
   en inglés, decime y la ajusto antes de que la uses.
+
+---
+
+## Versión genérica, para postear en una comunidad (NO ENVIADA/PUBLICADA)
+
+Sin nombre de destinatario, para un foro/Discord/grupo donde no conocés a
+nadie personalmente. La publicás vos, donde decidas -- yo no tengo forma
+de postear esto en ningún lado desde acá.
+
+> **Busco 3-5 personas para probar un prototipo técnico de blockchain
+> (solo monedas de prueba, sin ningún valor real)**
+>
+> Estoy armando un piloto cerrado de SixCoin, una criptomoneda/blockchain
+> que construí desde cero en Python (no un fork de Bitcoin), como ejercicio
+> de ingeniería. Busco gente dispuesta a instalar un nodo en su propia PC,
+> sincronizarlo con el mío, minar algunos bloques de prueba, mandar/recibir
+> una transacción chica, y reportarme cómo les fue -- siguiendo una guía
+> escrita paso a paso, sin que yo tenga que ayudar en vivo.
+>
+> - Windows, Mac o Linux, con Python instalable.
+> - ~30-60 minutos.
+> - **Cero dinero real, en ningún momento, en ningún sentido** -- es
+>   explícitamente un prototipo de prueba, no una inversión ni un airdrop.
+> - Te pido solo datos técnicos al final (tiempos, en qué paso te trabaste,
+>   qué hardware usaste) -- nada personal.
+>
+> Si te interesa, respondé acá o por mensaje y te paso el paquete y la
+> guía.
+
+**Nota:** esta versión, al ser para desconocidos, probablemente necesite
+un canal de reporte más formal que "mandame un mensaje" (ej. un email o
+formulario dedicado) -- decime si querés que te arme eso también.
