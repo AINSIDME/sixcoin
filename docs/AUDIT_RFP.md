@@ -64,85 +64,102 @@ security review before any public testnet or mainnet launch.
 
 ## 3. What we are asking for in the quote
 
-Please include:
+Please include, for **each** of the two price tiers in section 4:
 - **Price** (fixed-fee preferred; hourly accepted with a not-to-exceed cap).
 - **Timeline** (start date availability + duration).
 - **Deliverables**: a written report classifying findings by severity,
   with reproduction steps and remediation guidance.
-- **A second review pass after remediation**, scoped and priced
-  separately — to confirm fixes actually close the findings, not just
+- **A second review pass after remediation**, priced separately as its
+  own line item — to confirm fixes actually close the findings, not just
   that a new report was written.
 - Whether the engagement can be scoped to **Python/consensus-engine
   review specifically** (most of these firms' marketing targets Solidity/
   EVM smart contracts; we need to confirm scope fit before committing).
 
-## 4. Two scope options, for budget planning
+## 4. Two price tiers requested, for budget planning
 
-| | Minimal scope | Full scope |
+| | Tier A — core | Tier B — full |
 |---|---|---|
-| Covers | Consensus & emission (1), P2P sync (4) — the two areas where a bug directly creates or destroys coins, or partitions the network | All seven areas in section 2, plus a second remediation-verification pass |
-| Rationale | Cheapest way to get independent sign-off on the properties a public testnet absolutely cannot launch without | Appropriate before any mainnet genesis or exchange submission — matches what Kraken/Coinbase evaluators would expect to see referenced |
-| Indicative cost | **[PENDIENTE de cotizar]** — not publicly published by any of the candidate firms below; smaller boutique/freelance reviews of comparable-sized codebases have been reported in the low-to-mid five figures (USD), but treat that as a rough industry signal, not a quote | **[PENDIENTE de cotizar]** — larger scope, plus a second pass, typically scales from there; get an actual number from each firm before deciding |
+| Covers | Section 2 items 1-4 (consensus & emission, proof-of-work & difficulty, reorganizations, P2P sync) — the areas where a bug directly creates/destroys coins or partitions the network | Everything in Tier A, **plus** section 2 items 5-7 (storage/persistence, wallet, signatures & key management), and the pre-mainnet-launch checklist in `docs/MAINNET_READINESS.md` section 4 |
+| Rationale | Cheapest way to get independent sign-off on the properties a public testnet cannot launch without | Appropriate before any mainnet genesis or exchange submission |
+| Price requested | A number, plus the separate second-pass price | A number, plus the separate second-pass price |
 
-No cost number here should be treated as a quote. Get real numbers from
-the firms below before budgeting.
+No cost number is assumed here — both are asked as open questions in the
+drafts below, not guessed at.
 
-## 5. Candidate firms (2026-12-14 web research, not yet contacted)
+## 5. Candidate firms — verified official contact channel (2026-12-14, not yet contacted)
 
 Researched specifically for experience with **consensus-layer / protocol
 code**, not generic Solidity smart-contract auditing, since this codebase
-has no smart contracts at all.
+has no smart contracts at all. Contact channel for each verified directly
+against the firm's own site today (not a third-party directory):
 
 1. **Trail of Bits** — broad research-driven security firm with a track
    record of consensus-mechanism and cross-chain infrastructure reviews,
-   beyond smart-contract auditing. Contact: via their public website's
-   contact form (`trailofbits.com`) — verify current intake process
-   before sending anything, since publicly-listed "contact us" forms
-   change over time.
+   beyond smart-contract auditing. **Official contact:**
+   [trailofbits.com/contact](https://trailofbits.com/contact) — general
+   contact form; the page itself states secure communication should go
+   through SendSafely or PGP for anything sensitive. No separate
+   audit-request form exists; this is the official route.
 2. **Sigma Prime** — maintains the Lighthouse Ethereum consensus client,
    giving them direct, hands-on experience with a real PoW/PoS
    consensus-engine codebase rather than only application-layer contracts.
-   Contact: via their public website's contact channel
-   (`sigmaprime.io`) — same caveat, verify current intake process.
+   **Official contact:**
+   [sigmaprime.io/contact](https://sigmaprime.io/contact/). Their service
+   pages (e.g. the Zero-Knowledge Audit page) describe intake via a
+   "Request a scoping call" button with a stated 2-business-day response
+   time, which is the more specific audit-intake path if available on the
+   consensus/infrastructure-review service page.
 3. **Hacken** — lists blockchain infrastructure audits explicitly covering
    cryptography, consensus mechanisms, network security, and architecture
-   (not only smart contracts). Contact: via their public website's
-   services/contact page (`hacken.io`).
+   (not only smart contracts). **Official contact:**
+   [hacken.io](https://hacken.io/) — the "Request a Quote" / "Request an
+   audit" button on the homepage and on individual audit-service pages is
+   the official intake route; no separate form URL is published
+   independently of that button.
 
 **None of these three has been contacted.** Their public marketing material
 emphasizes smart-contract/DeFi auditing more than from-scratch L1 consensus
-review, so the first real step with any of them should be a short scoping
-call to confirm they actually do this kind of engagement and roughly what
-it would cost — before sending this full RFP. A fourth option worth
-asking any of the three about: whether they can recommend an independent
-reviewer or boutique firm that specializes specifically in from-scratch
-consensus codebases, since that specialization is narrower than the
-general "crypto audit firm" market this research otherwise surfaced.
+review, so the first real step with any of them should be the short
+scoping message below (not the full RFP) to confirm they actually do this
+kind of engagement before committing to the full two-tier quote request.
 
-## 6. Messages ready to send (held for your review — not sent)
+## 6. Three messages ready to send (held for your review — not sent)
+
+Each shares only the technical summary below (project description,
+tech stack, scope areas, two-tier ask) — **not repository access**.
+Repository access would only be shared after scope fit is confirmed and
+you separately approve giving code access to a third party.
 
 > Subject: Scoping question — security review of a from-scratch PoW
 > blockchain (Python, no smart contracts)
 >
-> Hi [firm name] team,
+> Hi [Trail of Bits / Sigma Prime / Hacken] team,
 >
-> We're a small, pre-launch project building SixCoin, an open-source,
+> We're a small, pre-launch project building SixCoin: an open-source,
 > from-scratch UTXO/proof-of-work blockchain written in Python (not a
-> fork of Bitcoin Core, no smart contracts — the review surface is the
-> consensus engine, P2P networking, and wallet code itself). Before we
-> send a full RFP, we wanted to check: does your team take on
-> engagements scoped to a consensus-layer/protocol codebase like this
-> (as opposed to Solidity/EVM smart-contract audits), and if so, could
-> you give us a rough sense of cost and lead time for a ~800-line
-> consensus engine plus P2P and wallet code (full repository available
-> for review)?
+> fork of Bitcoin Core, no smart contracts at all — the review surface is
+> the consensus engine, P2P networking, and wallet code itself, roughly
+> 800 lines of consensus-critical code plus networking and wallet
+> modules). It uses SHA-256d PoW and ECDSA/secp256k1 (via `coincurve`),
+> with an optional hybrid post-quantum signature mode. No public network
+> exists yet; this would be the first external review before a closed
+> pilot and, much later, any public launch.
 >
-> Happy to share the repository and our own existing test/security
-> documentation once we've confirmed scope fit.
+> Before sending a full scope document, we wanted to check: does your
+> team take on engagements scoped to a consensus-layer/protocol codebase
+> like this (as opposed to Solidity/EVM smart-contract audits)? If so,
+> could you give us a rough sense of cost and lead time for two tiers —
+> (A) consensus, emission, proof-of-work/difficulty, and P2P networking
+> only, and (B) the above plus storage, wallet, and key management — and
+> whether a second review pass after remediation is priced separately?
+>
+> Happy to share our existing test/security documentation (not the
+> repository itself yet) once we've confirmed scope fit.
 >
 > Thanks,
 > [sender]
 
-This same template applies to all three firms with the name substituted.
-**Do not send until the project owner explicitly approves sending it, and
-picks which firm(s) to contact.**
+This same template applies to all three firms with the bracketed name
+substituted. **Do not send until the project owner explicitly approves
+sending it, and picks which firm(s) to contact.**

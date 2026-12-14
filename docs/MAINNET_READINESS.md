@@ -94,6 +94,90 @@ externos se van a sumar en el lanzamiento** -- la testnet pública
 (sección 5, `docs/PUBLIC_TESTNET_OPERATOR_GUIDE.md`) es precisamente la
 forma de conseguir esa expectativa con datos, no con una suposición más.
 
+### 2.4 Medición real de hashrate agregado (contención de CPU en una sola máquina, no efectos de red)
+
+La tabla de 2.3 asume escalado lineal (`n_mineros * tasa_de_uno_solo`), sin
+medirlo. Para no dejarlo como un supuesto sin chequear, se corrió
+`scripts/calibrate_mining_concurrent.py` (nuevo esta sesión): lanza *N*
+procesos de minería real en paralelo en esta misma máquina (20 CPUs
+lógicas) y mide el throughput agregado real, no una suma aritmética.
+Resultado real, 2026-12-14:
+
+```
+n= 1 proceso: agregado real = 31,956/s  (lineal ingenuo: 31,956/s, eficiencia 100%)
+n= 2 procesos: agregado real = 71,548/s  (lineal ingenuo: 63,911/s, eficiencia 112%)
+n= 4 procesos: agregado real = 163,459/s (lineal ingenuo: 127,822/s, eficiencia 128%)
+n= 8 procesos: agregado real = 243,813/s (lineal ingenuo: 255,645/s, eficiencia 95%)
+n=16 procesos: agregado real = 270,627/s (lineal ingenuo: 511,290/s, eficiencia 53%)
+```
+
+Dos notas honestas sobre este dato:
+- La tasa de referencia de `n=1` en esta corrida (31,956/s) es más baja
+  que la medida por separado con `scripts/calibrate_mining.py`
+  (94,992/s) -- la diferencia es el costo real de arrancar un
+  `multiprocessing.Pool` en Windows (que usa `spawn`, no `fork`), no una
+  tasa de minería distinta. Para estimar el piso de "un solo minero", usar
+  siempre la medición sin overhead de `calibrate_mining.py` (94,992/s),
+  no la de `n=1` de este script.
+- Lo que sí es información real y nueva: **hasta ~8 procesos concurrentes
+  en esta máquina de 20 CPUs lógicas, el throughput agregado escala
+  razonablemente cerca de lineal** (eficiencia 95-128%, con ruido de
+  medición); **a partir de 16 procesos, la eficiencia cae a ~53%** --
+  consistente con agotar el margen real de CPU disponible. Esto mide
+  contención de CPU dentro de una sola máquina, **no** dice nada sobre
+  propagación de red entre máquinas distintas, que es lo que el piloto de
+  `docs/PILOT_PLAN.md` mide de verdad. **[DEMOSTRADO]** la medición en
+  esta máquina; **[PENDIENTE]** la misma pregunta entre máquinas
+  realmente separadas.
+
+### 2.5 Qué pasa con el tiempo de bloque cuando un minero entra o sale (vs. proyección)
+
+Lo medido en 2.4 confirma el mecanismo que ya predice la sección 3.1 por
+inspección de código: mientras no se cruce el próximo punto de reajuste
+(cada `RETARGET_INTERVAL` bloques), el tiempo de bloque responde
+directamente al hashrate agregado real del momento, no al que había
+cuando se fijó la dificultad. Si un operador se suma o se va, el efecto
+real sobre el tiempo de bloque es proporcional al cambio real de hashrate
+agregado (secciones 2.3 y 2.4), no necesariamente lineal en la cantidad de
+personas si hay contención de CPU de por medio. **[DEMOSTRADO]** el
+mecanismo (código + medición de 2.4); **[PENDIENTE]** medirlo con
+variación real de operadores entrando/saliendo de una red real, que
+requiere el piloto.
+
+### 2.6 Recomendación provisional de dificultad inicial
+
+**No se recomienda fijar un valor final todavía.** Con la evidencia
+disponible hoy (una sola máquina de desarrollo, sin operadores externos
+reales), la recomendación provisional, a revisar con los primeros
+resultados reales del piloto (`docs/PILOT_PLAN.md`), es:
+
+- **Rango provisional: `bits` entre 25 y 28**, asumiendo un piloto de
+  3-5 operadores de software similar a esta máquina (escenario "baja" a
+  "media-baja" de la tabla 2.3) -- da entre ~350s y ~1,130s/bloque en ese
+  rango, razonablemente cerca del objetivo de 600s sin necesitar
+  hashrate especializado que hoy no existe para esta red (sección 3.2).
+- **Supuestos explícitos de esta recomendación** (si alguno cambia, el
+  rango hay que recalcularlo, no reutilizarlo):
+  1. Los operadores del piloto minan con software en hardware de consumo
+     comparable a esta máquina de desarrollo, no hardware especializado.
+  2. No hay más de ~10 operadores concurrentes esperados en el
+     lanzamiento real de mainnet (si se espera más, bajar el rango hacia
+     28-30 según la tabla 2.3).
+  3. La contención de CPU dentro de cada máquina de un operador no es un
+     factor relevante (cada operador corre un solo proceso minero propio,
+     no muchos en la misma máquina).
+- **Evidencia que todavía falta** antes de convertir esto en un valor
+  final, no provisional: resultados reales del piloto (cuántos operadores
+  llegaron a minar, con qué hardware, y el tiempo de bloque real
+  observado -- `scripts/pilot_results.py` ya lo recolecta), y la decisión
+  de cuánta participación se espera el día del lanzamiento real (no algo
+  que este repositorio pueda decidir solo).
+- **Los parámetros oficiales de `mainnet` siguen sin tocarse**:
+  `sixcoin/params.py::NETWORK_PROFILES["mainnet"]["initial_difficulty_bits"]`
+  sigue en `21` (el placeholder original). Esta sección es una
+  recomendación para la próxima revisión de esos parámetros, no un cambio
+  aplicado -- cambiar ese valor en código sigue siendo tu decisión.
+
 ## 3. Qué pasa si entra o sale potencia de golpe, y riesgo de concentración
 
 ### 3.1 Cambios bruscos de hashrate
@@ -222,10 +306,13 @@ En orden, cada uno es un bloqueador real, no un paso cosmético:
 Ninguno de estos cinco puntos está resuelto hoy. El génesis de mainnet
 sigue sin crearse.
 
-## 5. Testnet pública para operadores externos
+## 5. Testnet pública / piloto cerrado para operadores externos
 
-Ver `docs/PUBLIC_TESTNET_OPERATOR_GUIDE.md` -- instrucciones pensadas para
-alguien que nunca vio este repositorio, con qué medir (sincronización
-inicial, tiempo de bloque, reconexión, persistencia, concentración de
-minería) y qué de eso ya está demostrado en 1-2 máquinas vs. qué solo se
-puede medir con operadores externos de verdad.
+Ver `docs/PUBLIC_TESTNET_OPERATOR_GUIDE.md` (versión abierta, pensada para
+alguien que nunca vio este repositorio) y `docs/PILOT_PLAN.md` +
+`docs/PILOT_OPERATOR_GUIDE.md` (versión cerrada para 3-5 operadores
+invitados, con distribución privada del código, hashes verificables, y
+`scripts/pilot_results.py` para agregar lo que reporten) -- qué medir
+(sincronización inicial, tiempo de bloque, reconexión, persistencia,
+concentración de minería) y qué de eso ya está demostrado en 1-2 máquinas
+vs. qué solo se puede medir con operadores externos de verdad.

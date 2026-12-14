@@ -22,3 +22,5 @@ node_restart.log
 cross_machine_a/
 cross_machine_b/
 sixcoin.code-workspace
+dist/
+pilot_results/

@@ -1,0 +1,29 @@
+{
+  "operator_id": "SCHEMA_EXAMPLE_do_not_report_as_real_data",
+  "hardware": "e.g. Windows 11 laptop, Ryzen 5, 8 logical cores",
+  "steps": {
+    "received_package": true,
+    "verified_hashes": true,
+    "installed_deps": true,
+    "tests_passed": true,
+    "node_started": true,
+    "synced_with_network": true,
+    "wallet_created": true,
+    "mined_first_block": true,
+    "sent_test_tx": false,
+    "received_test_tx": false,
+    "restarted_node": false,
+    "balance_correct_after_restart": false
+  },
+  "blocked_at": "sent_test_tx",
+  "blocker_description": "example only -- describe exactly what happened here",
+  "sync_seconds": 42.0,
+  "reconnect_test": {
+    "disconnected": false,
+    "reconnected_automatically": null,
+    "seconds_to_reconnect": null
+  },
+  "reused_network_again": false,
+  "blocks_mined_by_me": 3,
+  "notes": "this file is the schema example, not a real pilot result"
+}

@@ -567,3 +567,39 @@ sola máquina, no con verificadores humanos independientes de verdad. Ver
 `docs/MAINNET_READINESS.md` sección 4 para qué le faltaría a esto para ser
 una ceremonia real, y qué evidencia justificaría fijar el génesis oficial
 de mainnet.
+
+## 16. Ampliación 2026-12-14 (continuación 2): hashrate agregado real con contención de CPU, y agregador de resultados del piloto
+
+Dentro del mismo pedido de preparar un piloto cerrado de 3-5 operadores,
+se corrieron dos cosas nuevas de verdad:
+
+**Medición de hashrate agregado real** (`scripts/calibrate_mining_concurrent.py`,
+nuevo esta sesión, 20 CPUs lógicas en esta máquina):
+
+```
+n= 1 proceso: agregado real = 31,956/s  (lineal ingenuo: 31,956/s, eficiencia 100%)
+n= 2 procesos: agregado real = 71,548/s  (lineal ingenuo: 63,911/s, eficiencia 112%)
+n= 4 procesos: agregado real = 163,459/s (lineal ingenuo: 127,822/s, eficiencia 128%)
+n= 8 procesos: agregado real = 243,813/s (lineal ingenuo: 255,645/s, eficiencia 95%)
+n=16 procesos: agregado real = 270,627/s (lineal ingenuo: 511,290/s, eficiencia 53%)
+```
+
+Detalle completo, incluyendo por qué el `n=1` de esta corrida (31,956/s,
+afectado por el costo de arrancar un `multiprocessing.Pool` en Windows) no
+reemplaza la medición de referencia de `calibrate_mining.py` (94,992/s,
+sin ese overhead), en `docs/MAINNET_READINESS.md` sección 2.4.
+
+**Agregador de resultados del piloto** (`scripts/pilot_results.py` +
+`tests/test_pilot_results.py`, 3 pruebas, **pasan**): probado con datos
+sintéticos (dos operadores de ejemplo, nunca datos reales), confirma que
+cuenta correctamente el embudo de pasos completados, identifica
+correctamente dónde se trabó cada operador que no llegó al final, calcula
+min/mediana/max del tiempo de sincronización, mide la tasa de reconexión
+automática tras una desconexión, y calcula el porcentaje de bloques
+minados por cada operador. **[DEMOSTRADO]** el mecanismo del agregador;
+los datos reales del piloto siguen **[PENDIENTE]** hasta que haya
+operadores de verdad (`docs/PILOT_PLAN.md`).
+
+También se corrió la suite completa (`pytest tests/`) tras agregar estas
+pruebas nuevas: **487/487 pasan** (las 484 anteriores + las 3 nuevas de
+`test_pilot_results.py`).

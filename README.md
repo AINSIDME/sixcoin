@@ -41,7 +41,9 @@ python -m venv .venv
 | `docs/TESTNET_V1_GUIDE.md` | Red `testnet-v1`: identidad propia, cómo sincronizar un nodo externo, explorador de solo lectura, qué se verificó y qué queda pendiente |
 | `docs/CROSS_MACHINE_TEST_PLAN.md` | Prueba real entre dos dispositivos físicos (PC + Android), qué hizo falta y qué se encontró |
 | `docs/PUBLIC_TESTNET_OPERATOR_GUIDE.md` | Cómo correr un nodo de `testnet-v1` sin haber visto este repositorio antes, qué medir y a quién reportárselo |
-| `docs/MAINNET_READINESS.md` | Parámetros de mainnet confirmados vs. pendientes, escenarios de dificultad/hashrate, riesgo de concentración, ensayo real de la ceremonia de génesis |
+| `docs/PILOT_PLAN.md` | Piloto cerrado con 3-5 operadores: versión exacta distribuida, qué falta para arrancar, qué se mide |
+| `docs/PILOT_OPERATOR_GUIDE.md` / `docs/PILOT_INVITATION_DRAFT.md` / `docs/PILOT_RESULT_SCHEMA.md` | Guía para cada operador invitado, invitación sin enviar, y el formato de resultado que agrega `scripts/pilot_results.py` |
+| `docs/MAINNET_READINESS.md` | Parámetros de mainnet confirmados vs. pendientes, escenarios de dificultad/hashrate (con medición real de contención de CPU), riesgo de concentración, ensayo real de la ceremonia de génesis, recomendación provisional de dificultad |
 | `docs/PUBLISH_REVIEW.md` | Preparación para publicar en GitHub: auditoría de secretos/historial, qué incluir/excluir, licencia, cuenta vs. organización, versión identificable para revisión |
 | `docs/THIRD_PARTY_LICENSES.md` | Licencias de cada dependencia de terceros |
 | `docs/AUDIT_RFP.md` | Pedido de cotización de auditoría externa (borrador en inglés, no enviado) |
