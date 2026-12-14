@@ -1,15 +1,12 @@
 # Plan de prueba entre dos máquinas reales
 
-Estado: **listo para ejecutarse, no ejecutado todavía entre dos máquinas
-físicas reales**. Todo lo de abajo corrió, y se verificó que funciona
-correctamente, como dos procesos reales con TCP real sobre la IP de LAN de
-esta máquina (no `127.0.0.1`, pero **ambos procesos en la misma máquina
-física** -- confirmado porque ambos terminales mostraban el mismo
-directorio de trabajo) -- eso confirma que la lógica de automatización es
-correcta de punta a punta, incluyendo un bug real que solo apareció en esta
-corrida (ver sección 5), pero **no** confirma nada específico de una red
-real entre dos máquinas distintas (NAT, firewall, latencia de internet
-real). Eso sigue **[PENDIENTE]** hasta que se corra así de verdad.
+Estado: **[DEMOSTRADO] ejecutado entre dos dispositivos físicos reales**
+(esta PC y un celular Android, sobre la misma Wi-Fi) el 2026-12-14 -- ver
+sección 6 para el detalle completo, incluyendo un bloqueador de red real
+que apareció y se resolvió. Antes de esa corrida, todo lo de abajo (secciones
+1-5) se había verificado solo en loopback o entre dos procesos en la misma
+máquina física -- ese historial se deja tal cual, como registro de cómo se
+llegó hasta acá.
 
 ## 1. Qué se necesita para ejecutar esto de verdad
 
@@ -215,3 +212,113 @@ verdad, completamente separados, hablando por un socket TCP real (aunque
 en la misma máquina) -- no algo que esta verificación hubiera cubierto
 antes. Lo que sigue sin demostrarse es la red real entre dos máquinas
 físicas distintas.
+
+## 6. Corrida 2026-12-14: dos dispositivos físicos reales -- PC + celular Android
+
+Esta es la corrida real que las secciones 1-5 dejaban pendiente:
+`operator-a` en esta PC (Windows), `operator-b` en un celular Android real,
+cada uno con su propio proceso de Python, su propia wallet, su propio
+`chain.json`, hablando por la IP de LAN de la PC sobre la misma red Wi-Fi
+de casa -- ningún proceso compartido, ninguna simulación.
+
+### Preparar el entorno en el celular (Termux)
+
+El celular no tenía Python ni las dependencias del proyecto. Se instaló
+Termux (F-Droid) y se armó el entorno ahí, lo que expuso varios problemas
+reales de empaquetado específicos de Android/Termux, ninguno relacionado
+con el código de SixCoin en sí:
+
+- `coincurve` y `cryptography` no tienen wheels precompilados para
+  Termux/Android en PyPI -- hay que compilarlos. `cryptography` sí estaba
+  precompilado como paquete nativo de Termux (`pkg install
+  python-cryptography`), evitando compilar Rust en el celular (la primera
+  compilación de `maturin`, el build-backend de Rust que usa
+  `cryptography` cuando se compila con pip, se cayó con `SIGABRT` --
+  consistente con quedarse sin memoria compilando en un celular).
+- `coincurve==21.0.0` sí requirió compilar desde cero (`cmake`/`ninja`
+  nativos de Termux, más `hatchling` y `scikit-build-core` como
+  build-backends de pip). En el camino apareció un bug real y específico
+  de esta combinación de versiones: el hook de build de `coincurve`
+  (`hatch_build.py`) espera encontrar el archivo `LICENSE` de `cffi`
+  directamente en la raíz de su `dist-info`, pero la versión de `cffi`
+  instalada lo entrega en una subcarpeta `licenses/` (la convención nueva
+  de empaquetado, PEP 639) -- `coincurve` todavía busca en el lugar viejo.
+  Se corrigió copiando el archivo a la raíz del `dist-info` **y**
+  agregando la entrada correspondiente al archivo `RECORD` (necesario
+  porque el chequeo de `coincurve` lee `importlib.metadata.distribution("cffi").files`,
+  que se arma a partir de `RECORD`, no de un listado real del directorio).
+  Esto es un parche local al entorno del celular, no un cambio al código
+  de este repositorio -- no hay ningún archivo de `cffi` en este proyecto.
+- El acceso remoto al celular para diagnosticar y aplicar estos parches se
+  hizo por SSH real (`sshd` de Termux, paquete `openssh`), con el dueño
+  del proyecto activándolo y pasando usuario/IP/contraseña una sola vez.
+
+### El bloqueador real: Windows Firewall
+
+Con el entorno del celular ya funcionando, la primera conexión real
+`operator-b` (celular) -> `operator-a` (PC) se colgó en timeout -- tanto
+TCP al puerto P2P como `ping` (ICMP) desde el celular a la PC. Diagnóstico
+paso a paso:
+
+1. Se confirmó que el puerto P2P sí estaba escuchando en `0.0.0.0` en la
+   PC (`netstat`), y que la PC se conectaba a su propia IP de LAN sin
+   problema (`Test-NetConnection`) -- descartando un error del lado de
+   SixCoin.
+2. Se revisaron las reglas de Windows Firewall: la red Wi-Fi de esta PC
+   estaba clasificada como **"Public"** (`Get-NetConnectionProfile`), el
+   perfil más restrictivo de Windows -- bloquea por default cualquier
+   conexión entrante no solicitada, `ping` incluido.
+3. Se agregó una regla de firewall acotada a un solo puerto TCP
+   (`New-NetFirewallRule ... -LocalPort 19601 -Action Allow`, con
+   aprobación explícita del dueño del proyecto) -- no alcanzó: la
+   conexión seguía colgándose. Esto descartó que fuera solo una regla de
+   aplicación faltante y apuntó a algo más amplio del perfil "Public".
+4. Con aprobación explícita del dueño del proyecto, se cambió el perfil
+   de esa red Wi-Fi de "Public" a "Private"
+   (`Set-NetConnectionProfile -NetworkCategory Private`) -- correcto de
+   todos modos, ya que es la red doméstica de confianza del dueño, no una
+   red pública real. Con eso, tanto `ping` como la conexión TCP
+   funcionaron de inmediato (~1-7 ms de latencia real).
+
+Ninguno de los dos cambios (la regla de firewall, el cambio de perfil de
+red) toca nada de este repositorio -- son configuración de Windows en la
+máquina del dueño del proyecto, hechos con su aprobación explícita en cada
+paso, y reversibles si los quiere deshacer.
+
+### El resultado
+
+Con la conectividad real resuelta, se corrió la prueba completa de punta a
+punta entre los dos dispositivos:
+
+- Génesis generado en la PC, copiado al celular por SFTP (dentro de la
+  sesión SSH ya autorizada) -- nunca regenerado en el celular.
+- `operator-a` minó hasta maduración, `operator-b` se conectó de verdad
+  sobre la IP de LAN de la PC (no loopback), ambos convergieron en la
+  misma altura y el mismo hash de tip.
+- Se envió una transferencia real desde la PC a la dirección del celular,
+  confirmada con un bloque minado.
+- El saldo del celular se verificó **dos veces de forma independiente**:
+  desde el nodo de la PC (viendo al celular) y desde el propio nodo del
+  celular (viendo su propio saldo) -- 500000000 unidades (5 monedas) en
+  ambos casos.
+- Se reinició el proceso del nodo de la PC y se confirmó que el
+  `tip_height`/`tip_hash` después del reinicio son idénticos a los de
+  antes -- recuperación real desde `--chain-store` entre un reinicio de
+  proceso real, no simulado.
+- `compare_cross_machine_results.py` con los dos `result.json` reales
+  (uno de cada dispositivo) imprimió `CROSS-MACHINE TEST PASSED`.
+
+Nota operativa: durante esta corrida, tres intentos anteriores de
+`operator-b` habían quedado corriendo en paralelo en el celular sin que se
+notara al principio (por un problema de lectura de la conexión SSH, no del
+propio comando, que hizo parecer que los primeros intentos habían
+fallado al lanzarse cuando en realidad sí habían arrancado). Esto generó
+un `OSError: Address already in use` real, cuyo diagnóstico (`ps aux` por
+SSH) encontró y permitió matar los procesos duplicados antes de la corrida
+limpia que sí se reporta arriba -- otra confirmación más de que conviene
+siempre verificar el estado real de los procesos en vez de asumirlo a
+partir de la salida de un solo comando.
+
+**Esto cierra el último punto pendiente de todo el plan de prueba entre
+dos máquinas**: la red real, con NAT/firewall real de por medio, ya fue
+ejercitada y quedó demostrada, no solo planificada.
