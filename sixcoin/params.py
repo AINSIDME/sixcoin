@@ -164,6 +164,11 @@ NETWORK_PROFILES: dict[str, dict] = {
     #     real mainnet hashrate cannot exist before mainnet exists. Running
     #     scripts/calibrate_mining.py against real mining hardware and
     #     recalibrating this value is required before an honest launch.
+    #     Re-run 2026-12-14 on this same dev machine: still ~95,000
+    #     attempts/sec, consistent with the original measurement -- a
+    #     reproducibility check, not a recalibration (docs/TEST_RESULTS.md
+    #     section 14). One dev machine's single-threaded rate still says
+    #     nothing about real aggregate hashrate at mainnet launch.
     #   - No genesis.json for this profile has been created or distributed.
     #     Defining the profile is reversible; running genesis-init under it
     #     and distributing the result is the real launch act, and that is a

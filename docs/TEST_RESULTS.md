@@ -486,3 +486,39 @@ Importante lo que esto NO es: definir el perfil en código es reversible
 de lanzamiento -- y eso deliberadamente no se hizo. Sigue sujeto, igual
 que la publicación del código, el despliegue público y el envío de la
 solicitud a Kraken, a tu aprobación explícita y separada.
+
+## 14. Ampliación 2026-12-14: re-chequeo de la calibración de minería (no resuelve el placeholder de mainnet)
+
+Tras pedir explícitamente "lo más inteligente y seguro" para seguir
+avanzando sin cruzar las líneas de aprobación explícita (génesis de
+mainnet, publicación del código, envío a Kraken -- ninguna de las tres se
+tocó), se re-corrió `scripts/calibrate_mining.py` en esta misma máquina de
+desarrollo:
+
+```
+$ python scripts/calibrate_mining.py
+measured 94992 meets_pow() attempts/sec on this machine
+  bits=16:     65,536 -> ~0.7s/block
+  bits=18:    262,144 -> ~2.8s/block
+  bits=19:    524,288 -> ~5.5s/block
+  bits=20:  1,048,576 -> ~11.0s/block
+  bits=21:  2,097,152 -> ~22.1s/block
+  bits=22:  4,194,304 -> ~44.2s/block
+```
+
+Consistente con la medición anterior (~99,000 intentos/seg, documentada en
+el comentario de `INITIAL_DIFFICULTY_BITS` en `sixcoin/params.py`) -- la
+misma máquina, de nuevo, da el mismo orden de magnitud. **Esto no resuelve
+el placeholder de `INITIAL_DIFFICULTY_BITS` de mainnet**: sigue siendo la
+tasa de una sola máquina, un solo hilo, mina de desarrollo -- no una
+estimación del hashrate agregado real que existiría el día del lanzamiento
+de mainnet con mineros reales participando, que es justamente el dato que
+no puede existir todavía porque mainnet no existe. Se deja documentado acá
+como un chequeo de reproducibilidad, no como una recalibración válida.
+
+También se removió la regla de firewall temporal agregada para la prueba
+de la sección 6 (`SixCoin cross-machine test (TCP 19601)`), ya que la
+prueba terminó y no hace falta dejar ese puerto abierto. El cambio de
+perfil de red de esa Wi-Fi de "Public" a "Private" se dejó como está --
+es la clasificación correcta para la red doméstica real del dueño del
+proyecto, no algo específico de esta prueba que convenga revertir.
