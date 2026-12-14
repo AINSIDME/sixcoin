@@ -171,8 +171,20 @@ encadenados.
 ## 8. Paquete `pilot-v2` regenerado y reverificado
 
 Tras aplicar las 6 correcciones, se repitió el proceso completo de
-`docs/PUBLISH_REVIEW.md` sección 5: nuevo tag, nuevo `git archive`,
+`docs/PUBLISH_REVIEW.md` sección 5: nuevo tag (`pilot-v2`, commit
+`ed7844c`), nuevo `git archive` (`dist/sixcoin-pilot-v2-ed7844c.zip`,
+222 KB, 83 entradas incluidas las 7 que faltaban en `pilot-v1`),
 manifiesto SHA-256 regenerado desde el contenido real del zip extraído
-(no desde el repositorio de trabajo), y `scripts/verify_release.py`
-corrido contra esa extracción -- **no se reutilizó el resultado viejo**.
-Ver el commit de este cambio para el hash exacto de `pilot-v2`.
+(76 archivos -- no desde el repositorio de trabajo), y
+`scripts/verify_release.py` corrido contra esa extracción:
+**`OK: all files match the manifest`**.
+
+Además, se repitieron **con PowerShell real, no solo revisando el
+texto**, los comandos exactos que la guía le pide a un operador de
+Windows en la sección 1 (`Expand-Archive`, `verify_release.py` con las
+rutas relativas tal como quedaron escritas, `mkdir pilot_results`):
+confirmado que `Expand-Archive` extrae bien, que
+`python scripts\verify_release.py --manifest ..\SHA256SUMS-pilot-v2.txt
+--root .` corre sin ajustar nada y devuelve `OK`, y que los 5 documentos
+`docs/PILOT_*` están presentes en la extracción real. **[DEMOSTRADO]**
+de punta a punta, con el paquete final, no con una versión intermedia.
