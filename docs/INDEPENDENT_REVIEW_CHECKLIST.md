@@ -41,7 +41,7 @@ supuestos declarados; **[PENDIENTE]** es algo no abordado todavía.
 | Resiliencia de red: reintento de conexión con backoff, resistencia a mensajes malformados | `sixcoin/p2p.py` | **[DEMOSTRADO]** `tests/test_p2p_resilience.py`, `tests/test_dos_resilience.py` |
 | Mecanismo de activación de cambios de consenso (tipo BIP9) | -- | **[PENDIENTE]** -- no existe; cualquier cambio de consenso hoy requeriría coordinación manual fuera de banda |
 | Rendimiento/latencia/crecimiento de almacenamiento bajo carga sostenida | -- | **[PENDIENTE]** -- no medido todavía |
-| Prueba entre dos máquinas físicas reales | `scripts/cross_machine_test.py` | Script **listo y verificado en loopback**; la corrida real entre dos máquinas sigue **[PENDIENTE]** -- ver `docs/CROSS_MACHINE_TEST_PLAN.md` |
+| Prueba entre dos máquinas físicas reales | `scripts/cross_machine_test.py`, `docs/CROSS_MACHINE_TEST_PLAN.md` sección 6 | **[DEMOSTRADO]** ejecutada el 2026-12-14 entre una PC Windows y un celular Android, misma LAN -- 13 bloques, convergencia de `tip_hash`, transferencia confirmada, recuperación tras reinicio real. **[PENDIENTE]** lo mismo a través de internet real (no LAN) y con más de 2 nodos |
 
 ## 3. Depósitos y retiros
 
@@ -53,7 +53,7 @@ supuestos declarados; **[PENDIENTE]** es algo no abordado todavía.
 | Retiro de punta a punta (revisión humana antes de firmar, broadcast, confirmación, saldo del destinatario correcto) | `sixcoin/wallet.py` | **[DEMOSTRADO]** `tests/test_exchange_integration.py::test_withdrawal_round_trip` |
 | Guía de integración para un exchange (qué significa cada campo, qué profundidad de confirmación usar) | | `docs/EXCHANGE_INTEGRATION_GUIDE.md` |
 | Demo real de punta a punta, dos operadores independientes, reinicio de nodo real | | **[DEMOSTRADO]** `scripts/demo_testnet_v1.py` |
-| Dos operadores en dos máquinas físicas reales | | **[PENDIENTE]** -- ver sección 2, misma limitación |
+| Dos operadores en dos máquinas físicas reales | `docs/CROSS_MACHINE_TEST_PLAN.md` sección 6 | **[DEMOSTRADO]** 2026-12-14, misma LAN -- ver sección 2 arriba. **[PENDIENTE]** a través de internet real |
 
 ## 4. Plan de liquidez
 

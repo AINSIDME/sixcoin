@@ -1,6 +1,8 @@
 # Estado real del proyecto frente a un listado en un exchange
 
-Fecha de esta revisión: **2026-12-13**. Estado de cada afirmación marcado
+Fecha de esta revisión: **2026-12-13**, actualizada el **2026-12-14** tras la
+corrida real entre dos dispositivos físicos (ver fila "Red" y sección 4,
+punto 2). Estado de cada afirmación marcado
 como **[DEMOSTRADO]**, **[ESTIMADO]** o **[PENDIENTE]**, igual que en el
 resto de `docs/`.
 
@@ -29,7 +31,7 @@ auditoría, constituir una entidad legal).
 | **Suministro máximo** | Tres parametrizaciones **distintas** ahora (ver `docs/EMISSION.md`): `local-dev` (la original, agota en horas), `testnet-v1` (nueva, ≈100,000 monedas, agota en ≈7.6 días — pensada para observar un ciclo de emisión completo en una red real pero todavía solo corrida en esta máquina) y `mainnet` (`HALVING_INTERVAL=210,000`, bloques de 10 min, ≈20,999,999.9769 monedas) — **confirmada por el dueño del proyecto el 2026-12-13 y ya existe en código (`sixcoin/params.py`), fijada por tests (`tests/test_emission_immutability.py`, `tests/test_network_profiles.py`), pero nunca ejecutada como código de consenso a esa escala ni con un bloque génesis creado.** | **[DEMOSTRADO]** la decisión y su existencia en código; **[ESTIMADO]** la cifra proyectada a escala real; **[PENDIENTE]** `INITIAL_DIFFICULTY_BITS` (placeholder) y la creación del génesis |
 | **Calendario de emisión** | La función `subsidy_at_height()` es determinista y está probada en sus límites bajo los cuatro perfiles (`tests/test_emission.py`, `tests/test_network_profiles.py`). El *calendario en años* usa los parámetros de `mainnet` ya confirmados (ver fila anterior). | **[DEMOSTRADO]** el mecanismo y el calendario con los parámetros confirmados; **[PENDIENTE]** la creación real del génesis |
 | **Código fuente** | Existe, en este equipo, en un repositorio Git local. **No está publicado en GitHub ni en ningún host público** — no hay URL que un exchange o un auditor externo pueda abrir. | **[PENDIENTE]** — bloqueador duro, ver sección 4 |
-| **Red** | Dos redes locales distintas: `local-dev` (hasta 3 procesos, `scripts/demo_three_nodes.py`) y `testnet-v1` (2 operadores independientes con wallets y directorios separados, con transferencia y reinicio real de nodo, `scripts/demo_testnet_v1.py`) — **ambas en `127.0.0.1`, en esta misma máquina**. **Nunca existió una red accesible desde una segunda máquina física, ni una mainnet.** Un script para la prueba real entre dos máquinas ya existe y se verificó (como dos procesos en loopback) que funciona correctamente (`scripts/cross_machine_test.py`, `docs/CROSS_MACHINE_TEST_PLAN.md`); el dueño del proyecto correrá uno de los dos lados (operador B) en su propia segunda máquina y compartirá el resultado para validación independiente — la corrida real todavía no se ejecutó. | **[DEMOSTRADO]** lo que sí corrió (ambas redes locales, y la lógica del script de dos máquinas en loopback); **[PENDIENTE]** la corrida real entre máquinas físicas |
+| **Red** | Dos redes locales distintas (`local-dev` hasta 3 procesos; `testnet-v1` con transferencia y reinicio real de nodo) corrieron primero en `127.0.0.1`. **El 2026-12-14 se ejecutó además, por primera vez, una corrida real entre dos dispositivos físicos distintos** (esta PC Windows y un celular Android con Termux) sobre la misma red Wi-Fi doméstica: 13 bloques, convergencia en el mismo `tip_hash` verificada independientemente desde ambos lados, una transferencia confirmada, y recuperación tras reinicio real de proceso (`scripts/cross_machine_test.py`, detalle completo en `docs/CROSS_MACHINE_TEST_PLAN.md` sección 6). Sigue sin existir ninguna red alcanzable desde fuera de una LAN (sin NAT/port-forward real de por medio, sin operadores que no estén coordinados manualmente, sin más de 2 nodos simultáneos) ni ninguna mainnet. | **[DEMOSTRADO]** ambas redes locales y la corrida real entre dos dispositivos físicos en LAN; **[PENDIENTE]** una red alcanzable por internet (no solo LAN), más de 2 operadores simultáneos, y cualquier mainnet |
 | **Explorador de bloques** | Construido (`scripts/explorer.py`): estructuralmente de solo lectura (sin ningún manejador de escritura, verificado por inspección en `tests/test_explorer.py`), corrido contra un nodo real local y sirviendo páginas de bloque/dirección por HTTP. **No está publicado ni es alcanzable fuera de esta máquina.** | **[DEMOSTRADO]** el mecanismo; **[PENDIENTE]** publicarlo |
 | **Billetera** | CLI funcional con firma en dos fases (revisión humana antes de firmar — ver `sixcoin/wallet.py`), probada en `tests/test_wallet_security.py`. Ahora puede cifrarse en reposo con passphrase (AES-256-GCM + scrypt, vía la librería mantenida `cryptography`), con migración/respaldo/recuperación probados (`tests/test_wallet_encryption.py`) — el cifrado es opcional, no el default. Sin versión gráfica ni móvil, sin HSM. | **[DEMOSTRADO]** firma y cifrado opcional; **[PENDIENTE]** HSM/hardware wallet, UI |
 | **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (484 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
@@ -158,11 +160,15 @@ En orden de qué tan fuera del alcance de este repositorio está cada uno:
    revisión técnica. *Acción: decisión tuya — dónde publicarlo y bajo qué
    licencia.*
 2. **Una red real más allá de localhost.** Ambos exchanges esperan una
-   cadena viva con nodos, un explorador y, eventualmente, usuarios reales
-   — no un proceso en `127.0.0.1`. Lanzar eso es, explícitamente, la fase
-   que este proyecto decidió **no** hacer todavía (fondos reales, red
-   pública). *Acción: decisión tuya, con todo lo que implica (operación
-   24/7, soporte, riesgo legal/regulatorio).*
+   cadena viva con nodos, un explorador y, eventualmente, usuarios reales.
+   El 2026-12-14 se demostró que el protocolo funciona entre dos
+   dispositivos físicos distintos en una misma red local (ver fila "Red"
+   arriba) — un paso real, pero todavía no es una red pública: falta
+   alcanzabilidad por internet (NAT/port-forward real o un VPS con IP
+   pública), más de dos operadores, y cualquier usuario ajeno al proyecto.
+   Lanzar eso es, explícitamente, la fase que este proyecto decidió **no**
+   hacer todavía (fondos reales, red pública). *Acción: decisión tuya, con
+   todo lo que implica (operación 24/7, soporte, riesgo legal/regulatorio).*
 3. **Auditoría externa.** Nadie ajeno a este chat revisó el código.
    *Acción: contratar una firma de auditoría — tiene costo real.*
 4. **Explorador de bloques público.** No existe. Es construible, pero no
