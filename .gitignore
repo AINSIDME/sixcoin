@@ -19,3 +19,5 @@ my_wallet/
 *.cleartext.bak
 node.log
 node_restart.log
+cross_machine_a/
+cross_machine_b/

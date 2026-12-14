@@ -185,6 +185,14 @@ def cmd_operator_a(args) -> int:
     def log(msg):
         print(msg, flush=True)
 
+    # wallet-newaddress/genesis-init below run in their own subprocess and
+    # apply --network-profile themselves, but this process also calls
+    # crypto.address_to_hash160() directly (below, on operator B's address) --
+    # that decodes against whatever profile is active in *this* process,
+    # which defaults to "local-dev" and was never changed, so it would raise
+    # "invalid address version byte" on any other profile's address.
+    params.apply_network_profile(args.network_profile)
+
     workdir = Path(args.workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     wallet = str(workdir / "wallet.json")
@@ -285,6 +293,11 @@ def cmd_operator_a(args) -> int:
 def cmd_operator_b(args) -> int:
     def log(msg):
         print(msg, flush=True)
+
+    # see the matching comment in cmd_operator_a -- this process calls
+    # crypto.address_to_hash160() directly on its own address below, which
+    # needs the right profile active here, not just in the subprocess calls.
+    params.apply_network_profile(args.network_profile)
 
     workdir = Path(args.workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)

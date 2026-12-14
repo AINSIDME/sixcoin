@@ -2,11 +2,14 @@
 
 Estado: **listo para ejecutarse, no ejecutado todavía entre dos máquinas
 físicas reales**. Todo lo de abajo corrió, y se verificó que funciona
-correctamente, como dos procesos en loopback (`127.0.0.1`) en esta misma
-máquina -- eso confirma que la lógica de automatización es correcta, pero
-**no** confirma nada específico de una red real entre dos máquinas (NAT,
-firewall, latencia de internet real). Eso sigue **[PENDIENTE]** hasta que
-se corra así de verdad.
+correctamente, como dos procesos reales con TCP real sobre la IP de LAN de
+esta máquina (no `127.0.0.1`, pero **ambos procesos en la misma máquina
+física** -- confirmado porque ambos terminales mostraban el mismo
+directorio de trabajo) -- eso confirma que la lógica de automatización es
+correcta de punta a punta, incluyendo un bug real que solo apareció en esta
+corrida (ver sección 5), pero **no** confirma nada específico de una red
+real entre dos máquinas distintas (NAT, firewall, latencia de internet
+real). Eso sigue **[PENDIENTE]** hasta que se corra así de verdad.
 
 ## 1. Qué se necesita para ejecutar esto de verdad
 
@@ -152,3 +155,63 @@ simultáneos de verdad -- se confirmó por lectura de código (es un solo
 `input()`) y se evitó automatizarlo con trucos de FIFO que resultaron poco
 confiables en este entorno de Git Bash sobre Windows, no por ser
 especialmente riesgoso.
+
+## 5. Corrida 2026-12-14: bug real encontrado con `operator-b` real, en dos terminales de la misma máquina
+
+El dueño del proyecto corrió `operator-b` él mismo en una segunda terminal,
+contra un `operator-a` real corriendo acá escuchando en la IP de LAN de
+esta máquina (no `127.0.0.1`). Ambas terminales resultaron estar en la
+misma máquina física (mismo directorio de trabajo en ambas) -- esto **no**
+reemplaza la corrida entre dos máquinas distintas, que sigue
+**[PENDIENTE]**, pero sí fue la primera vez que `operator-b` corrió con un
+`operator-a` real externo a su propio proceso, en vez de dentro del mismo
+script en loopback, y encontró un bug real que la verificación anterior
+(sección 4) no había detectado:
+
+- **Bug real**: tanto `cmd_operator_a` como `cmd_operator_b` llaman a
+  `crypto.address_to_hash160()` directamente en su propio proceso (para
+  calcular el saldo de la contraparte, o el propio) -- pero nunca llamaban
+  a `params.apply_network_profile(args.network_profile)` en ese proceso.
+  Los subprocesos de `wallet-newaddress`/`genesis-init`/`wallet-send` sí
+  aplican el perfil correctamente, cada uno en su propio proceso aislado,
+  lo cual ocultó el problema en la verificación anterior en loopback (que
+  no había ejercitado este camino exacto hasta el final). El perfil activo
+  por default al importar `sixcoin.params` es `"local-dev"`
+  (`ADDRESS_VERSION_BYTE=0x3F`); al decodificar una dirección de
+  `testnet-v1` (`0x7A`) contra ese perfil por default, la verificación de
+  la dirección falla con `ValueError: invalid address version byte`.
+  `operator-b` lo pisó justo en el último paso, después de sincronizar
+  correctamente hasta la altura 12 -- el traceback real:
+  ```
+  File "...\sixcoin\crypto.py", line 86, in address_to_hash160
+      raise ValueError("invalid address version byte")
+  ```
+- **Corregido** agregando `params.apply_network_profile(args.network_profile)`
+  al principio de `cmd_operator_a` y de `cmd_operator_b`, antes de
+  cualquier llamada directa a `crypto`.
+- **Verificado**: el error exacto se había reproducido ya, por separado,
+  llamando `crypto.address_to_hash160()` sobre una dirección de
+  `testnet-v1` sin aplicar antes el perfil (mismo `ValueError`); aplicando
+  `params.apply_network_profile("testnet-v1")` primero, la misma llamada
+  funciona. Con el fix aplicado, se recuperó el estado final de ambos
+  lados a mano (reiniciando cada nodo desde su `chain.json` persistido,
+  con `--peers` apuntando al otro para restablecer el enlace P2P que se
+  había caído por los reinicios), y `compare_cross_machine_results.py`
+  confirmó `CROSS-MACHINE TEST PASSED`: altura 12 y hash de tip idénticos
+  en ambos lados, y el saldo de B (5 monedas) confirmado de forma
+  independiente desde el propio nodo de B y desde el nodo de A. Suite
+  completa (`pytest tests/`, no toca el paquete `sixcoin/`, solo el
+  script): sigue en 484/484.
+- **Limitación real, ya documentada en el código**: la reconexión P2P con
+  backoff (`sixcoin/p2p.py::connect_with_retry`) solo reintenta hasta el
+  primer connect exitoso -- un peer que se cae después no se reconecta
+  solo. Cada vez que el nodo de A tuvo que reiniciarse durante esta
+  recuperación, hubo que decirle explícitamente `--peers <host B>` para
+  que volviera a marcar.
+
+Lo que esta corrida demuestra, de nuevo: la lógica de todo el flujo
+funciona con un `operator-a` y un `operator-b` corriendo como procesos de
+verdad, completamente separados, hablando por un socket TCP real (aunque
+en la misma máquina) -- no algo que esta verificación hubiera cubierto
+antes. Lo que sigue sin demostrarse es la red real entre dos máquinas
+físicas distintas.
