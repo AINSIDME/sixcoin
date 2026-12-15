@@ -69,6 +69,9 @@ enum Command {
         wallet: String,
         #[arg(long, default_value = "")]
         label: String,
+        /// Also generate a paired ML-DSA-44 (hybrid post-quantum) key for this address.
+        #[arg(long)]
+        pq: bool,
         #[arg(long = "network-profile", default_value = "local-dev")]
         network_profile: String,
         /// Name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument.
@@ -108,6 +111,9 @@ enum Command {
         fee: u64,
         #[arg(long)]
         yes: bool,
+        /// Sign with each input address's paired ML-DSA-44 key too, if it has one.
+        #[arg(long = "hybrid-pq")]
+        hybrid_pq: bool,
         #[arg(long = "network-profile", default_value = "local-dev")]
         network_profile: String,
         #[arg(long = "passphrase-env")]
@@ -142,13 +148,13 @@ fn run(command: Command) -> Result<(), String> {
             cmd_node(&host, port, &rpc_host, rpc_port, &genesis, &peers, hybrid_pq, &name, chain_store, &network_profile)
         }
         Command::NodeInfo { rpc } => cmd_node_info(&rpc),
-        Command::WalletNewaddress { wallet, label, network_profile, passphrase_env } => {
-            cmd_wallet_newaddress(&wallet, &label, &network_profile, passphrase_env.as_deref())
+        Command::WalletNewaddress { wallet, label, pq, network_profile, passphrase_env } => {
+            cmd_wallet_newaddress(&wallet, &label, pq, &network_profile, passphrase_env.as_deref())
         }
         Command::WalletBalance { rpc, address, network_profile } => cmd_wallet_balance(&rpc, &address, &network_profile),
         Command::WalletEncrypt { wallet, passphrase_env, no_backup } => cmd_wallet_encrypt(&wallet, &passphrase_env, no_backup),
-        Command::WalletSend { wallet, rpc, frm, to, amount, fee, yes, network_profile, passphrase_env } => {
-            cmd_wallet_send(&wallet, &rpc, &frm, &to, amount, fee, yes, &network_profile, passphrase_env.as_deref())
+        Command::WalletSend { wallet, rpc, frm, to, amount, fee, yes, hybrid_pq, network_profile, passphrase_env } => {
+            cmd_wallet_send(&wallet, &rpc, &frm, &to, amount, fee, yes, hybrid_pq, &network_profile, passphrase_env.as_deref())
         }
         Command::WalletMine { rpc, address, blocks } => cmd_wallet_mine(&rpc, &address, blocks),
     }
@@ -253,11 +259,11 @@ fn wallet_passphrase_for_open(passphrase_env: Option<&str>, wallet_path: &str) -
     Ok(None)
 }
 
-fn cmd_wallet_newaddress(wallet: &str, label: &str, network_profile: &str, passphrase_env: Option<&str>) -> Result<(), String> {
+fn cmd_wallet_newaddress(wallet: &str, label: &str, pq: bool, network_profile: &str, passphrase_env: Option<&str>) -> Result<(), String> {
     let params = Params::by_name(network_profile).ok_or_else(|| format!("unknown network profile {network_profile:?}"))?;
     let passphrase = wallet_passphrase_for_open(passphrase_env, wallet)?;
     let mut w = Wallet::open(wallet, passphrase).map_err(|e| e.to_string())?;
-    let addr = w.new_address(label, params.address_version_byte).map_err(|e| e.to_string())?;
+    let addr = w.new_address(label, params.address_version_byte, pq).map_err(|e| e.to_string())?;
     // stdout carries exactly the address -- scripts rely on that; everything else goes to stderr
     println!("{addr}");
     if !w.is_encrypted {
@@ -306,6 +312,7 @@ fn cmd_wallet_send(
     amount: u64,
     fee: u64,
     yes: bool,
+    hybrid_pq: bool,
     network_profile: &str,
     passphrase_env: Option<&str>,
 ) -> Result<(), String> {
@@ -349,7 +356,7 @@ fn cmd_wallet_send(
         }
     }
 
-    let tx = approve_and_sign(&request, &w, params.address_version_byte).map_err(|e| e.to_string())?;
+    let tx = approve_and_sign(&request, &w, params.address_version_byte, hybrid_pq).map_err(|e| e.to_string())?;
     let tx_json: serde_json::Value = serde_json::from_slice(&tx.to_canonical().to_bytes()).unwrap();
     let result: serde_json::Value = ureq::post(&format!("{rpc}/submit_tx"))
         .send_json(serde_json::json!({"tx": tx_json}))

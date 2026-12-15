@@ -218,6 +218,58 @@ pub fn ecdsa_verify(pubkey_bytes: &[u8], digest32: &[u8; 32], der_sig: &[u8]) ->
     SECP256K1.verify_ecdsa(&message, &sig, &pubkey).is_ok()
 }
 
+// ---------------------------------------------------------------------------
+// Post-quantum (ML-DSA-44 / FIPS 204) hybrid signatures: an *additional*
+// authorization factor on a tx input, never a replacement for the classical
+// secp256k1 signature above -- matches the hybrid-migration design in
+// `sixcoin/crypto.py`'s pq_* functions, which wrap the `pqcrypto` package's
+// PQClean ML-DSA-44 bindings. This side uses the pure-Rust `fips204` crate
+// instead. Both implement the same final FIPS 204 standard with an empty
+// context string and the same fixed 1312/2560/2420-byte public-key/
+// secret-key/signature encodings -- confirmed to cross-verify both
+// directions against the live Python code (see tests/pq_interop.rs).
+// ---------------------------------------------------------------------------
+
+use fips204::ml_dsa_44::{self, PrivateKey as PqPrivateKey, PublicKey as PqPublicKey};
+use fips204::traits::{SerDes, Signer, Verifier};
+
+pub const PQ_PUBLIC_KEY_LEN: usize = 1312;
+pub const PQ_SECRET_KEY_LEN: usize = 2560;
+pub const PQ_SIGNATURE_LEN: usize = 2420;
+
+#[derive(Debug, Error)]
+pub enum PqError {
+    #[error("post-quantum key/signature error: {0}")]
+    Fips204(&'static str),
+    #[error("expected a {expected}-byte value, got {got}")]
+    WrongLength { expected: usize, got: usize },
+}
+
+/// Generates a fresh ML-DSA-44 keypair: (public key bytes, secret key bytes).
+pub fn pq_generate_keypair() -> Result<(Vec<u8>, Vec<u8>), PqError> {
+    let (pk, sk) = ml_dsa_44::try_keygen().map_err(PqError::Fips204)?;
+    Ok((pk.into_bytes().to_vec(), sk.into_bytes().to_vec()))
+}
+
+pub fn pq_sign(secret_key_bytes: &[u8], message: &[u8]) -> Result<Vec<u8>, PqError> {
+    let arr: [u8; PQ_SECRET_KEY_LEN] = secret_key_bytes
+        .try_into()
+        .map_err(|_| PqError::WrongLength { expected: PQ_SECRET_KEY_LEN, got: secret_key_bytes.len() })?;
+    let sk = PqPrivateKey::try_from_bytes(arr).map_err(PqError::Fips204)?;
+    let sig = sk.try_sign(message, &[]).map_err(PqError::Fips204)?;
+    Ok(sig.to_vec())
+}
+
+/// `false` on any malformed input (wrong-length key/signature, or a
+/// signature that just doesn't verify) -- mirrors `sixcoin/crypto.py`'s
+/// `pq_verify`, which also collapses every failure mode to `False`.
+pub fn pq_verify(public_key_bytes: &[u8], message: &[u8], signature: &[u8]) -> bool {
+    let Ok(pk_arr): Result<[u8; PQ_PUBLIC_KEY_LEN], _> = public_key_bytes.try_into() else { return false };
+    let Ok(sig_arr): Result<[u8; PQ_SIGNATURE_LEN], _> = signature.try_into() else { return false };
+    let Ok(pk) = PqPublicKey::try_from_bytes(pk_arr) else { return false };
+    pk.verify(message, &sig_arr, &[])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

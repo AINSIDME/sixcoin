@@ -51,6 +51,10 @@ pub enum WalletError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Tx(#[from] sixcoin_core::tx::TxError),
+    #[error("post-quantum key error: {0}")]
+    Pq(#[from] sixcoin_crypto::PqError),
+    #[error("stored post-quantum key for {0} is not valid hex")]
+    BadStoredPqKey(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,11 +70,21 @@ impl StoredKey {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoredPqKey {
+    pub label: String,
+    pub pub_hex: String,
+    pub sec_hex: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct WalletData {
     keys: Vec<StoredKey>,
+    /// Keyed by the classical address this ML-DSA-44 key is paired with --
+    /// a hybrid-PQ key is an *additional* authorization factor on that
+    /// address's spends, never a standalone address of its own.
     #[serde(default)]
-    pq_keys: serde_json::Map<String, serde_json::Value>,
+    pq_keys: std::collections::HashMap<String, StoredPqKey>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -140,6 +154,8 @@ fn decrypt_payload(raw: &EncryptedPayload, passphrase: &str) -> Result<WalletDat
 pub struct Wallet {
     pub path: PathBuf,
     pub keys: Vec<StoredKey>,
+    /// Keyed by the classical address each ML-DSA-44 key is paired with.
+    pub pq_keys: std::collections::HashMap<String, StoredPqKey>,
     pub is_encrypted: bool,
     passphrase: Option<String>,
 }
@@ -147,7 +163,7 @@ pub struct Wallet {
 impl Wallet {
     pub fn open(path: impl AsRef<Path>, passphrase: Option<String>) -> Result<Self, WalletError> {
         let path = path.as_ref().to_path_buf();
-        let mut wallet = Self { path: path.clone(), keys: Vec::new(), is_encrypted: false, passphrase };
+        let mut wallet = Self { path: path.clone(), keys: Vec::new(), pq_keys: Default::default(), is_encrypted: false, passphrase };
         if path.exists() {
             wallet.load()?;
         }
@@ -171,11 +187,12 @@ impl Wallet {
             serde_json::from_value(raw)?
         };
         self.keys = data.keys;
+        self.pq_keys = data.pq_keys;
         Ok(())
     }
 
     pub fn save(&mut self) -> Result<(), WalletError> {
-        let data = WalletData { keys: self.keys.clone(), pq_keys: Default::default() };
+        let data = WalletData { keys: self.keys.clone(), pq_keys: self.pq_keys.clone() };
         let text = if let Some(passphrase) = &self.passphrase {
             self.is_encrypted = true;
             serde_json::to_string_pretty(&encrypt_payload(&data, passphrase))?
@@ -192,12 +209,29 @@ impl Wallet {
         Ok(())
     }
 
-    pub fn new_address(&mut self, label: &str, version_byte: u8) -> Result<String, WalletError> {
+    pub fn new_address(&mut self, label: &str, version_byte: u8, with_pq: bool) -> Result<String, WalletError> {
         let kp = KeyPair::generate();
         let address = kp.address(version_byte);
         self.keys.push(StoredKey { label: label.to_string(), secret_hex: kp.secret_hex() });
+        if with_pq {
+            let (pub_bytes, sec_bytes) = sixcoin_crypto::pq_generate_keypair()?;
+            self.pq_keys.insert(
+                address.clone(),
+                StoredPqKey { label: label.to_string(), pub_hex: hex::encode(pub_bytes), sec_hex: hex::encode(sec_bytes) },
+            );
+        }
         self.save()?;
         Ok(address)
+    }
+
+    /// `None` if this address has no paired ML-DSA-44 key -- matches
+    /// `sixcoin/wallet.py`'s `pq_keypair_for`, which the caller treats the
+    /// same way: fall back to a classical-only signature, not an error.
+    pub fn pq_keypair_for(&self, address: &str) -> Result<Option<(Vec<u8>, Vec<u8>)>, WalletError> {
+        let Some(stored) = self.pq_keys.get(address) else { return Ok(None) };
+        let pub_bytes = hex::decode(&stored.pub_hex).map_err(|_| WalletError::BadStoredPqKey(address.to_string()))?;
+        let sec_bytes = hex::decode(&stored.sec_hex).map_err(|_| WalletError::BadStoredPqKey(address.to_string()))?;
+        Ok(Some((pub_bytes, sec_bytes)))
     }
 
     pub fn addresses(&self, version_byte: u8) -> Result<Vec<String>, WalletError> {
@@ -332,7 +366,13 @@ pub fn prepare_send(
     })
 }
 
-pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte: u8) -> Result<Transaction, WalletError> {
+/// Builds the transaction from exactly `request`'s fields and signs it --
+/// never reads amount/destination/fee from anywhere else. `use_hybrid_pq`
+/// adds an ML-DSA-44 signature on each input whose address has a paired
+/// PQ key in `wallet`; an address with none still gets a classical-only
+/// signature (matches `sixcoin/wallet.py`'s `approve_and_sign`: asking for
+/// hybrid-PQ is not an error when a given address simply has no PQ key).
+pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte: u8, use_hybrid_pq: bool) -> Result<Transaction, WalletError> {
     let mut outputs = vec![TxOut::to_address(request.amount, &request.to_address, version_byte)?];
     if let Some(change_address) = &request.change_address {
         if request.change_amount > 0 {
@@ -351,7 +391,11 @@ pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte:
     };
     for (i, u) in request.inputs.iter().enumerate() {
         let keypair = wallet.keypair_for(&u.address, version_byte)?;
-        tx.sign_input_p2pkh(i, &keypair);
+        let pq_kp = if use_hybrid_pq { wallet.pq_keypair_for(&u.address)? } else { None };
+        match &pq_kp {
+            Some((pub_bytes, sec_bytes)) => tx.sign_input_p2pkh_hybrid(i, &keypair, (pub_bytes, sec_bytes))?,
+            None => tx.sign_input_p2pkh(i, &keypair),
+        }
     }
     Ok(tx)
 }
@@ -379,7 +423,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallet.json");
         let mut w = Wallet::open(&path, None).unwrap();
-        let addr = w.new_address("test", 0x1E).unwrap();
+        let addr = w.new_address("test", 0x1E, false).unwrap();
         assert!(!w.is_encrypted);
 
         let reopened = Wallet::open(&path, None).unwrap();
@@ -391,7 +435,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallet.json");
         let mut w = Wallet::open(&path, Some("correct horse".to_string())).unwrap();
-        let addr = w.new_address("test", 0x1E).unwrap();
+        let addr = w.new_address("test", 0x1E, false).unwrap();
         assert!(w.is_encrypted);
 
         let reopened = Wallet::open(&path, Some("correct horse".to_string())).unwrap();
@@ -409,7 +453,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallet.json");
         let mut w = Wallet::open(&path, None).unwrap();
-        let addr = w.new_address("test", 0x1E).unwrap();
+        let addr = w.new_address("test", 0x1E, false).unwrap();
 
         let backup = migrate_to_encrypted(&path, "new pass", true).unwrap().unwrap();
         assert!(backup.exists());
@@ -427,15 +471,49 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallet.json");
         let mut w = Wallet::open(&path, None).unwrap();
-        let from = w.new_address("from", 0x1E).unwrap();
+        let from = w.new_address("from", 0x1E, false).unwrap();
 
         let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
         let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
         assert_eq!(request.change_amount, 590);
 
-        let tx = approve_and_sign(&request, &w, 0x1E).unwrap();
+        let tx = approve_and_sign(&request, &w, 0x1E, false).unwrap();
         assert_eq!(tx.outputs.len(), 2);
         assert_eq!(tx.outputs[0].value, 400);
         assert_eq!(tx.outputs[1].value, 590);
+    }
+
+    #[test]
+    fn new_address_with_pq_and_hybrid_sign_round_trips_through_verify() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, None).unwrap();
+        let from = w.new_address("from", 0x1E, true).unwrap();
+        assert!(w.pq_keypair_for(&from).unwrap().is_some(), "a --pq address should have a stored ML-DSA-44 key");
+
+        let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
+        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
+        let tx = approve_and_sign(&request, &w, 0x1E, true).unwrap();
+        assert!(tx.inputs[0].witness.get_str("pq_sig").is_some(), "hybrid signing should attach a pq_sig witness field");
+
+        let spent_script = sixcoin_core::tx::Script::p2pkh_for_address(&from, 0x1E).unwrap();
+        let spent = sixcoin_core::tx::SpentOutput { value: 1000, script: spent_script };
+        let fee = tx.verify(|_, _| Some(sixcoin_core::tx::SpentOutput { value: spent.value, script: spent.script.clone() }), true, "sixcoin-mainnet", 100_000).unwrap();
+        assert_eq!(fee, 10);
+    }
+
+    #[test]
+    fn hybrid_sign_requested_but_no_pq_key_falls_back_to_classical_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, None).unwrap();
+        let from = w.new_address("from", 0x1E, false).unwrap(); // no --pq
+
+        let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
+        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
+        // use_hybrid_pq=true requested, but this address has no PQ key --
+        // must not error, just sign classically (matches sixcoin/wallet.py).
+        let tx = approve_and_sign(&request, &w, 0x1E, true).unwrap();
+        assert!(tx.inputs[0].witness.get_str("pq_sig").is_none());
     }
 }

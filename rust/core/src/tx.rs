@@ -357,6 +357,24 @@ impl Transaction {
         witness.set("sig", Canonical::str(sig));
     }
 
+    /// Like [`Self::sign_input_p2pkh`], but also attaches an ML-DSA-44
+    /// (FIPS 204) signature over the same digest as an additional
+    /// authorization factor -- `pq_keypair` is `(public_key_bytes,
+    /// secret_key_bytes)`. Matches `sixcoin/transaction.py`'s
+    /// `sign_input_p2pkh(..., pq_keypair=...)`.
+    pub fn sign_input_p2pkh_hybrid(&mut self, index: usize, keypair: &crypto::KeyPair, pq_keypair: (&[u8], &[u8])) -> Result<(), TxError> {
+        let digest = self.sighash();
+        let sig = hex::encode(keypair.sign_digest(&digest));
+        let (pq_pub, pq_sec) = pq_keypair;
+        let pq_sig = hex::encode(crypto::pq_sign(pq_sec, &digest).map_err(|_| TxError::Malformed)?);
+        let witness = &mut self.inputs[index].witness;
+        witness.set("pubkey", Canonical::str(keypair.pubkey_hex()));
+        witness.set("sig", Canonical::str(sig));
+        witness.set("pq_pubkey", Canonical::str(hex::encode(pq_pub)));
+        witness.set("pq_sig", Canonical::str(pq_sig));
+        Ok(())
+    }
+
     pub fn to_canonical(&self) -> Canonical {
         Canonical::obj(vec![
             ("network", Canonical::str(self.network.clone())),
@@ -437,12 +455,17 @@ impl Transaction {
                 if !crypto::ecdsa_verify(&pubkey, &digest, &sig) {
                     return Err(TxValidationError::BadSignature(index));
                 }
-                let has_pq_sig = txin.witness.get_str("pq_sig").is_some();
-                if require_hybrid_pq || has_pq_sig {
-                    // Post-quantum (ML-DSA) verification is not yet ported
-                    // to Rust (see docs/ROADMAP_PENDING.md); a hybrid-PQ
-                    // chain cannot be validated by this implementation yet.
-                    return Err(TxValidationError::MissingPqSignature(index));
+                let pq_sig_hex = txin.witness.get_str("pq_sig");
+                if require_hybrid_pq || pq_sig_hex.is_some() {
+                    let pq_pub_hex = txin.witness.get_str("pq_pubkey");
+                    let (Some(pq_pub_hex), Some(pq_sig_hex)) = (pq_pub_hex, pq_sig_hex) else {
+                        return Err(TxValidationError::MissingPqSignature(index));
+                    };
+                    let pq_pub = hex::decode(pq_pub_hex).map_err(|_| TxValidationError::MissingPqSignature(index))?;
+                    let pq_sig = hex::decode(pq_sig_hex).map_err(|_| TxValidationError::BadPqSignature(index))?;
+                    if !crypto::pq_verify(&pq_pub, &digest, &pq_sig) {
+                        return Err(TxValidationError::BadPqSignature(index));
+                    }
                 }
                 Ok(())
             }
