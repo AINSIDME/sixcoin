@@ -1,0 +1,585 @@
+//! Ties chainstate, mempool and the P2P layer into a running node, ported
+//! from `sixcoin/node.py`.
+//!
+//! All chain/mempool mutation happens under a single lock (`state`): P2P
+//! message handlers, the mining loop and the RPC server all call in from
+//! different threads, and the chainstate's snapshot/rollback reorg logic
+//! is not safe to interleave with itself. The diagnostic log has its own,
+//! separate lock, since it never needs to be consistent with chain state.
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, Weak};
+
+use sixcoin_core::block::{Block, BlockError};
+use sixcoin_core::chainstate::{AcceptResult, Blockchain, ConsensusError};
+use sixcoin_core::mempool::{Mempool, MempoolRejectError};
+use sixcoin_core::miner;
+use sixcoin_core::params::Params;
+use sixcoin_core::tx::Transaction;
+
+use crate::p2p::{Dispatch, P2PNode, Peer};
+
+#[derive(Debug, thiserror::Error)]
+pub enum NodeError {
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Consensus(#[from] ConsensusError),
+    #[error(transparent)]
+    Block(#[from] BlockError),
+    #[error(
+        "chain store genesis does not match this node's genesis.json"
+    )]
+    GenesisMismatch,
+}
+
+/// Converts any of this crate's canonically-hashable types (whose
+/// `to_canonical().to_bytes()` is itself valid, compact JSON text) into a
+/// `serde_json::Value` for the wire/RPC/persistence -- reusing the single
+/// already-verified canonical encoder instead of writing a second,
+/// separately-faithful JSON serializer.
+fn block_to_json(block: &Block) -> serde_json::Value {
+    serde_json::from_slice(&block.to_canonical().to_bytes()).expect("canonical bytes are always valid JSON")
+}
+
+fn tx_to_json(tx: &Transaction) -> serde_json::Value {
+    serde_json::from_slice(&tx.to_canonical().to_bytes()).expect("canonical bytes are always valid JSON")
+}
+
+fn short(hash: &str) -> &str {
+    &hash[..hash.len().min(12)]
+}
+
+struct NodeState {
+    chain: Blockchain,
+    mempool: Mempool,
+    orphans: HashMap<String, Block>,
+}
+
+pub struct Node {
+    pub name: String,
+    state: Mutex<NodeState>,
+    pub p2p: Arc<P2PNode>,
+    log: Mutex<Vec<String>>,
+    chain_store: Option<PathBuf>,
+}
+
+struct NodeDispatch(Weak<Node>);
+
+impl Dispatch for NodeDispatch {
+    fn on_peer_connected(&self, peer: &Arc<Peer>) {
+        if let Some(node) = self.0.upgrade() {
+            node.on_peer_connected(peer);
+        }
+    }
+    fn on_message(&self, peer: &Arc<Peer>, msg: serde_json::Value) {
+        if let Some(node) = self.0.upgrade() {
+            node.on_message(peer, &msg);
+        }
+    }
+    fn on_peer_closed(&self, _peer: &Arc<Peer>) {}
+}
+
+/// After `accept_block` has just produced `result` against `old_chain` (the
+/// active chain exactly as it stood before that call), reconciles the
+/// mempool with whatever happened. See `sixcoin/node.py`'s
+/// `_sync_mempool_after_accept` docstring for the bug this replicates the
+/// fix for: 'duplicate' and 'accepted-side-branch' never change the active
+/// chain, so they are a no-op here; a real reorg can disconnect more than
+/// one block, and each disconnected block's non-coinbase transactions are
+/// re-queued into the mempool (silently dropped if no longer valid) unless
+/// the winning branch re-confirmed them too.
+fn sync_mempool_after_accept(chain: &Blockchain, mempool: &mut Mempool, old_chain: &[String], result: AcceptResult) {
+    if matches!(result, AcceptResult::Duplicate | AcceptResult::AcceptedSideBranch) {
+        return;
+    }
+    let new_chain = &chain.active_chain;
+    let mut fork_idx = 0usize;
+    let limit = old_chain.len().min(new_chain.len());
+    while fork_idx < limit && old_chain[fork_idx] == new_chain[fork_idx] {
+        fork_idx += 1;
+    }
+    let disconnected = &old_chain[fork_idx..];
+    let connected = &new_chain[fork_idx..];
+
+    let mut connected_txs: Vec<Transaction> = Vec::new();
+    let mut connected_txids: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for h in connected {
+        if let Some(block) = chain.get_block(h) {
+            for tx in &block.txs {
+                connected_txs.push(tx.clone());
+                connected_txids.insert(tx.txid());
+            }
+        }
+    }
+
+    mempool.reject_conflicts_with(&connected_txs);
+    mempool.remove_confirmed(&connected_txs);
+
+    for h in disconnected {
+        if let Some(block) = chain.get_block(h) {
+            for tx in &block.txs[1..] {
+                // skip coinbase: never mempool-eligible
+                if connected_txids.contains(&tx.txid()) {
+                    continue; // re-confirmed by the winning branch already
+                }
+                let _ = mempool.accept(chain, tx.clone()); // no longer valid against the new chain state: drop silently
+            }
+        }
+    }
+}
+
+impl Node {
+    pub fn new(
+        host: &str,
+        port: u16,
+        genesis: Block,
+        params: Params,
+        name: Option<String>,
+        chain_store: Option<PathBuf>,
+    ) -> Result<Arc<Self>, ConsensusError> {
+        let chain = Blockchain::new(genesis, params)?;
+        let name = name.unwrap_or_else(|| format!("{host}:{port}"));
+        let node = Arc::new(Self {
+            name,
+            state: Mutex::new(NodeState { chain, mempool: Mempool::new(), orphans: HashMap::new() }),
+            p2p: Arc::new(P2PNode::new(host, port)),
+            log: Mutex::new(Vec::new()),
+            chain_store,
+        });
+        node.p2p.set_dispatch(Arc::new(NodeDispatch(Arc::downgrade(&node))));
+        Ok(node)
+    }
+
+    fn logmsg(&self, msg: String) {
+        let mut log = self.log.lock().unwrap();
+        log.push(msg);
+        let len = log.len();
+        if len > 2000 {
+            let drain_to = len - 2000;
+            log.drain(0..drain_to);
+        }
+    }
+
+    pub fn log_tail(&self, n: usize) -> Vec<String> {
+        let log = self.log.lock().unwrap();
+        let len = log.len();
+        log[len.saturating_sub(n)..].to_vec()
+    }
+
+    // -- lifecycle --------------------------------------------------------
+    pub fn start(&self) -> std::io::Result<()> {
+        self.p2p.start()
+    }
+
+    pub fn stop(&self) {
+        self.p2p.stop();
+    }
+
+    pub fn connect_peer(&self, host: &str, port: u16) -> Option<Arc<Peer>> {
+        self.p2p.connect(host, port)
+    }
+
+    pub fn connect_peer_with_retry(&self, host: &str, port: u16) {
+        self.p2p.connect_with_retry(host, port);
+    }
+
+    // -- persistence --------------------------------------------------------
+    // Deliberately simple and auditable: the whole active chain is stored as
+    // a list of block dicts, the same wire format used by P2P and RPC. On
+    // load, every block (except genesis, already built from genesis.json) is
+    // replayed through the normal accept_block() consensus path -- loading
+    // from disk re-validates everything exactly as receiving it from a peer
+    // would; it is never trusted blindly.
+    pub fn load_chain_store(&self) -> Result<u64, NodeError> {
+        let Some(path) = &self.chain_store else { return Ok(0) };
+        if !path.exists() {
+            return Ok(0);
+        }
+        let data = fs::read_to_string(path)?;
+        let parsed: serde_json::Value = serde_json::from_str(&data)?;
+        let stored_blocks: Vec<serde_json::Value> = parsed.get("blocks").and_then(|b| b.as_array()).cloned().unwrap_or_default();
+        if stored_blocks.is_empty() {
+            return Ok(0);
+        }
+        let stored_genesis_hash = Block::from_json(&stored_blocks[0])?.block_hash()?;
+
+        let mut state = self.state.lock().unwrap();
+        if stored_genesis_hash != state.chain.tip_hash() && state.chain.tip_height() == 0 {
+            return Err(NodeError::GenesisMismatch);
+        }
+        let mut loaded = 0u64;
+        for bd in &stored_blocks[1..] {
+            let block = Block::from_json(bd)?;
+            state.chain.accept_block(block)?;
+            loaded += 1;
+        }
+        Ok(loaded)
+    }
+
+    fn persist_chain(&self) -> std::io::Result<()> {
+        let Some(path) = &self.chain_store else { return Ok(()) };
+        let blocks_json: Vec<serde_json::Value> = {
+            let state = self.state.lock().unwrap();
+            state
+                .chain
+                .active_chain
+                .iter()
+                .map(|h| block_to_json(state.chain.get_block(h).expect("active chain hash always resolves")))
+                .collect()
+        };
+        let payload = serde_json::json!({ "blocks": blocks_json });
+        let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
+        tmp_name.push(".tmp");
+        let tmp = path.with_file_name(tmp_name);
+        fs::write(&tmp, serde_json::to_vec(&payload).expect("always serializable"))?;
+        fs::rename(&tmp, path)?;
+        Ok(())
+    }
+
+    // -- P2P handlers -------------------------------------------------------
+    fn on_peer_connected(&self, peer: &Arc<Peer>) {
+        let state = self.state.lock().unwrap();
+        peer.send(&serde_json::json!({
+            "t": "hello",
+            "network_magic": state.chain.params.network_magic,
+            "best_height": state.chain.tip_height(),
+            "best_hash": state.chain.tip_hash(),
+        }));
+    }
+
+    fn on_message(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(t) = msg.get("t").and_then(|v| v.as_str()) else { return };
+        match t {
+            "hello" => self.on_hello(peer, msg),
+            "get_blocks" => self.on_get_blocks(peer, msg),
+            "blocks" => self.on_blocks(peer, msg),
+            "inv_block" => self.on_inv_block(peer, msg),
+            "get_block" => self.on_get_block(peer, msg),
+            "block" => self.on_block(peer, msg),
+            "inv_tx" => self.on_inv_tx(peer, msg),
+            "get_tx" => self.on_get_tx(peer, msg),
+            "tx" => self.on_tx(peer, msg),
+            "ping" => peer.send(&serde_json::json!({"t": "pong"})),
+            _ => {}
+        }
+    }
+
+    /// Rejects a peer on a different network before doing anything else
+    /// with it -- no get_blocks, no further sync, nothing. A peer that
+    /// omits network_magic entirely (an old or malformed client) is
+    /// treated the same as a mismatch, not given a free pass.
+    fn on_hello(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let peer_magic = msg.get("network_magic").and_then(|v| v.as_str());
+        let our_magic = self.state.lock().unwrap().chain.params.network_magic;
+        if peer_magic != Some(our_magic) {
+            peer.close(&format!(
+                "network magic mismatch (peer sent {peer_magic:?}, this node is {our_magic:?})"
+            ));
+            return;
+        }
+        let best_height = msg.get("best_height").and_then(|v| v.as_i64()).unwrap_or(-1);
+        let best_hash = msg.get("best_hash").and_then(|v| v.as_str()).map(str::to_string);
+        peer.best_height.store(best_height, Ordering::SeqCst);
+        *peer.best_hash.lock().unwrap() = best_hash;
+
+        let tip_height = self.state.lock().unwrap().chain.tip_height();
+        if best_height > tip_height as i64 {
+            peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
+        }
+    }
+
+    fn on_get_blocks(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let from_height = msg.get("from_height").and_then(|v| v.as_u64()).unwrap_or(0);
+        let out = {
+            let state = self.state.lock().unwrap();
+            let mut h = from_height + 1;
+            let mut out = Vec::new();
+            while h <= state.chain.tip_height() && out.len() < 50 {
+                if let Some(bh) = state.chain.hash_at_height(h) {
+                    if let Some(block) = state.chain.get_block(bh) {
+                        out.push(block_to_json(block));
+                    }
+                }
+                h += 1;
+            }
+            out
+        };
+        peer.send(&serde_json::json!({"t": "blocks", "blocks": out}));
+    }
+
+    fn on_blocks(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        if let Some(arr) = msg.get("blocks").and_then(|v| v.as_array()) {
+            for bd in arr {
+                if let Ok(block) = Block::from_json(bd) {
+                    self.try_accept_block(block, Some(peer));
+                }
+            }
+        }
+        let tip_height = self.state.lock().unwrap().chain.tip_height();
+        let best_height = peer.best_height.load(Ordering::SeqCst);
+        if (tip_height as i64) < best_height {
+            peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
+        }
+    }
+
+    fn on_inv_block(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(hash) = msg.get("hash").and_then(|v| v.as_str()) else { return };
+        let known = {
+            let state = self.state.lock().unwrap();
+            state.chain.get_block(hash).is_some() || state.orphans.contains_key(hash)
+        };
+        if !known {
+            peer.send(&serde_json::json!({"t": "get_block", "hash": hash}));
+        }
+    }
+
+    fn on_get_block(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(hash) = msg.get("hash").and_then(|v| v.as_str()) else { return };
+        let block_json = {
+            let state = self.state.lock().unwrap();
+            state.chain.get_block(hash).map(block_to_json)
+        };
+        if let Some(bj) = block_json {
+            peer.send(&serde_json::json!({"t": "block", "block": bj}));
+        }
+    }
+
+    fn on_block(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(bd) = msg.get("block") else { return };
+        if let Ok(block) = Block::from_json(bd) {
+            self.try_accept_block(block, Some(peer));
+        }
+    }
+
+    fn on_inv_tx(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(txid) = msg.get("txid").and_then(|v| v.as_str()) else { return };
+        let known = self.state.lock().unwrap().mempool.txs.contains_key(txid);
+        if !known {
+            peer.send(&serde_json::json!({"t": "get_tx", "txid": txid}));
+        }
+    }
+
+    fn on_get_tx(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(txid) = msg.get("txid").and_then(|v| v.as_str()) else { return };
+        let tx_json = {
+            let state = self.state.lock().unwrap();
+            state.mempool.txs.get(txid).map(tx_to_json)
+        };
+        if let Some(tj) = tx_json {
+            peer.send(&serde_json::json!({"t": "tx", "tx": tj}));
+        }
+    }
+
+    fn on_tx(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let Some(td) = msg.get("tx") else { return };
+        let Ok(tx) = Transaction::from_json(td) else { return };
+        let txid = tx.txid();
+        if let Err(e) = self.accept_transaction(tx, Some(peer)) {
+            self.logmsg(format!("rejected tx {} from {}: {e}", short(&txid), peer.addr));
+        }
+    }
+
+    // -- core operations, callable directly (same-process) or from RPC -----
+    pub fn accept_transaction(&self, tx: Transaction, from_peer: Option<&Arc<Peer>>) -> Result<u64, MempoolRejectError> {
+        let txid = tx.txid();
+        let fee = {
+            let mut state = self.state.lock().unwrap();
+            let NodeState { chain, mempool, .. } = &mut *state;
+            mempool.accept(chain, tx)?
+        };
+        self.p2p.broadcast(&serde_json::json!({"t": "inv_tx", "txid": txid}), from_peer);
+        self.logmsg(format!("accepted tx {} fee={fee}", short(&txid)));
+        Ok(fee)
+    }
+
+    /// Entry point for a block learned about from a peer, from disk, or
+    /// (via `submit_block`) from the local RPC API -- validates it,
+    /// reconciles the mempool, persists, gossips and resolves any orphans
+    /// that were waiting on it.
+    pub fn try_accept_block(&self, block: Block, from_peer: Option<&Arc<Peer>>) {
+        let Ok(bhash) = block.block_hash() else { return };
+        let prev_hash = block.prev_hash.clone();
+        let height = block.height;
+
+        enum Outcome {
+            AlreadyKnown,
+            Orphan,
+            Rejected,
+            Accepted(AcceptResult),
+        }
+
+        let outcome = {
+            let mut state = self.state.lock().unwrap();
+            if state.chain.get_block(&bhash).is_some() {
+                Outcome::AlreadyKnown
+            } else {
+                let old_chain = state.chain.active_chain.clone();
+                let attempt = block.clone();
+                match state.chain.accept_block(attempt) {
+                    Ok(result) => {
+                        let NodeState { chain, mempool, .. } = &mut *state;
+                        sync_mempool_after_accept(chain, mempool, &old_chain, result);
+                        Outcome::Accepted(result)
+                    }
+                    Err(ConsensusError::Orphan) => {
+                        state.orphans.insert(bhash.clone(), block);
+                        Outcome::Orphan
+                    }
+                    Err(e) => {
+                        self.logmsg(format!("rejected block {}: {e}", short(&bhash)));
+                        Outcome::Rejected
+                    }
+                }
+            }
+        };
+
+        match outcome {
+            Outcome::AlreadyKnown | Outcome::Rejected => {}
+            Outcome::Orphan => {
+                // ask whoever sent it for the missing parent
+                if let Some(peer) = from_peer {
+                    peer.send(&serde_json::json!({"t": "get_block", "hash": prev_hash}));
+                }
+            }
+            Outcome::Accepted(result) => {
+                if let Err(e) = self.persist_chain() {
+                    self.logmsg(format!("failed to persist chain: {e}"));
+                }
+                self.logmsg(format!("{result:?} block {} height={height}", short(&bhash)));
+                self.p2p.broadcast(&serde_json::json!({"t": "inv_block", "hash": bhash, "height": height}), from_peer);
+                self.resolve_orphans(&bhash);
+            }
+        }
+    }
+
+    fn resolve_orphans(&self, parent_hash: &str) {
+        let ready: Vec<Block> = {
+            let mut state = self.state.lock().unwrap();
+            let ready_hashes: Vec<String> =
+                state.orphans.iter().filter(|(_, b)| b.prev_hash == parent_hash).map(|(h, _)| h.clone()).collect();
+            ready_hashes.into_iter().filter_map(|h| state.orphans.remove(&h)).collect()
+        };
+        for block in ready {
+            self.try_accept_block(block, None);
+        }
+    }
+
+    pub fn mine_blocks(&self, count: u64, reward_address: &str, max_attempts_per_block: u64) -> Vec<String> {
+        let mut mined = Vec::new();
+        for _ in 0..count {
+            let mut template = {
+                let state = self.state.lock().unwrap();
+                let max_txs = state.chain.params.max_block_txs.saturating_sub(1);
+                let txs = state.mempool.select_for_block(max_txs);
+                match state.chain.build_block_template(state.chain.tip_height() + 1, txs, reward_address) {
+                    Ok(t) => t,
+                    Err(_) => break,
+                }
+            };
+            match miner::mine(&mut template, max_attempts_per_block) {
+                Ok(true) => {}
+                Ok(false) | Err(_) => break,
+            }
+            let Ok(bhash) = template.block_hash() else { break };
+            let height = template.height;
+            let accepted = {
+                let mut state = self.state.lock().unwrap();
+                let old_chain = state.chain.active_chain.clone();
+                match state.chain.accept_block(template) {
+                    Ok(result) => {
+                        let NodeState { chain, mempool, .. } = &mut *state;
+                        sync_mempool_after_accept(chain, mempool, &old_chain, result);
+                        true
+                    }
+                    // chain moved under us (another node/thread beat us); just retry next iteration
+                    Err(_) => false,
+                }
+            };
+            if !accepted {
+                continue;
+            }
+            if let Err(e) = self.persist_chain() {
+                self.logmsg(format!("failed to persist chain: {e}"));
+            }
+            self.logmsg(format!("mined block {} height={height}", short(&bhash)));
+            mined.push(bhash.clone());
+            self.p2p.broadcast(&serde_json::json!({"t": "inv_block", "hash": bhash, "height": height}), None);
+        }
+        mined
+    }
+
+    pub fn info(&self) -> serde_json::Value {
+        let state = self.state.lock().unwrap();
+        serde_json::json!({
+            "name": self.name,
+            "network_magic": state.chain.params.network_magic,
+            "tip_height": state.chain.tip_height(),
+            "tip_hash": state.chain.tip_hash(),
+            "mempool_size": state.mempool.len(),
+            "utxo_count": state.chain.utxo.len(),
+            "peers": self.p2p.peer_count(),
+            "require_hybrid_pq": state.chain.params.require_hybrid_pq,
+        })
+    }
+
+    pub fn tip_height(&self) -> u64 {
+        self.state.lock().unwrap().chain.tip_height()
+    }
+
+    pub fn tip_hash(&self) -> String {
+        self.state.lock().unwrap().chain.tip_hash().to_string()
+    }
+
+    pub fn mempool_len(&self) -> usize {
+        self.state.lock().unwrap().mempool.len()
+    }
+
+    pub fn mempool_has(&self, txid: &str) -> bool {
+        self.state.lock().unwrap().mempool.txs.contains_key(txid)
+    }
+
+    pub fn block_json_by_hash(&self, hash: &str) -> Option<serde_json::Value> {
+        let state = self.state.lock().unwrap();
+        state.chain.get_block(hash).map(block_to_json)
+    }
+
+    pub fn block_json_by_height(&self, height: u64) -> Option<(String, serde_json::Value)> {
+        let state = self.state.lock().unwrap();
+        let hash = state.chain.hash_at_height(height)?;
+        let json = block_to_json(state.chain.get_block(hash)?);
+        Some((hash.to_string(), json))
+    }
+
+    pub fn balance_of_hash160(&self, hash160_hex: &str) -> u64 {
+        self.state.lock().unwrap().chain.utxo.balance_of_hash160(hash160_hex)
+    }
+
+    /// Mirrors `sixcoin/rpc.py`'s `spendable_utxos_for`: every p2pkh UTXO
+    /// for this hash160, excluding an immature coinbase output.
+    pub fn spendable_utxos_for(&self, hash160_hex: &str) -> Vec<serde_json::Value> {
+        let state = self.state.lock().unwrap();
+        let next_height = state.chain.tip_height() + 1;
+        let maturity = state.chain.params.coinbase_maturity;
+        let mut out = Vec::new();
+        for ((txid, idx), entry) in state.chain.utxo.iter() {
+            let matches = match &entry.script {
+                sixcoin_core::tx::Script::P2pkh { hash160 } => hash160 == hash160_hex,
+                _ => false,
+            };
+            if !matches {
+                continue;
+            }
+            if entry.is_coinbase && next_height.saturating_sub(entry.height) < maturity {
+                continue;
+            }
+            out.push(serde_json::json!({"txid": txid, "index": idx, "value": entry.value}));
+        }
+        out
+    }
+}

@@ -68,6 +68,10 @@ impl UtxoSet {
             .sum()
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = (&Outpoint, &UtxoEntry)> {
+        self.entries.iter()
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }

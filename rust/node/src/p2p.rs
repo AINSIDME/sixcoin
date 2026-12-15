@@ -1,0 +1,364 @@
+//! Minimal gossip P2P layer: newline-delimited JSON over TCP, ported from
+//! `sixcoin/p2p.py`. Messages are kept as `serde_json::Value` throughout
+//! (not a strict per-type enum) -- the wire protocol is a free-form dict
+//! keyed by `"t"`, exactly as the Python reference treats it, and handlers
+//! pull out only the fields they need, same as `msg["field"]` there.
+
+use std::collections::VecDeque;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const MAX_MESSAGE_BYTES: usize = 4_000_000;
+const MAX_PEER_CONNECTIONS: usize = 16;
+const PEER_RATE_LIMIT_MSGS_PER_SEC: f64 = 50.0;
+const PEER_RATE_LIMIT_BURST: f64 = 100.0;
+
+pub struct TokenBucket {
+    rate: f64,
+    capacity: f64,
+    tokens: f64,
+    last: Instant,
+}
+
+impl TokenBucket {
+    pub fn new(rate_per_sec: f64, burst: f64) -> Self {
+        Self { rate: rate_per_sec, capacity: burst, tokens: burst, last: Instant::now() }
+    }
+
+    pub fn take(&mut self, n: f64) -> bool {
+        let now = Instant::now();
+        let elapsed = now.duration_since(self.last).as_secs_f64();
+        self.tokens = (self.tokens + elapsed * self.rate).min(self.capacity);
+        self.last = now;
+        if self.tokens >= n {
+            self.tokens -= n;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct PeerStats {
+    pub messages_received: u64,
+    pub messages_dropped_rate_limit: u64,
+    pub bytes_received: u64,
+    pub disconnected_reason: Option<String>,
+}
+
+pub struct Peer {
+    writer: Mutex<TcpStream>,
+    pub addr: String,
+    pub outbound: bool,
+    alive: AtomicBool,
+    bucket: Mutex<TokenBucket>,
+    pub stats: Mutex<PeerStats>,
+    pub best_height: AtomicI64,
+    pub best_hash: Mutex<Option<String>>,
+}
+
+impl Peer {
+    pub fn send(&self, msg: &serde_json::Value) {
+        if !self.alive.load(Ordering::SeqCst) {
+            return;
+        }
+        let mut line = serde_json::to_vec(msg).expect("messages always serialize");
+        line.push(b'\n');
+        let mut writer = self.writer.lock().unwrap();
+        if writer.write_all(&line).is_err() {
+            drop(writer);
+            self.close("send failed");
+        }
+    }
+
+    pub fn is_alive(&self) -> bool {
+        self.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn close(&self, reason: &str) {
+        if self.alive.swap(false, Ordering::SeqCst) {
+            self.stats.lock().unwrap().disconnected_reason = Some(reason.to_string());
+            let _ = self.writer.lock().unwrap().shutdown(std::net::Shutdown::Both);
+        }
+    }
+}
+
+pub trait Dispatch: Send + Sync {
+    /// Called once a peer's connection is up (before its recv loop starts).
+    fn on_peer_connected(&self, peer: &Arc<Peer>);
+    /// Called for every well-formed `{"t": ..., ...}` message received.
+    fn on_message(&self, peer: &Arc<Peer>, msg: serde_json::Value);
+    /// Called once a peer's socket is confirmed closed, so the caller can
+    /// drop it from any peer list it keeps outside `P2PNode` itself.
+    fn on_peer_closed(&self, peer: &Arc<Peer>);
+}
+
+pub struct P2PNode {
+    host: String,
+    port: u16,
+    peers: Mutex<Vec<Arc<Peer>>>,
+    stop: Arc<AtomicBool>,
+    /// Set once, after construction but before `start()`/`connect()` is
+    /// called -- see `set_dispatch`. A `Node` needs an `Arc<P2PNode>` to
+    /// hand its own handlers a way to broadcast, so the two can't be built
+    /// in one constructor call each holding the other; this lets `P2PNode`
+    /// exist first and learn its dispatcher afterwards.
+    dispatch: OnceLock<Arc<dyn Dispatch>>,
+}
+
+impl P2PNode {
+    pub fn new(host: &str, port: u16) -> Self {
+        Self {
+            host: host.to_string(),
+            port,
+            peers: Mutex::new(Vec::new()),
+            stop: Arc::new(AtomicBool::new(false)),
+            dispatch: OnceLock::new(),
+        }
+    }
+
+    /// Must be called exactly once, before `start()` or `connect()`.
+    pub fn set_dispatch(&self, dispatch: Arc<dyn Dispatch>) {
+        self.dispatch.set(dispatch).unwrap_or_else(|_| panic!("set_dispatch called twice"));
+    }
+
+    fn dispatch(&self) -> &Arc<dyn Dispatch> {
+        self.dispatch.get().expect("set_dispatch must be called before start()/connect()")
+    }
+
+    pub fn peer_count(&self) -> usize {
+        self.peers.lock().unwrap().iter().filter(|p| p.is_alive()).count()
+    }
+
+    pub fn start(self: &Arc<Self>) -> std::io::Result<()> {
+        let listener = TcpListener::bind((self.host.as_str(), self.port))?;
+        let this = Arc::clone(self);
+        thread::spawn(move || this.accept_loop(listener));
+        Ok(())
+    }
+
+    fn accept_loop(self: Arc<Self>, listener: TcpListener) {
+        for stream in listener.incoming() {
+            if self.stop.load(Ordering::SeqCst) {
+                return;
+            }
+            let Ok(stream) = stream else { continue };
+            let addr = stream.peer_addr().map(|a| a.to_string()).unwrap_or_default();
+            let mut peers = self.peers.lock().unwrap();
+            if peers.len() >= MAX_PEER_CONNECTIONS {
+                continue;
+            }
+            let Ok(writer) = stream.try_clone() else { continue };
+            let peer = Arc::new(Peer {
+                writer: Mutex::new(writer),
+                addr,
+                outbound: false,
+                alive: AtomicBool::new(true),
+                bucket: Mutex::new(TokenBucket::new(PEER_RATE_LIMIT_MSGS_PER_SEC, PEER_RATE_LIMIT_BURST)),
+                stats: Mutex::new(PeerStats::default()),
+                best_height: AtomicI64::new(-1),
+                best_hash: Mutex::new(None),
+            });
+            peers.push(Arc::clone(&peer));
+            drop(peers);
+            self.spawn_recv_loop(Arc::clone(&peer), stream);
+            self.dispatch().on_peer_connected(&peer);
+        }
+    }
+
+    /// See `sixcoin/p2p.py::P2PNode.connect`'s comment: a socket from
+    /// `connect_timeout` leaves its read timeout set to the connect-phase
+    /// value unless explicitly cleared, which would otherwise make the recv
+    /// loop spuriously time out and disconnect an idle-but-healthy peer.
+    pub fn connect(self: &Arc<Self>, host: &str, port: u16) -> Option<Arc<Peer>> {
+        let stream = TcpStream::connect_timeout(
+            &format!("{host}:{port}").parse().ok().or_else(|| {
+                use std::net::ToSocketAddrs;
+                (host, port).to_socket_addrs().ok()?.next()
+            })?,
+            Duration::from_secs(5),
+        )
+        .ok()?;
+        stream.set_read_timeout(None).ok()?;
+        let mut peers = self.peers.lock().unwrap();
+        if peers.len() >= MAX_PEER_CONNECTIONS {
+            return None;
+        }
+        let writer = stream.try_clone().ok()?;
+        let peer = Arc::new(Peer {
+            writer: Mutex::new(writer),
+            addr: format!("{host}:{port}"),
+            outbound: true,
+            alive: AtomicBool::new(true),
+            bucket: Mutex::new(TokenBucket::new(PEER_RATE_LIMIT_MSGS_PER_SEC, PEER_RATE_LIMIT_BURST)),
+            stats: Mutex::new(PeerStats::default()),
+            best_height: AtomicI64::new(-1),
+            best_hash: Mutex::new(None),
+        });
+        peers.push(Arc::clone(&peer));
+        drop(peers);
+        self.spawn_recv_loop(Arc::clone(&peer), stream);
+        self.dispatch().on_peer_connected(&peer);
+        Some(peer)
+    }
+
+    /// Like `connect`, but keeps retrying with exponential backoff instead
+    /// of giving up after one failed attempt -- see `sixcoin/p2p.py`'s
+    /// `connect_with_retry` docstring for the real startup race this fixes.
+    pub fn connect_with_retry(self: &Arc<Self>, host: &str, port: u16) {
+        let this = Arc::clone(self);
+        let host = host.to_string();
+        thread::spawn(move || {
+            let mut delay = Duration::from_secs(1);
+            let max_delay = Duration::from_secs(30);
+            while !this.stop.load(Ordering::SeqCst) {
+                if this.connect(&host, port).is_some() {
+                    return;
+                }
+                thread::sleep(delay);
+                delay = (delay * 2).min(max_delay);
+            }
+        });
+    }
+
+    fn spawn_recv_loop(self: &Arc<Self>, peer: Arc<Peer>, mut stream: TcpStream) {
+        let this = Arc::clone(self);
+        thread::spawn(move || {
+            let mut buf: VecDeque<u8> = VecDeque::new();
+            let mut chunk = [0u8; 65536];
+            'outer: loop {
+                let n = match stream.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                buf.extend(&chunk[..n]);
+                if buf.len() > MAX_MESSAGE_BYTES {
+                    peer.close("message too large");
+                    break;
+                }
+                while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+                    let line: Vec<u8> = buf.drain(..=pos).collect();
+                    let line = &line[..line.len() - 1]; // drop the trailing '\n'
+                    if line.is_empty() {
+                        continue;
+                    }
+                    {
+                        let mut stats = peer.stats.lock().unwrap();
+                        stats.bytes_received += line.len() as u64;
+                        stats.messages_received += 1;
+                    }
+                    if !peer.bucket.lock().unwrap().take(1.0) {
+                        let mut stats = peer.stats.lock().unwrap();
+                        stats.messages_dropped_rate_limit += 1;
+                        if stats.messages_dropped_rate_limit as f64 > PEER_RATE_LIMIT_BURST * 5.0 {
+                            drop(stats);
+                            peer.close("sustained rate-limit violation");
+                            break 'outer;
+                        }
+                        continue;
+                    }
+                    let Ok(msg): Result<serde_json::Value, _> = serde_json::from_slice(line) else {
+                        continue; // malformed message: ignored, not fatal
+                    };
+                    let Some(obj) = msg.as_object() else { continue };
+                    if !obj.contains_key("t") {
+                        continue;
+                    }
+                    this.dispatch().on_message(&peer, msg);
+                }
+            }
+            peer.close("connection closed");
+            this.peers.lock().unwrap().retain(|p| !Arc::ptr_eq(p, &peer));
+            this.dispatch().on_peer_closed(&peer);
+        });
+    }
+
+    pub fn broadcast(&self, msg: &serde_json::Value, exclude: Option<&Arc<Peer>>) {
+        let targets: Vec<Arc<Peer>> = self
+            .peers
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|p| p.is_alive() && exclude.map(|e| !Arc::ptr_eq(p, e)).unwrap_or(true))
+            .cloned()
+            .collect();
+        for p in targets {
+            p.send(msg);
+        }
+    }
+
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        let peers = self.peers.lock().unwrap().clone();
+        for p in peers {
+            p.close("node stopping");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    struct Recorder {
+        tx: Mutex<mpsc::Sender<serde_json::Value>>,
+    }
+
+    impl Dispatch for Recorder {
+        fn on_peer_connected(&self, peer: &Arc<Peer>) {
+            peer.send(&serde_json::json!({"t": "hello", "from": peer.addr}));
+        }
+        fn on_message(&self, _peer: &Arc<Peer>, msg: serde_json::Value) {
+            let _ = self.tx.lock().unwrap().send(msg);
+        }
+        fn on_peer_closed(&self, _peer: &Arc<Peer>) {}
+    }
+
+    #[test]
+    fn two_nodes_exchange_a_hello_and_a_broadcast() {
+        let (tx_a, rx_a) = mpsc::channel();
+        let (tx_b, rx_b) = mpsc::channel();
+
+        // Bind to OS-assigned free ports first (dropping the probe listener
+        // before P2PNode::start rebinds the same port) so both nodes get a
+        // real, free port to listen on.
+        let probe_a = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port_a = probe_a.local_addr().unwrap().port();
+        drop(probe_a);
+        let probe_b = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port_b = probe_b.local_addr().unwrap().port();
+        drop(probe_b);
+
+        let node_a = Arc::new(P2PNode::new("127.0.0.1", port_a));
+        node_a.set_dispatch(Arc::new(Recorder { tx: Mutex::new(tx_a) }));
+        let node_b = Arc::new(P2PNode::new("127.0.0.1", port_b));
+        node_b.set_dispatch(Arc::new(Recorder { tx: Mutex::new(tx_b) }));
+        node_a.start().unwrap();
+        node_b.start().unwrap();
+        thread::sleep(Duration::from_millis(100));
+
+        node_a.connect("127.0.0.1", port_b);
+        // `on_peer_connected` fires, and sends a "hello", on both sides of
+        // the new connection -- the connecting side (node_a) as soon as
+        // `connect()` returns, and the accepting side (node_b) as soon as
+        // its accept loop picks up the new socket. Drain both before
+        // checking anything broadcast afterward.
+        let received_by_b = rx_b.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(received_by_b["t"], "hello");
+        let hello_from_b = rx_a.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(hello_from_b["t"], "hello");
+
+        node_b.broadcast(&serde_json::json!({"t": "ping"}), None);
+        let received_by_a = rx_a.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(received_by_a["t"], "ping");
+
+        node_a.stop();
+        node_b.stop();
+    }
+}

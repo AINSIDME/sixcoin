@@ -1,0 +1,28 @@
+[package]
+name = "sixcoin-node"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "sixcoin_node"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sixcoin-node"
+path = "src/main.rs"
+
+[dependencies]
+sixcoin-crypto = { path = "../crypto" }
+sixcoin-core = { path = "../core" }
+sixcoin-wallet = { path = "../wallet" }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+tiny_http = "0.12"
+clap = { version = "4", features = ["derive"] }
+thiserror = "1"
+hex = "0.4"
+rand = "0.8"
+ureq = { version = "2", features = ["json"] }
+rpassword = "7"
+
+[dev-dependencies]
+tempfile = "3"
