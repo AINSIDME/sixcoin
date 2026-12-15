@@ -202,6 +202,7 @@ class Node:
         with self.lock:
             if bhash in self.chain.blocks:
                 return
+            old_chain = list(self.chain.active_chain)
             try:
                 result: Optional[str] = self.chain.accept_block(block)
             except KeyError:
@@ -217,8 +218,7 @@ class Node:
             return
 
         with self.lock:
-            self.mempool.reject_conflicts_with(block.txs)
-            self.mempool.remove_confirmed(block.txs)
+            self._sync_mempool_after_accept(old_chain, result)
         self._persist_chain()
         self._logmsg(f"{result} block {bhash[:12]} height={block.height}")
         self.p2p.broadcast({"t": "inv_block", "hash": bhash, "height": block.height}, exclude=from_peer)
@@ -230,6 +230,60 @@ class Node:
             block = self.orphans.pop(h)
             self._try_accept_block(block, None)
 
+    def _sync_mempool_after_accept(self, old_chain: list[str], result: str) -> None:
+        """Reconciles the mempool with whatever accept_block() just did to the
+        active chain. Must be called under self.lock, right after the
+        accept_block() call that produced `result`, with `old_chain` the
+        active chain exactly as it stood before that call.
+
+        'duplicate' and 'accepted-side-branch' never change the active
+        chain -- nothing is newly confirmed, and nothing already in the
+        mempool needs to move, so those are a no-op here. The bug this
+        fixes: the previous code called reject_conflicts_with/remove_confirmed
+        for every accepted block unconditionally, including one that only
+        became a recorded side branch (not the active tip) -- silently
+        dropping that block's transactions from the mempool even though
+        they were never actually confirmed on the live chain. 'reorged' can
+        also disconnect more than one block at once; each disconnected
+        block's non-coinbase transactions are re-queued into the mempool
+        (dropped silently if no longer valid, e.g. a now-conflicting input)
+        unless they got re-confirmed by the winning branch too.
+        """
+        if result in ("duplicate", "accepted-side-branch"):
+            return
+        new_chain = self.chain.active_chain
+        fork_idx = 0
+        limit = min(len(old_chain), len(new_chain))
+        while fork_idx < limit and old_chain[fork_idx] == new_chain[fork_idx]:
+            fork_idx += 1
+        disconnected_hashes = old_chain[fork_idx:]
+        connected_hashes = new_chain[fork_idx:]
+
+        connected_txs: list[Transaction] = []
+        connected_txids: set[str] = set()
+        for h in connected_hashes:
+            block = self.chain.get_block(h)
+            if block is None:
+                continue
+            for tx in block.txs:
+                connected_txs.append(tx)
+                connected_txids.add(tx.txid())
+
+        self.mempool.reject_conflicts_with(connected_txs)
+        self.mempool.remove_confirmed(connected_txs)
+
+        for h in disconnected_hashes:
+            block = self.chain.get_block(h)
+            if block is None:
+                continue
+            for tx in block.txs[1:]:  # skip coinbase: never mempool-eligible
+                if tx.txid() in connected_txids:
+                    continue  # re-confirmed by the winning branch already
+                try:
+                    self.mempool.accept(tx)
+                except MempoolRejectError:
+                    pass  # no longer valid against the new chain state
+
     def mine_blocks(self, count: int, reward_address: str, max_attempts_per_block: int = 50_000_000) -> list[str]:
         mined = []
         for _ in range(count):
@@ -240,12 +294,12 @@ class Node:
             if found is None:
                 break
             with self.lock:
+                old_chain = list(self.chain.active_chain)
                 try:
                     result = self.chain.accept_block(found)
                 except (ConsensusError, KeyError):
                     continue  # chain moved under us (another node/thread beat us); just retry next iteration
-                self.mempool.reject_conflicts_with(found.txs)
-                self.mempool.remove_confirmed(found.txs)
+                self._sync_mempool_after_accept(old_chain, result)
             self._persist_chain()
             bhash = found.block_hash()
             mined.append(bhash)

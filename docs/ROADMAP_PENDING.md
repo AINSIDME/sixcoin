@@ -171,6 +171,51 @@ autor, no una afirmación implícita de que está cubierto.
   cuestión de calibración de dificultad ni de contención de CPU, aunque
   ambas también estaban presentes y se corrigieron por separado.
 
+## Bug real hallado operando mainnet en vivo (2026-12-15, resuelto)
+- Dos llamadas RPC `/mine` concurrentes contra el mismo nodo (causadas por
+  un timeout de cliente más corto que la búsqueda de PoW real a la
+  dificultad vigente, que generaba reintentos solapados) podían construir
+  cada una su propio bloque a la misma altura, incluyendo ambas la misma
+  transacción pendiente del mempool. `Node._try_accept_block` y
+  `Node.mine_blocks` (`sixcoin/node.py`) llamaban a
+  `Mempool.remove_confirmed()`/`reject_conflicts_with()` para **cualquier**
+  bloque aceptado, sin mirar qué devolvía `accept_block()` — incluido el
+  caso `"accepted-side-branch"`, donde el bloque queda registrado como
+  válido pero **nunca se aplica** a la cadena activa (empate de trabajo
+  acumulado con el bloque que sí ganó). Resultado real, visto en el
+  endpoint `/log` del nodo: `accepted tx ... fee=0` seguido de dos líneas
+  `mined block ... height=196` para hashes de bloque distintos — la
+  transacción del bloque perdedor desaparecía del mempool para siempre sin
+  haberse confirmado jamás (sus UTXOs de entrada seguían disponibles, sin
+  gastar, porque el bloque perdedor nunca se aplicó — no se perdió ni
+  duplicó ningún saldo, solo la transacción en sí).
+  **Corregido**: `Node._sync_mempool_after_accept()` (`sixcoin/node.py`)
+  reemplaza esas llamadas incondicionales. Para `"duplicate"` y
+  `"accepted-side-branch"` no toca el mempool (nada se confirmó de
+  verdad). Para `"connected"`/`"reorged"` calcula el punto de bifurcación
+  real entre la cadena activa anterior y la nueva, y: (a) remueve del
+  mempool las transacciones de todos los bloques que sí quedaron
+  conectados (no solo el último, porque un `"reorged"` puede conectar
+  varios de una vez), y (b) **reencola en el mempool** las transacciones no-coinbase
+  de cualquier bloque que haya quedado desconectado de la cadena activa,
+  salvo que ya estén confirmadas de nuevo en la rama ganadora — descartando
+  en silencio solo las que ya no sean válidas contra el nuevo estado de
+  UTXOs. **[DEMOSTRADO]**:
+  `tests/test_mempool_reorg_requeue.py::test_losing_side_branch_does_not_drop_its_tx_from_the_mempool`
+  construye dos bloques reales compitiendo por la misma altura (uno sin la
+  transacción pendiente, otro con ella), confirma que el segundo queda
+  como `"accepted-side-branch"` y que la transacción **sigue en el
+  mempool** (no desaparece), y que se confirma de verdad en el siguiente
+  bloque minado. Verificado explícitamente en ambos sentidos con
+  `git stash` sobre `sixcoin/node.py`: el test falla de forma determinística
+  sin la corrección (la transacción queda fuera del mempool) y pasa con
+  ella. Sigue **[PENDIENTE]**: la causa que originalmente disparó la
+  carrera (dos llamadas `/mine` concurrentes desde el mismo u otro
+  proceso) no está impedida a nivel de protocolo — solo se mitigó subiendo
+  el timeout de `local_mining/continuous_mine.py` para que no reintente de
+  más; un minero externo mal configurado podría seguir disparando la misma
+  carrera, aunque ahora ya no pierde transacciones cuando lo hace.
+
 ## Pruebas no ejecutadas en esta fase
 - Rendimiento bajo carga sostenida con múltiples perfiles de ancho de banda
   de nodo (sección 2 del pedido de escalabilidad). Sigue **[PENDIENTE]**.
