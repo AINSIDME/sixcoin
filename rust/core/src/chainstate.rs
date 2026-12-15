@@ -62,6 +62,7 @@ pub enum AcceptResult {
     Duplicate,
 }
 
+#[derive(Clone)]
 struct BlockUndo {
     removed: Vec<(Outpoint, UtxoEntry)>,
     added: Vec<Outpoint>,
@@ -335,7 +336,11 @@ impl Blockchain {
 
         while self.active_chain.len() as u64 - 1 > fork_height {
             let old_hash = self.active_chain.pop().unwrap();
-            let undo = self.undo.remove(&old_hash).expect("every active block has undo data");
+            // Read, don't remove: a reorg attempt that doesn't end up winning
+            // restores `active_chain` to `chain_backup` below, putting this
+            // block back on the active chain -- its undo data must still be
+            // there for a future reorg to find.
+            let undo = self.undo.get(&old_hash).cloned().expect("every active block has undo data");
             self.undo_block(undo);
         }
 

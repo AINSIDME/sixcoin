@@ -125,6 +125,64 @@ fn equal_chainwork_side_branch_does_not_overtake_tip() {
 }
 
 #[test]
+fn a_losing_side_branch_probe_does_not_corrupt_undo_data_for_a_later_probe_past_the_same_fork() {
+    // Regression test for a real bug found while mining continuously on the
+    // live mainnet: `accept_block`'s rollback on a losing side branch popped
+    // blocks off `active_chain` using `self.undo.remove(...)`, permanently
+    // deleting their undo data even though those same blocks get put right
+    // back onto `active_chain` a few lines later (`self.active_chain =
+    // chain_backup`). The next block that forked at or before that same
+    // point then panicked with "every active block has undo data" the
+    // moment it tried to pop past it again. The fix: read the undo data
+    // (`self.undo.get(...).cloned()`), never remove it, matching Python's
+    // `sixcoin/chainstate.py` (`self._undo[old_hash]`, never deleted).
+    let params = Params::local_dev();
+    let miner_kp = KeyPair::generate();
+    let miner_address = miner_kp.address(params.address_version_byte);
+
+    let genesis = genesis_block(
+        &miner_address,
+        params.target_from_bits(params.initial_difficulty_bits),
+        params.genesis_timestamp,
+        params.address_version_byte,
+        params.subsidy_at_height(0),
+    )
+    .unwrap();
+    let mut chain = Blockchain::new(genesis, params.clone()).unwrap();
+
+    let block_a = mine_one(&mut chain, vec![], &miner_address);
+    let hash_a = block_a.block_hash().unwrap();
+    assert_eq!(chain.accept_block(block_a).unwrap(), AcceptResult::Connected);
+
+    let block_b = mine_one(&mut chain, vec![], &miner_address);
+    assert_eq!(chain.accept_block(block_b).unwrap(), AcceptResult::Connected);
+
+    let block_c = mine_one(&mut chain, vec![], &miner_address);
+    let hash_c = block_c.block_hash().unwrap();
+    assert_eq!(chain.accept_block(block_c).unwrap(), AcceptResult::Connected);
+    assert_eq!(chain.tip_hash(), hash_c);
+
+    // First losing side-branch probe: forks at block_a (height 1), so
+    // accepting it pops block_c and block_b back off active_chain (down to
+    // fork_height 1) before the probe loses and active_chain is restored.
+    let mut template_d = chain.build_block_template(2, vec![], &miner_address).unwrap();
+    template_d.prev_hash = hash_a.clone();
+    template_d.timestamp += 1;
+    assert!(sixcoin_core::miner::mine(&mut template_d, 10_000_000).unwrap());
+    assert_eq!(chain.accept_block(template_d).unwrap(), AcceptResult::AcceptedSideBranch);
+    assert_eq!(chain.tip_hash(), hash_c, "losing probe must not move the tip");
+
+    // Second probe forking at the very same point: must still find undo
+    // data for block_b and block_c to pop. Before the fix this panicked.
+    let mut template_e = chain.build_block_template(2, vec![], &miner_address).unwrap();
+    template_e.prev_hash = hash_a;
+    template_e.timestamp += 2;
+    assert!(sixcoin_core::miner::mine(&mut template_e, 10_000_000).unwrap());
+    assert_eq!(chain.accept_block(template_e).unwrap(), AcceptResult::AcceptedSideBranch);
+    assert_eq!(chain.tip_hash(), hash_c, "second losing probe must not move the tip either");
+}
+
+#[test]
 fn hybrid_pq_required_chain_rejects_classical_only_and_accepts_a_pq_signed_spend() {
     let mut params = Params::local_dev();
     params.require_hybrid_pq = true;
