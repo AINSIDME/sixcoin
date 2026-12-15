@@ -166,7 +166,7 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Ruta al repositorio SixCoin.")
-    parser.add_argument("--port", type=int, default=8091, help="Puerto HTTP local.")
+    parser.add_argument("--port", type=int, default=18091, help="Puerto HTTP local.")
     parser.add_argument("--p2p-port", type=int, default=0,
                         help="Puerto P2P local. 0 permite al sistema elegir uno libre.")
     parser.add_argument("--chain-store", type=Path, help="Archivo local de la cadena de mainnet.")

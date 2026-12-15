@@ -21,7 +21,7 @@
   <article class="panel wallet-form"><h2>2. Conectar wallet</h2><p class="muted" id="node-help">Usá una dirección pública para consultar el saldo y recibir recompensas. La clave privada no hace falta para conectar.</p>
     <div class="fields"><label for="public-address">Dirección pública para minar</label><input id="public-address" placeholder="Pegá tu dirección pública" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si generás o importás una wallet arriba, completamos este campo automáticamente.</small></div>
     <div id="local-setup" class="wallet-form"><p class="muted small">Si el panel todavía no está abierto, actualizá tu copia con <code>git pull</code> y ejecutá este comando desde la raíz de SixCoin. Después, el botón abre el panel en otra pestaña sin cerrar tu wallet.</p><div class="copyline"><pre id="quick-launch" class="command">.\.venv\Scripts\python.exe .\docs\sixcoin-web.py</pre><button type="button" data-copy="quick-launch" data-status="launch-status">Copiar</button></div><a href="index.html#empezar">Ver instalación en Windows, macOS y Linux</a><p id="launch-status" class="status" role="status"></p></div>
-    <a class="button primary" id="open-local-panel" href="http://127.0.0.1:8091/wallet.html" target="_blank" rel="noopener noreferrer">Abrir panel local para conectar</a>
+    <a class="button primary" id="open-local-panel" href="http://127.0.0.1:18091/wallet.html" target="_blank" rel="noopener noreferrer">Abrir panel local para conectar</a>
     <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>Solicitá una dirección a un operador por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>. Usá un peer de confianza.</small></div>
     <button id="connect-wallet" type="button" hidden disabled>Conectar wallet</button>
     <p class="status" id="node-status" role="status">Comprobando si hay un nodo local…</p>
@@ -73,7 +73,7 @@ const baseMining = byId('mine-command').textContent;
 const isLocal = location.protocol === 'http:' && location.hostname === '127.0.0.1';
 let libs, config, address = '', linked = false, snapshot, mining = false, stopRequested = false;
 const endpoint = (path) => new URL('api/' + path, location.href);
-const localPanel = 'http://127.0.0.1:8091/wallet.html';
+const localPanel = 'http://127.0.0.1:18091/wallet.html';
 const enteredAddress = () => byId('public-address').value.trim();
 const looksLikeAddress = (value) => /^[1-9A-HJ-NP-Za-km-z]{26,45}$/.test(value) &&
   (config?.demo || value.startsWith('D'));
