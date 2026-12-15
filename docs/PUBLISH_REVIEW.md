@@ -13,8 +13,8 @@ Comandos corridos realmente sobre este repositorio, commit `daa1f74`:
 
 ```bash
 git grep -il "<nombre-real>|<apellido-real>|gmail|@gmail" -- .
-git log --all -p | grep -c "<apellido-real>"            # 0
-git log --all -p | grep -c "<nombre-real><apellido-real>"    # 0
+git log --all -p | grep -c "<apellido-real>"           # 0
+git log --all -p | grep -c "<nombre-real><apellido-real>" # 0
 git log --all --format='%an <%ae> / %cn <%ce>' | sort -u
 git log --all --name-only --pretty=format: | sort -u | grep -iE "wallet\.json|genesis\.json|\.key$|private|secret|\.pem$|chain\.json"
 ```
