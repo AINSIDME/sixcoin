@@ -1,0 +1,35 @@
+{
+  "genesis": {
+    "height": 0,
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "timestamp": 1797120000,
+    "target": 55213970774324510299478046898216203619608871777363092441300193790394367,
+    "nonce": 0,
+    "txs": [
+      {
+        "network": "sixcoin-local-testnet-1",
+        "locktime": 0,
+        "inputs": [
+          {
+            "prev_txid": "0000000000000000000000000000000000000000000000000000000000000000",
+            "prev_index": -1,
+            "witness": {
+              "height": 0,
+              "extra": "genesis"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "value": 5000000000,
+            "script": {
+              "type": "p2pkh",
+              "hash160": "4e64607682a77cd04e20a9e096cfd81dc0dab1c5"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "network_profile": "mainnet"
+}
