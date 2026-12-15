@@ -1,0 +1,247 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixCoin · Wallet y minería</title><meta name="description" content="Creá y conectá una wallet SixCoin para minar con tu nodo local."><style>:root{color-scheme:dark;--bg:#141310;--paper:#1d1a15;--layer:#252017;--line:#453a2a;--ink:#eee6d6;--muted:#bcaf98;--brass:#d8ad68;--dark:#211407;--green:#b4c891;--warn:#ffcb81;--serif:Georgia,"Times New Roman",serif;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif}a{color:var(--brass);text-underline-offset:.22em}button,input,textarea{font:inherit}[hidden]{display:none!important}:focus-visible{outline:2px solid var(--brass);outline-offset:4px}button:disabled{opacity:.48;cursor:not-allowed}button,a{touch-action:manipulation}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid var(--line)}nav,.between,.actions,.foot{display:flex;align-items:center;justify-content:space-between;gap:14px}.navitems{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.navitems a{font-size:.88rem;text-decoration:none;color:var(--muted)}nav{min-height:70px}.brand{color:var(--ink);text-decoration:none;font:700 1.56rem var(--serif);white-space:nowrap}.seal{display:inline-grid;place-items:center;width:35px;height:35px;margin-right:9px;border:1px solid var(--brass);border-radius:50%;font:700 .72rem var(--mono);color:var(--brass);vertical-align:middle}.button,button{border:1px solid #62513a;background:#2a2117;color:var(--ink);padding:.52rem .88rem;border-radius:4px;cursor:pointer;text-decoration:none;font-weight:650;white-space:normal}.button:hover,button:hover:not(:disabled){border-color:var(--brass)}.primary{background:var(--brass);border-color:var(--brass);color:var(--dark)}.eyebrow{font:.78rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 14px}.hero{display:grid;grid-template-columns:1.25fr .75fr;align-items:center;gap:48px;padding:78px 0 64px}.hero.single{display:block;padding:58px 0 26px}.hero h1{margin:0;font:500 clamp(3rem,7vw,5.7rem)/.96 var(--serif);letter-spacing:-.06em}.hero h1 em{font-weight:400;color:var(--brass)}.hero p:not(.eyebrow){max-width:57ch;font-size:1.04rem;color:var(--muted)}.hero .actions{justify-content:flex-start;margin-top:26px;flex-wrap:wrap}.ledger,.panel{background:var(--paper);border:1px solid var(--line);border-radius:5px}.ledger{padding:20px;position:relative}.ledger:before{content:"";position:absolute;inset:6px;border:1px solid var(--line);pointer-events:none}.ledger .eyebrow{padding:6px 0 0}.medallion{width:124px;height:124px;margin:18px auto 23px;display:grid;place-items:center;border:1px solid var(--brass);outline:1px solid #615034;outline-offset:7px;border-radius:50%;font:italic 4.2rem var(--serif);color:var(--brass);box-shadow:inset 0 0 0 9px #252017}.hash{display:block;overflow-wrap:anywhere;font-size:.75rem;color:var(--muted)}.rule{border-top:1px solid var(--line);padding-top:12px}section{padding:38px 0;border-top:1px solid var(--line)}h2{font:500 clamp(1.9rem,4vw,2.7rem)/1.08 var(--serif);letter-spacing:-.025em;margin:0 0 14px}h3{font:500 1.35rem var(--serif);margin:.2rem 0 .4rem}p{margin:.55rem 0 1rem}.muted,small{color:var(--muted)}.small{font-size:.88rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.panel{padding:20px}.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}.metric{padding:15px;background:var(--paper)}.metric b{display:block;font:500 1.55rem var(--serif)}.metric span{font-size:.81rem;color:var(--muted)}.steps{display:grid;gap:10px}.steps .panel{display:grid;grid-template-columns:34px 1fr;gap:12px}.ordinal{font:.8rem var(--mono);color:var(--brass);padding-top:6px}.command,.result{background:#100f0d;border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-width:0;overflow-wrap:anywhere;font: .84rem/1.55 var(--mono);white-space:pre-wrap}.copyline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.copyline button{font-size:.8rem;padding:.5rem .65rem}.command{margin:0}code{font-family:var(--mono)}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:650;cursor:pointer;color:var(--ink)}details p{color:var(--muted);margin:10px 0 0}.links{display:flex;gap:12px 20px;flex-wrap:wrap}.flag{color:var(--green)}.warn{color:var(--warn)}.notice{border-left:3px solid var(--brass);background:var(--layer);padding:12px 15px}.wallet-grid,.wallet-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.wallet-bottom{margin-top:16px}.wallet-form{display:grid;gap:10px}.wallet-form label{font-size:.89rem}.wallet-form input,textarea{min-width:0;width:100%;background:#100f0d;border:1px solid var(--line);color:var(--ink);padding:.65rem;border-radius:4px;font-family:var(--mono)}textarea{resize:vertical;min-height:122px}.wallet-form .fields{display:grid;gap:5px}.wallet-form p{margin:0}.status{min-height:1.6em;font-size:.87rem;color:var(--muted)}.status.error{color:var(--warn)}.numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.numbers .metric{border:1px solid var(--line);padding:10px}.numbers .metric b{overflow-wrap:anywhere}.left{justify-content:flex-start;flex-wrap:wrap}.foot{align-items:flex-start;padding:23px 0;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted);flex-wrap:wrap}.foot p{margin:0}
+@media(max-width:780px){.hero,.wallet-grid,.wallet-bottom{grid-template-columns:1fr;gap:22px}.hero{padding:47px 0 34px}.hero.single{padding:42px 0 20px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.navitems{gap:10px}.ledger{max-width:460px}}
+@media(max-width:510px){.wrap{width:calc(100% - 28px)}.navitems .desktop{display:none}.metrics,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:14px}.steps .panel{grid-template-columns:25px minmax(0,1fr);gap:7px}section{padding:30px 0}.copyline{align-items:start}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}</style></head><body>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal">SIX</span>SixCoin</a><div class="navitems"><a href="index.html#empezar">Instalar el nodo</a><a href="index.html#seguridad">Seguridad</a></div></nav></header>
+<main class="wrap"><div class="hero single"><p class="eyebrow" id="network-label">Wallet · Mainnet</p><h1>Wallet y <em>minería.</em></h1><p>Creá una wallet de SixCoin, conectá su dirección pública a tu nodo y elegí cuándo minar.</p></div>
+<div class="wallet-grid">
+  <article class="panel wallet-form"><h2>1. Tu wallet</h2>
+    <button class="primary" type="button" id="generate" disabled>Generar wallet nueva</button>
+    <form id="import" class="wallet-form"><div class="fields"><label for="existing">Importar una clave existente</label><input id="existing" type="password" placeholder="64 caracteres hexadecimales" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64"></div><button type="submit" id="import-button" disabled>Importar clave</button></form>
+    <p id="crypto-status" class="status" role="status">Cargando criptografía y comprobando el vector de referencia…</p>
+    <div id="wallet-output" class="wallet-form" hidden>
+      <label for="address">Dirección pública</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
+      <label for="secret">Clave privada</label><div class="copyline"><input id="secret" readonly spellcheck="false" autocomplete="off"><button type="button" data-copy="secret" data-status="wallet-copy-status">Copiar</button></div>
+      <label for="wallet-json">Contenido de <code>mi_wallet.json</code></label><div class="copyline"><textarea id="wallet-json" rows="7" readonly spellcheck="false" autocomplete="off"></textarea><button type="button" data-copy="wallet-json" data-status="wallet-copy-status">Copiar</button></div>
+      <div class="notice"><p><strong>Guardá el respaldo antes de cerrar o recargar.</strong> La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con <code>wallet-encrypt</code> antes de conservarlo en disco.</p></div>
+      <button type="button" id="clear">Limpiar esta pantalla</button><p id="wallet-copy-status" class="status" role="status"></p>
+    </div>
+  </article>
+  <article class="panel wallet-form"><h2>2. Conectar nodo</h2><p class="muted" id="node-help">Para conectar y minar, abrí esta página desde el panel local. La generación de wallet también funciona con la página estática.</p>
+    <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>Solicitá una dirección a un operador por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>. Usá un peer de confianza.</small></div>
+    <button id="connect-wallet" type="button" disabled>Conectar wallet</button>
+    <p class="status" id="node-status" role="status">Comprobando si hay un nodo local…</p>
+    <div class="numbers" aria-label="Estado de la minería"><div class="metric"><b id="height">—</b><span>Altura local</span></div><div class="metric"><b id="peers">—</b><span>Pares activos</span></div><div class="metric"><b id="balance">—</b><span>Saldo total</span></div><div class="metric"><b id="spendable">—</b><span>Gastable ahora</span></div></div>
+    <h2>3. Minar</h2><div class="actions left"><button id="mine" class="primary" type="button" disabled>Minar un bloque</button><button id="continuous" type="button" disabled>Minería continua</button><button id="stop" type="button" disabled>Parar al terminar el intento</button></div>
+    <p class="status" id="mining-status" role="status">Primero conectá tu wallet y esperá al menos un peer en mainnet.</p><small>El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.</small>
+  </article>
+</div>
+<div class="wallet-bottom"><article class="panel"><h3>Preparar el panel local</h3><p class="muted small">Desde la raíz del repositorio, ejecutá el lanzador que vino con estas páginas. Abrí la dirección local que imprime. En macOS o Linux, usá el comando correspondiente de la guía. No hace falta abrir un puerto en el router para conectar tu nodo como cliente.</p><div class="copyline"><pre class="command" id="launcher">.\.venv\Scripts\python.exe ".\docs\sixcoin-web.py"</pre><button type="button" data-copy="launcher">Copiar</button></div><p><a href="index.html#empezar">Ver instalación en Windows, macOS y Linux →</a></p><p class="status" id="copy-status" role="status"></p></article><article class="panel"><h3>Alternativa desde la terminal</h3><p class="muted small">Para un nodo separado cuyo RPC ya esté disponible en <code>127.0.0.1:19902</code>. Este comando mina un bloque y usa tu dirección pública.</p><div class="copyline"><pre class="command" id="mine-command">.\.venv\Scripts\python.exe -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1</pre><button type="button" data-copy="mine-command">Copiar</button></div><details><summary>Cifrar el archivo de wallet en PowerShell</summary><p>Guardá el JSON como <code>mi_wallet.json</code>. El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.</p><div class="copyline"><pre class="command" id="encrypt">$env:SIXCOIN_WALLET_PASSPHRASE = Read-Host "Contraseña nueva" -MaskInput
+try {
+    .\.venv\Scripts\python.exe -m sixcoin.cli wallet-encrypt --wallet mi_wallet.json --passphrase-env SIXCOIN_WALLET_PASSPHRASE --no-backup
+} finally {
+    Remove-Item Env:SIXCOIN_WALLET_PASSPHRASE
+}</pre><button type="button" data-copy="encrypt">Copiar</button></div></details></article></div>
+</main><footer class="wrap foot"><p>La wallet y las claves se mantienen en esta página. El panel local solo usa tu dirección pública.</p><a href="index.html#seguridad">Seguridad y actualizaciones</a></footer>
+<script>const byId = (id) => document.getElementById(id);
+function say(id, message, error = false) {
+  const result = byId(id);
+  result.textContent = message;
+  result.classList.toggle('error', error);
+}
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-copy]');
+  if (!button) return;
+  const field = byId(button.dataset.copy);
+  const value = 'value' in field ? field.value : field.textContent;
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    say(button.dataset.status || 'copy-status', 'Copiado al portapapeles.');
+  } catch {
+    if ('select' in field) { field.focus(); field.select(); }
+    else {
+      if (field.tabIndex < 0) field.tabIndex = -1;
+      field.focus();
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+    say(button.dataset.status || 'copy-status', 'El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.', true);
+  }
+});</script>
+<script type="module">
+const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const expected = 'DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et';
+const baseMining = byId('mine-command').textContent;
+const isLocal = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+let libs, config, address = '', linked = false, snapshot, mining = false, stopRequested = false;
+const endpoint = (path) => new URL('api/' + path, location.href);
+
+function base58(bytes) {
+  let number = 0n;
+  for (const byte of bytes) number = number * 256n + BigInt(byte);
+  let text = '';
+  for (; number > 0n; number /= 58n) text = alphabet[Number(number % 58n)] + text;
+  for (const byte of bytes) { if (byte !== 0) break; text = '1' + text; }
+  return text;
+}
+function makeAddress(key, version) {
+  const {secp256k1, sha256, ripemd160} = libs;
+  const publicKey = secp256k1.getPublicKey(key, true);
+  const payload = new Uint8Array(21);
+  payload[0] = version;
+  payload.set(ripemd160(sha256(publicKey)), 1);
+  const checked = new Uint8Array(25);
+  checked.set(payload);
+  checked.set(sha256(sha256(payload)).subarray(0, 4), 21);
+  return base58(checked);
+}
+function hex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+function showWallet(bytes) {
+  const next = makeAddress(bytes, config?.version ?? 0x1e);
+  const key = hex(bytes);
+  linked = false;
+  address = next;
+  byId('address').value = next;
+  byId('secret').value = key;
+  byId('wallet-json').value = JSON.stringify({keys:[{label:'web-generada',secret_hex:key}],pq_keys:{}}, null, 2);
+  byId('mine-command').textContent = baseMining.replace('TU_DIRECCION', next);
+  byId('wallet-output').hidden = false;
+  say('wallet-copy-status', 'Guardá el respaldo de la wallet.');
+  refresh().catch(showNodeError);
+}
+async function api(path, body) {
+  const init = body === undefined ? {cache:'no-store'} : {
+    method:'POST', headers:{'Content-Type':'application/json','X-SixCoin-Local':'1'},
+    body:JSON.stringify(body), cache:'no-store'
+  };
+  const response = await fetch(endpoint(path), init);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'El nodo no respondió correctamente.');
+  return data;
+}
+const units = (amount) => typeof amount === 'number'
+  ? new Intl.NumberFormat('es', {maximumFractionDigits:8}).format(amount / 100_000_000)
+  : '—';
+function renderNode() {
+  byId('height').textContent = snapshot?.tip_height ?? '—';
+  byId('peers').textContent = snapshot?.peers ?? '—';
+  byId('balance').textContent = linked ? units(snapshot?.balance) : '—';
+  byId('spendable').textContent = linked ? units(snapshot?.spendable) : '—';
+  const ready = Boolean(snapshot?.can_mine && linked && !mining);
+  byId('connect-wallet').disabled = !config || !address || linked || mining;
+  byId('mine').disabled = !ready;
+  byId('continuous').disabled = !ready;
+  byId('stop').disabled = !mining || stopRequested;
+  for (const id of ['generate','import-button','clear']) byId(id).disabled = !libs || mining;
+  if (snapshot) {
+    const node = snapshot.demo ? 'Demo local' : 'Nodo mainnet';
+    const connection = snapshot.demo ? 'sin moneda oficial' : snapshot.peers ? 'P2P conectado · verificá que tu altura alcance a la del peer' : 'sin peers activos';
+    say('node-status', node + ' · ' + connection + (linked ? ' · wallet conectada' : ''));
+  }
+}
+function showNodeError(error) {
+  snapshot = undefined;
+  renderNode();
+  say('node-status', error.message || 'No se pudo consultar el nodo local.', true);
+}
+async function refresh() {
+  if (!config) { renderNode(); return; }
+  snapshot = await api('status' + (linked && address ? '?address=' + encodeURIComponent(address) : ''));
+  renderNode();
+}
+byId('generate').addEventListener('click', () => {
+  try {
+    const key = libs.secp256k1.utils.randomPrivateKey();
+    try { showWallet(key); }
+    finally { key.fill(0); }
+    say('crypto-status','Wallet generada. Guardá tu respaldo.');
+  } catch (error) { say('crypto-status', error.message, true); }
+});
+byId('import').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = byId('existing');
+  const text = input.value.trim();
+  if (!libs || !/^[a-fA-F0-9]{64}$/.test(text)) {
+    say('crypto-status','Ingresá exactamente 64 caracteres hexadecimales.',true);
+    return;
+  }
+  const key = Uint8Array.from(text.match(/../g), (pair) => parseInt(pair,16));
+  try { showWallet(key); input.value = ''; say('crypto-status','Wallet importada.'); }
+  catch { say('crypto-status','La clave no es válida para secp256k1.',true); }
+  finally { key.fill(0); }
+});
+byId('clear').addEventListener('click', () => {
+  for (const id of ['existing','address','secret','wallet-json']) byId(id).value = '';
+  address = ''; linked = false;
+  byId('mine-command').textContent = baseMining;
+  byId('wallet-output').hidden = true;
+  say('crypto-status','Pantalla limpia. Los respaldos y el portapapeles se administran por separado.');
+  refresh().catch(showNodeError);
+});
+byId('connect-peer').addEventListener('click', async () => {
+  const button = byId('connect-peer');
+  const peer = byId('peer').value.trim();
+  if (!peer) { say('node-status','Ingresá la dirección de un peer.',true); return; }
+  button.disabled = true;
+  try { await api('peer',{peer}); say('node-status','Conectando al peer…'); }
+  catch (error) { say('node-status',error.message,true); }
+  finally { button.disabled = false; }
+});
+byId('connect-wallet').addEventListener('click', async () => {
+  try { linked = true; await refresh(); }
+  catch (error) { linked = false; showNodeError(error); }
+});
+async function mine(continuous) {
+  if (!linked || !snapshot?.can_mine || mining) return;
+  stopRequested = false;
+  mining = true;
+  renderNode();
+  let mined = 0;
+  try {
+    do {
+      say('mining-status','Minando con el nodo local… Bloques encontrados en esta sesión: '+ mined);
+      const result = await api('mine',{address});
+      mined += result.mined.length;
+      await refresh();
+    } while (!stopRequested && snapshot.can_mine && (continuous || mined === 0));
+    say('mining-status','Bloques encontrados: '+mined+'. Altura local: '+snapshot.tip_height+'.');
+  } catch (error) { say('mining-status',error.message,true); }
+  finally { mining = false; renderNode(); }
+}
+byId('mine').addEventListener('click', () => mine(false));
+byId('continuous').addEventListener('click', () => mine(true));
+byId('stop').addEventListener('click', () => {
+  stopRequested = true;
+  renderNode();
+  say('mining-status','La minería terminará después del intento que está en curso.');
+});
+async function init() {
+  if (isLocal) {
+    try {
+      const received = await api('config');
+      if (received.app === 'sixcoin-web' && Number.isInteger(received.version)) {
+        config = received;
+        byId('network-label').textContent = config.demo ? 'Wallet · Demo local' : 'Wallet · Mainnet';
+        byId('peer-form').hidden = config.demo;
+        byId('node-help').textContent = config.demo
+          ? 'Este nodo usa una cadena de demostración aislada.'
+          : 'Conectá un peer y después asociá tu dirección pública. La clave no sale de la wallet.';
+        await refresh();
+        setInterval(() => refresh().catch(showNodeError), 3000);
+      }
+    } catch { say('node-status','No se detectó el lanzador. Podés generar una wallet o iniciar el panel local.'); }
+  } else { say('node-status','Modo estático. Abrí el panel local para conectar y minar.'); }
+  try {
+    const [{secp256k1},{sha256},{ripemd160}] = await Promise.all([
+      import('https://cdn.jsdelivr.net/npm/@noble/curves@1.9.7/secp256k1.js/+esm'),
+      import('https://cdn.jsdelivr.net/npm/@noble/hashes@1.8.0/sha256.js/+esm'),
+      import('https://cdn.jsdelivr.net/npm/@noble/hashes@1.8.0/ripemd160.js/+esm')
+    ]);
+    libs = {secp256k1, sha256, ripemd160};
+    if (makeAddress(new Uint8Array(32).fill(1), 0x1e) !== expected) throw new Error('vector mismatch');
+    say('crypto-status','Vector mainnet verificado. Podés generar o importar una wallet.');
+  } catch {
+    libs = undefined;
+    say('crypto-status','No se pudieron cargar o verificar las librerías criptográficas. La wallet quedó deshabilitada.',true);
+  }
+  renderNode();
+}
+init();
+</script></body></html>
