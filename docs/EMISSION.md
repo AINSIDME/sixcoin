@@ -268,3 +268,32 @@ producción. **Esa medición todavía no se ejecutó** (requeriría dejar
 corriendo `testnet-v1` con tráfico de transacciones real durante varios
 días) — queda **[PENDIENTE]**, ahora con una ruta concreta para dejar de
 estarlo, en vez de ser una pregunta que solo se puede estimar en papel.
+
+## 8. Por qué no hay (ni habrá, sin revisar esto primero) un founder allocation
+
+El 2026-12-14 se evaluó brevemente declarar un founder allocation del 10%
+del suministro máximo de mainnet, y se revirtió el mismo día antes de
+comitearse, por una razón concreta: `docs/LEGAL_BRIEFING_ISRAEL.md`
+(preparado para la primera consulta legal, todavía no realizada) afirma
+explícitamente que **"no hay pre-mine, founder allocation, ni balance
+reservado de ningún tipo en el código"** -- ese es justamente el argumento
+que sostiene que SixCoin no se parece a una oferta de valores regulada
+(nadie tiene una ventaja especial sobre los demás, igual que Bitcoin).
+Introducir una reserva declarada antes de esa consulta legal habría hecho
+falsa esa afirmación sin que ningún abogado hubiera evaluado la implicancia.
+
+**La alternativa que sí cumple el mismo objetivo sin ese riesgo:** minar en
+igualdad de condiciones cuando exista un génesis real de mainnet. Como el
+lanzamiento no se anuncia públicamente el mismo instante en que se crea el
+génesis, quien mina primero -- sin que el código le dé ninguna ventaja
+especial, solo por estar ahí antes que nadie más -- acumula bloques
+exactamente como lo hizo Satoshi con los primeros bloques de Bitcoin. Es
+la misma lógica que ya se usó en `testnet-v1` (sección 1) y en el nodo
+solitario corriendo hoy: ninguna regla de consenso distingue esa minería de
+la de cualquier otro participante futuro, así que no contradice nada de lo
+ya escrito en el brief legal.
+
+Si en algún momento se quiere reconsiderar un founder allocation declarado
+formalmente, eso debe entrar a la consulta legal **antes** de decidirse, no
+después -- queda explícitamente **[PENDIENTE]**, no descartado para
+siempre, solo condicionado a esa revisión.

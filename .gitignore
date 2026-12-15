@@ -21,6 +21,9 @@ node.log
 node_restart.log
 cross_machine_a/
 cross_machine_b/
+cross_machine_a2/
+local_mining/
+local_mainnet_ready/
 sixcoin.code-workspace
 dist/
 pilot_results/
