@@ -159,7 +159,7 @@ cuenta que hace `git push` es público en GitHub con o sin alias en los
 commits. Pasos que te corresponden a vos (no puedo hacerlos por vos: GitHub
 exige verificación por teléfono):
 
-1. Crear un email nuevo, dedicado al proyecto (no `[redacted-personal-email]`).
+1. Crear un email nuevo, dedicado al proyecto (no tu email personal existente).
 2. Crear una cuenta de GitHub nueva con ese email y un username acorde al
    alias ya usado (ej. `sixcoin-dev`).
 3. Desde esa cuenta, crear una organización llamada `sixcoin` (o similar) y
