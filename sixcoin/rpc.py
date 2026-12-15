@@ -35,6 +35,13 @@ def spendable_utxos_for(node: Node, address_hash160_hex: str) -> list[dict]:
 
 def make_handler(node: Node):
     class Handler(BaseHTTPRequestHandler):
+        # Without this, Nagle's algorithm plus Windows' delayed-ACK timer
+        # adds ~100-150ms to every single request on localhost -- harmless
+        # for one call, but it's exactly what made the wallet dashboard (14
+        # sequential RPC calls per page load) and the mining loop (one RPC
+        # call per block) feel slow for no real computational reason.
+        disable_nagle_algorithm = True
+
         def log_message(self, fmt, *args):  # quiet; node.log carries app-level events
             pass
 
