@@ -37,7 +37,6 @@ python -m venv .venv
 | `docs/ROADMAP_PENDING.md` | Todo lo que falta, sin disfraz, antes de cualquier uso con fondos reales |
 | `docs/EXCHANGE_LISTING_STATUS.md` | Estado real del proyecto frente a Kraken/Coinbase, requisitos oficiales verificados, y bloqueos concretos |
 | `docs/EXCHANGE_INTEGRATION_GUIDE.md` | Sincronización de nodo, detección de depósitos, confirmaciones, reorgs y retiros, con las pruebas que lo demuestran |
-| `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md` | Borrador (en inglés, no enviado) de solicitud de listado, campo por campo |
 | `docs/TESTNET_V1_GUIDE.md` | Red `testnet-v1`: identidad propia, cómo sincronizar un nodo externo, explorador de solo lectura, qué se verificó y qué queda pendiente |
 | `docs/CROSS_MACHINE_TEST_PLAN.md` | Prueba real entre dos dispositivos físicos (PC + Android), qué hizo falta y qué se encontró |
 | `docs/PUBLIC_TESTNET_OPERATOR_GUIDE.md` | Cómo correr un nodo de `testnet-v1` sin haber visto este repositorio antes, qué medir y a quién reportárselo |
