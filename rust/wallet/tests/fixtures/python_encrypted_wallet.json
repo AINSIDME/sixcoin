@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "encrypted": true,
+  "kdf": {
+    "algorithm": "scrypt",
+    "n": 16384,
+    "r": 8,
+    "p": 1,
+    "salt": "d68dd5ac842b7bd38b3ea1d7ccabc28d"
+  },
+  "nonce": "42df56e3a30d7591b47319e4",
+  "ciphertext": "5505abaa7500e00770fa1d295e2c8333b54b89b5b71de2a06fde8082f3d63218587fcde9698735b321d7b531dbd5afe35f3453a66565c5031920292bc1fd6cc16f00dbe6ce4921dfa998da9ca4b9c5888956412c21ec68901ca416c3c32307e900ed4d41bdf8a44273b3e9e5ea7cd9885d766aa14ded199ae7bf01371ab0d8540c5d49aad799792da428e8dce45918cf11973a581f0e"
+}

@@ -1,0 +1,441 @@
+//! Wallet: key storage plus the "isolated signer" transaction flow, ported
+//! from `sixcoin/wallet.py`.
+//!
+//! The encrypted file format (AES-256-GCM, scrypt-derived key) must be
+//! byte-for-byte interoperable with the Python reference -- a wallet a
+//! Python node encrypted must open here, and vice versa -- since an
+//! operator's real wallet file is exactly this JSON on disk, not something
+//! private to one implementation. `tests/interop.rs` proves this both
+//! directions using the real Python CLI.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::{Aes256Gcm, Key, Nonce};
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use sixcoin_core::tx::{Script, Transaction, TxIn, TxOut, Witness};
+use sixcoin_crypto::KeyPair;
+
+const WALLET_FORMAT_VERSION: u32 = 2;
+// RFC 7914's "interactive login" strength: N=2**14, r=8, p=1. Matches
+// sixcoin/wallet.py's _SCRYPT_N/_R/_P exactly -- these parameters are part
+// of the file format, not just an implementation detail.
+const SCRYPT_LOG_N: u8 = 14;
+const SCRYPT_R: u32 = 8;
+const SCRYPT_P: u32 = 1;
+const AEAD_ASSOCIATED_DATA: &[u8] = b"sixcoin-wallet-v2";
+
+#[derive(Debug, Error)]
+pub enum WalletError {
+    #[error("{0} is passphrase-encrypted; a passphrase is required to open it")]
+    PassphraseRequired(String),
+    #[error("wrong passphrase, or the wallet file is corrupted/tampered")]
+    WrongPassphraseOrTampered,
+    #[error("no wallet file at {0} to migrate")]
+    NoFileToMigrate(String),
+    #[error("{0} is already encrypted")]
+    AlreadyEncrypted(String),
+    #[error("no key for address {0} in this wallet")]
+    NoKeyForAddress(String),
+    #[error("amount must be positive")]
+    NonPositiveAmount,
+    #[error("insufficient funds: have {have}, need {need}")]
+    InsufficientFunds { have: u64, need: u64 },
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("json error: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Tx(#[from] sixcoin_core::tx::TxError),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoredKey {
+    pub label: String,
+    pub secret_hex: String,
+}
+
+impl StoredKey {
+    pub fn keypair(&self) -> Result<KeyPair, WalletError> {
+        let secret = hex::decode(&self.secret_hex).map_err(|_| WalletError::WrongPassphraseOrTampered)?;
+        KeyPair::from_secret(&secret).map_err(|_| WalletError::WrongPassphraseOrTampered)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct WalletData {
+    keys: Vec<StoredKey>,
+    #[serde(default)]
+    pq_keys: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct KdfParams {
+    algorithm: String,
+    n: u32,
+    r: u32,
+    p: u32,
+    salt: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct EncryptedPayload {
+    version: u32,
+    encrypted: bool,
+    kdf: KdfParams,
+    nonce: String,
+    ciphertext: String,
+}
+
+fn derive_key(passphrase: &str, salt: &[u8], log_n: u8, r: u32, p: u32) -> [u8; 32] {
+    let params = scrypt::Params::new(log_n, r, p, 32).expect("valid scrypt params");
+    let mut out = [0u8; 32];
+    scrypt::scrypt(passphrase.as_bytes(), salt, &params, &mut out).expect("scrypt derivation");
+    out
+}
+
+fn encrypt_payload(data: &WalletData, passphrase: &str) -> EncryptedPayload {
+    let mut salt = [0u8; 16];
+    rand::thread_rng().fill_bytes(&mut salt);
+    let mut nonce_bytes = [0u8; 12];
+    rand::thread_rng().fill_bytes(&mut nonce_bytes);
+    let key_bytes = derive_key(passphrase, &salt, SCRYPT_LOG_N, SCRYPT_R, SCRYPT_P);
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key_bytes));
+    let plaintext = serde_json::to_vec(data).expect("wallet data always serializes");
+    let ciphertext = cipher
+        .encrypt(Nonce::from_slice(&nonce_bytes), Payload { msg: &plaintext, aad: AEAD_ASSOCIATED_DATA })
+        .expect("encryption with a fresh key/nonce cannot fail");
+    EncryptedPayload {
+        version: WALLET_FORMAT_VERSION,
+        encrypted: true,
+        kdf: KdfParams {
+            algorithm: "scrypt".to_string(),
+            n: 1u32 << SCRYPT_LOG_N,
+            r: SCRYPT_R,
+            p: SCRYPT_P,
+            salt: hex::encode(salt),
+        },
+        nonce: hex::encode(nonce_bytes),
+        ciphertext: hex::encode(ciphertext),
+    }
+}
+
+fn decrypt_payload(raw: &EncryptedPayload, passphrase: &str) -> Result<WalletData, WalletError> {
+    let salt = hex::decode(&raw.kdf.salt).map_err(|_| WalletError::WrongPassphraseOrTampered)?;
+    let log_n = (raw.kdf.n as f64).log2().round() as u8;
+    let key_bytes = derive_key(passphrase, &salt, log_n, raw.kdf.r, raw.kdf.p);
+    let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key_bytes));
+    let nonce = hex::decode(&raw.nonce).map_err(|_| WalletError::WrongPassphraseOrTampered)?;
+    let ciphertext = hex::decode(&raw.ciphertext).map_err(|_| WalletError::WrongPassphraseOrTampered)?;
+    let plaintext = cipher
+        .decrypt(Nonce::from_slice(&nonce), Payload { msg: &ciphertext, aad: AEAD_ASSOCIATED_DATA })
+        .map_err(|_| WalletError::WrongPassphraseOrTampered)?;
+    serde_json::from_slice(&plaintext).map_err(|_| WalletError::WrongPassphraseOrTampered)
+}
+
+pub struct Wallet {
+    pub path: PathBuf,
+    pub keys: Vec<StoredKey>,
+    pub is_encrypted: bool,
+    passphrase: Option<String>,
+}
+
+impl Wallet {
+    pub fn open(path: impl AsRef<Path>, passphrase: Option<String>) -> Result<Self, WalletError> {
+        let path = path.as_ref().to_path_buf();
+        let mut wallet = Self { path: path.clone(), keys: Vec::new(), is_encrypted: false, passphrase };
+        if path.exists() {
+            wallet.load()?;
+        }
+        Ok(wallet)
+    }
+
+    fn load(&mut self) -> Result<(), WalletError> {
+        let text = fs::read_to_string(&self.path)?;
+        let raw: serde_json::Value = serde_json::from_str(&text)?;
+        let data = if raw.get("encrypted").and_then(|v| v.as_bool()).unwrap_or(false) {
+            let passphrase = self
+                .passphrase
+                .as_ref()
+                .ok_or_else(|| WalletError::PassphraseRequired(self.path.display().to_string()))?;
+            let encrypted: EncryptedPayload = serde_json::from_value(raw)?;
+            let data = decrypt_payload(&encrypted, passphrase)?;
+            self.is_encrypted = true;
+            data
+        } else {
+            self.is_encrypted = false;
+            serde_json::from_value(raw)?
+        };
+        self.keys = data.keys;
+        Ok(())
+    }
+
+    pub fn save(&mut self) -> Result<(), WalletError> {
+        let data = WalletData { keys: self.keys.clone(), pq_keys: Default::default() };
+        let text = if let Some(passphrase) = &self.passphrase {
+            self.is_encrypted = true;
+            serde_json::to_string_pretty(&encrypt_payload(&data, passphrase))?
+        } else {
+            self.is_encrypted = false;
+            serde_json::to_string_pretty(&data)?
+        };
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let tmp = self.path.with_extension("tmp");
+        fs::write(&tmp, text)?;
+        fs::rename(&tmp, &self.path)?;
+        Ok(())
+    }
+
+    pub fn new_address(&mut self, label: &str, version_byte: u8) -> Result<String, WalletError> {
+        let kp = KeyPair::generate();
+        let address = kp.address(version_byte);
+        self.keys.push(StoredKey { label: label.to_string(), secret_hex: kp.secret_hex() });
+        self.save()?;
+        Ok(address)
+    }
+
+    pub fn addresses(&self, version_byte: u8) -> Result<Vec<String>, WalletError> {
+        self.keys.iter().map(|k| Ok(k.keypair()?.address(version_byte))).collect()
+    }
+
+    pub fn keypair_for(&self, address: &str, version_byte: u8) -> Result<KeyPair, WalletError> {
+        for k in &self.keys {
+            let kp = k.keypair()?;
+            if kp.address(version_byte) == address {
+                return Ok(kp);
+            }
+        }
+        Err(WalletError::NoKeyForAddress(address.to_string()))
+    }
+}
+
+/// Migrates an existing cleartext wallet.json to the passphrase-encrypted
+/// format in place, writing a `.cleartext.bak` backup first by default so a
+/// mistake here can never destroy the original keys.
+pub fn migrate_to_encrypted(
+    path: impl AsRef<Path>,
+    passphrase: &str,
+    keep_cleartext_backup: bool,
+) -> Result<Option<PathBuf>, WalletError> {
+    let path = path.as_ref();
+    if !path.exists() {
+        return Err(WalletError::NoFileToMigrate(path.display().to_string()));
+    }
+    let raw: serde_json::Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+    if raw.get("encrypted").and_then(|v| v.as_bool()).unwrap_or(false) {
+        return Err(WalletError::AlreadyEncrypted(path.display().to_string()));
+    }
+
+    let backup_path = if keep_cleartext_backup {
+        let mut name = path.file_name().unwrap().to_os_string();
+        name.push(".cleartext.bak");
+        let backup = path.with_file_name(name);
+        fs::copy(path, &backup)?;
+        Some(backup)
+    } else {
+        None
+    };
+
+    let mut wallet = Wallet::open(path, Some(passphrase.to_string()))?;
+    wallet.save()?;
+    Ok(backup_path)
+}
+
+#[derive(Debug, Clone)]
+pub struct SpendableUtxo {
+    pub txid: String,
+    pub index: i64,
+    pub value: u64,
+    pub address: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct SigningRequest {
+    pub to_address: String,
+    pub amount: u64,
+    pub fee: u64,
+    pub network: String,
+    pub inputs: Vec<SpendableUtxo>,
+    pub change_address: Option<String>,
+    pub change_amount: u64,
+}
+
+impl SigningRequest {
+    pub fn human_summary(&self) -> String {
+        let mut lines = vec![
+            format!("Network:     {}", self.network),
+            format!("Destination: {}", self.to_address),
+            format!(
+                "Amount:      {} ({:.8} coins)",
+                self.amount,
+                self.amount as f64 / sixcoin_core::params::COIN as f64
+            ),
+            format!(
+                "Fee:         {} ({:.8} coins)",
+                self.fee,
+                self.fee as f64 / sixcoin_core::params::COIN as f64
+            ),
+            format!(
+                "Inputs:      {} UTXO(s) totalling {}",
+                self.inputs.len(),
+                self.inputs.iter().map(|u| u.value).sum::<u64>()
+            ),
+        ];
+        if let Some(change_address) = &self.change_address {
+            lines.push(format!("Change:      {} back to {}", self.change_amount, change_address));
+        }
+        lines.join("\n")
+    }
+}
+
+pub fn prepare_send(
+    available_utxos: &[SpendableUtxo],
+    to_address: &str,
+    amount: u64,
+    fee: u64,
+    change_address: &str,
+    network_magic: &str,
+) -> Result<SigningRequest, WalletError> {
+    if amount == 0 {
+        return Err(WalletError::NonPositiveAmount);
+    }
+    let target = amount + fee;
+    let mut sorted: Vec<&SpendableUtxo> = available_utxos.iter().collect();
+    sorted.sort_by(|a, b| b.value.cmp(&a.value));
+    let mut chosen = Vec::new();
+    let mut total: u64 = 0;
+    for u in sorted {
+        if total >= target {
+            break;
+        }
+        chosen.push(u.clone());
+        total += u.value;
+    }
+    if total < target {
+        return Err(WalletError::InsufficientFunds { have: total, need: target });
+    }
+    let change = total - target;
+    Ok(SigningRequest {
+        to_address: to_address.to_string(),
+        amount,
+        fee,
+        network: network_magic.to_string(),
+        inputs: chosen,
+        change_address: if change > 0 { Some(change_address.to_string()) } else { None },
+        change_amount: change,
+    })
+}
+
+pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte: u8) -> Result<Transaction, WalletError> {
+    let mut outputs = vec![TxOut::to_address(request.amount, &request.to_address, version_byte)?];
+    if let Some(change_address) = &request.change_address {
+        if request.change_amount > 0 {
+            outputs.push(TxOut::to_address(request.change_amount, change_address, version_byte)?);
+        }
+    }
+    let mut tx = Transaction {
+        inputs: request
+            .inputs
+            .iter()
+            .map(|u| TxIn { prev_txid: u.txid.clone(), prev_index: u.index, witness: Witness::default() })
+            .collect(),
+        outputs,
+        locktime: 0,
+        network: request.network.clone(),
+    };
+    for (i, u) in request.inputs.iter().enumerate() {
+        let keypair = wallet.keypair_for(&u.address, version_byte)?;
+        tx.sign_input_p2pkh(i, &keypair);
+    }
+    Ok(tx)
+}
+
+/// Not derived from `Script` directly in `sixcoin-wallet` -- just a thin
+/// helper so callers building `SpendableUtxo` lists from a UTXO set don't
+/// need to reach into `sixcoin-core` themselves for the common p2pkh case.
+pub fn hash160_matches_address(script: &Script, address: &str, version_byte: u8) -> bool {
+    match script {
+        Script::P2pkh { hash160 } => {
+            sixcoin_crypto::address_to_hash160(address, version_byte)
+                .map(|h| hex::encode(h) == *hash160)
+                .unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_cleartext() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, None).unwrap();
+        let addr = w.new_address("test", 0x1E).unwrap();
+        assert!(!w.is_encrypted);
+
+        let reopened = Wallet::open(&path, None).unwrap();
+        assert_eq!(reopened.addresses(0x1E).unwrap(), vec![addr]);
+    }
+
+    #[test]
+    fn roundtrip_encrypted_and_wrong_passphrase_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, Some("correct horse".to_string())).unwrap();
+        let addr = w.new_address("test", 0x1E).unwrap();
+        assert!(w.is_encrypted);
+
+        let reopened = Wallet::open(&path, Some("correct horse".to_string())).unwrap();
+        assert_eq!(reopened.addresses(0x1E).unwrap(), vec![addr]);
+
+        let wrong = Wallet::open(&path, Some("wrong passphrase".to_string()));
+        assert!(matches!(wrong, Err(WalletError::WrongPassphraseOrTampered)));
+
+        let no_passphrase = Wallet::open(&path, None);
+        assert!(matches!(no_passphrase, Err(WalletError::PassphraseRequired(_))));
+    }
+
+    #[test]
+    fn migrate_preserves_keys_and_backs_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, None).unwrap();
+        let addr = w.new_address("test", 0x1E).unwrap();
+
+        let backup = migrate_to_encrypted(&path, "new pass", true).unwrap().unwrap();
+        assert!(backup.exists());
+
+        let reopened = Wallet::open(&path, Some("new pass".to_string())).unwrap();
+        assert!(reopened.is_encrypted);
+        assert_eq!(reopened.addresses(0x1E).unwrap(), vec![addr]);
+
+        let already = migrate_to_encrypted(&path, "again", true);
+        assert!(matches!(already, Err(WalletError::AlreadyEncrypted(_))));
+    }
+
+    #[test]
+    fn prepare_and_sign_a_real_spend() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, None).unwrap();
+        let from = w.new_address("from", 0x1E).unwrap();
+
+        let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
+        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
+        assert_eq!(request.change_amount, 590);
+
+        let tx = approve_and_sign(&request, &w, 0x1E).unwrap();
+        assert_eq!(tx.outputs.len(), 2);
+        assert_eq!(tx.outputs[0].value, 400);
+        assert_eq!(tx.outputs[1].value, 590);
+    }
+}
