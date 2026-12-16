@@ -436,7 +436,10 @@ async function init() {
   } else {
     byId('network-label').textContent = 'Mainnet / Wallet web';
     byId('node-metrics').hidden = false;
+    byId('open-local-panel').hidden = true;
+    byId('local-setup').hidden = true;
     byId('connect-wallet').hidden = false;
+    byId('node-help').textContent = 'Pegá tu dirección pública para consultar el saldo. No hace falta nodo local para esto.';
     say('node-status','Estás en la página pública. Podés consultar tu saldo acá mismo; para minar, abrí el panel local.');
     if (handedAddress && looksLikeAddress(handedAddress)) {
       await connectWallet();
