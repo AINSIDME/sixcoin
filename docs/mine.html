@@ -291,6 +291,11 @@ function renderNode() {
     const connection = snapshot.demo ? 'sin moneda oficial' : snapshot.peers ? 'Peer conectado. Verificá la altura antes de usar el saldo.' : 'Sin peers activos. El saldo refleja solo la cadena local.';
     say('node-status', node + ' · ' + connection + (linked ? ' · wallet conectada' : ''));
   }
+  if (isLocal && linked && !mining) {
+    say('mining-status', snapshot?.mining_active
+      ? 'Hay un intento de minería en curso en este nodo ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py).'
+      : 'Nadie está minando en este nodo ahora mismo.');
+  }
 }
 function showNodeError(error) {
   snapshot = undefined;

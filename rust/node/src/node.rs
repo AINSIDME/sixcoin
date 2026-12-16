@@ -536,6 +536,14 @@ impl Node {
         mined
     }
 
+    /// Whether a /mine call is in progress right now, from any caller
+    /// (a standalone script, this node's own CLI, or an RPC client) --
+    /// not just this node's own book-keeping, so any status poller can
+    /// show real mining activity even when it didn't start it itself.
+    pub fn is_mining(&self) -> bool {
+        self.mining_lock.try_lock().is_err()
+    }
+
     pub fn info(&self) -> serde_json::Value {
         let state = self.state.lock().unwrap();
         serde_json::json!({
@@ -547,6 +555,7 @@ impl Node {
             "utxo_count": state.chain.utxo.len(),
             "peers": self.p2p.peer_count(),
             "require_hybrid_pq": state.chain.params.require_hybrid_pq,
+            "mining": self.is_mining(),
         })
     }
 

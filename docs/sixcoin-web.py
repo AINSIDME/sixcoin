@@ -48,6 +48,20 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
     def can_mine():
         return demo or node.info()["peers"] > 0
 
+    def mining_active():
+        # True if *anything* is mining right now against either engine --
+        # this node's own (e.g. a request from another tab) or the
+        # separate Rust node (e.g. a standalone script like
+        # continuous_mine.py) -- so any tab can show real activity even
+        # when it didn't start it itself.
+        if mining_lock.locked():
+            return True
+        try:
+            with urlopen(rust_rpc.rstrip("/") + "/info", timeout=1) as resp:
+                return bool(json.loads(resp.read()).get("mining"))
+        except (URLError, ValueError, OSError):
+            return False
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             pass
@@ -108,7 +122,7 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
                 with node.lock:
                     data["balance"] = node.chain.utxo.balance_of_address(address_hash)
                     data["spendable"] = sum(output["value"] for output in spendable(node, address_hash))
-            data.update(demo=demo, can_mine=can_mine())
+            data.update(demo=demo, can_mine=can_mine(), mining_active=mining_active())
             self.send_json(200, data)
 
         def do_POST(self):
