@@ -10,7 +10,9 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 LOOPBACK = "127.0.0.1"
@@ -37,7 +39,7 @@ def peer_endpoint(value: object) -> tuple[str, int]:
     return host, port
 
 
-def make_handler(node, demo, version, decode_address, spendable, consensus_error, web_port):
+def make_handler(node, demo, version, decode_address, spendable, consensus_error, web_port, rust_rpc):
     expected_host = f"{LOOPBACK}:{web_port}"
     origin = f"http://{expected_host}"
     mining_lock = threading.Lock()
@@ -162,7 +164,25 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
                 self.send_json(409, {"error": "Ya hay un intento de minería en curso."})
                 return
             try:
-                mined = node.mine_blocks(1, address, max_attempts_per_block=500_000)
+                if payload.get("engine") == "rust":
+                    try:
+                        req = Request(
+                            rust_rpc.rstrip("/") + "/mine",
+                            data=json.dumps({"blocks": 1, "address": address}).encode(),
+                            headers={"Content-Type": "application/json"},
+                            method="POST",
+                        )
+                        with urlopen(req, timeout=180) as resp:
+                            rust_data = json.loads(resp.read())
+                    except URLError:
+                        self.send_json(502, {"error": f"No se pudo contactar el nodo Rust en {rust_rpc}. ¿Está corriendo?"})
+                        return
+                    except ValueError:
+                        self.send_json(502, {"error": "El nodo Rust no devolvió una respuesta válida."})
+                        return
+                    mined = rust_data.get("mined", [])
+                else:
+                    mined = node.mine_blocks(1, address, max_attempts_per_block=500_000)
             except (RuntimeError, ValueError, consensus_error) as exc:
                 self.send_json(409, {"error": f"El intento se interrumpió: {exc}"})
                 return
@@ -184,6 +204,8 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--peer", type=str, default=None,
                         help="host:puerto de un peer mainnet al que conectarse automáticamente al arrancar.")
+    parser.add_argument("--rust-rpc", type=str, default="http://127.0.0.1:19912",
+                        help="URL del RPC de un nodo SixCoin en Rust, usado solo si la página pide minar con 'engine: rust'.")
     options = parser.parse_args()
 
     repo = options.repo.resolve()
@@ -224,7 +246,8 @@ def main():
                 chain_store=chain_store)
     node.load_chain_store()
     handler = make_handler(node, options.demo, params.ADDRESS_VERSION_BYTE,
-                           crypto.address_to_hash160, spendable_utxos_for, ConsensusError, web_port)
+                           crypto.address_to_hash160, spendable_utxos_for, ConsensusError, web_port,
+                           options.rust_rpc)
     with ThreadingHTTPServer((LOOPBACK, web_port), handler) as server:
         node.start()
         if options.peer and not options.demo:
