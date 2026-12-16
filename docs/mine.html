@@ -231,6 +231,7 @@ function renderNode() {
   byId('spendable').textContent = linked ? units(snapshot?.spendable) : '—';
   const ready = Boolean(snapshot?.can_mine && linked && !mining);
   byId('connect-wallet').disabled = !config || !enteredAddress() || linked || mining;
+  if (config) byId('peer-form').hidden = config.demo || Boolean(snapshot?.peers);
   byId('mine').disabled = !ready;
   byId('continuous').disabled = !ready;
   byId('stop').disabled = !mining || stopRequested;
@@ -362,11 +363,10 @@ async function init() {
         byId('local-setup').hidden = true;
         byId('connect-wallet').hidden = false;
         byId('network-label').textContent = config.demo ? 'Demo local' : 'Mainnet / Panel local';
-        byId('peer-form').hidden = config.demo;
         if (config.demo) say('mining-status','Consultá una dirección de prueba para activar la minería de demo.');
         byId('node-help').textContent = config.demo
           ? 'Este nodo usa una cadena de demostración aislada.'
-          : 'Conectá un peer y después asociá tu dirección pública. La clave no sale de la wallet.';
+          : 'Pegá tu dirección pública para consultar el saldo. No hace falta conectar un peer a mano: el panel ya intenta conectarse solo a la red.';
         if (!config.demo && handedAddress && looksLikeAddress(handedAddress)) {
           await connectWallet();
         } else {
