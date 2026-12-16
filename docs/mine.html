@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixC Coin · Conectar y minar</title><meta name="description" content="Consultá el saldo de tu wallet SixC Coin, conectá tu nodo local y miná."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Conectar y minar</title><meta name="description" content="Consultá el saldo de tu wallet SixC Coin, conectá tu nodo local y miná."><style>
 
 :root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -109,6 +109,13 @@ nav{gap:5px;min-height:62px}
 .navitems{gap:0}
 .navitems a{font-size:.8rem;padding:6px}
 .navitems .desktop{display:none}
+.lang-switch{margin-left:6px}
+.lang-switch .goog-te-gadget{font-size:0;color:transparent}
+.lang-switch .goog-te-gadget select{font-size:.8rem;font-family:inherit;background:var(--inset);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.lang-switch .goog-te-gadget img{display:none}
+.goog-te-banner-frame.skiptranslate{display:none!important}
+body{top:0!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
 .hero,.grid,.steps,.wallet-bottom{grid-template-columns:1fr}
 .hero{padding-block:38px 35px}
 .hero.single{padding-block:34px 25px}
@@ -122,7 +129,7 @@ section{margin-bottom:40px}}
 
 @media(prefers-reduced-motion:no-preference){button,.button,a{transition:background-color .15s,color .15s,border-color .15s}}
 </style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a><div id="google_translate_element" class="lang-switch" aria-label="Elegir idioma"></div></div></nav></header>
 <main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Minería · Mainnet</p><h1>Conectar y <em>minar.</em></h1><p>Usá la dirección pública de tu wallet para consultar el saldo, conectar tu nodo local y elegir cuándo minar. No hace falta la clave privada.</p><div class="actions"><a class="button" href="wallet.html">Crear una wallet nueva →</a></div></div>
 <article class="panel wallet-form connect-card" id="consultar" style="max-width:640px;margin-inline:auto"><h2>Consultar saldo</h2><p class="muted" id="node-help">Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.</p>
   <div class="fields"><label for="public-address">Dirección pública SIXC</label><input id="public-address" placeholder="Pegá tu dirección pública" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si llegaste desde <a href="wallet.html">Crear wallet</a>, ya completamos este campo.</small></div>
@@ -346,4 +353,9 @@ async function init() {
   renderNode();
 }
 init();
-</script></body></html>
+</script>
+<script>
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+</body></html>

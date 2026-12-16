@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'">
 <title>SixC Coin · Actualizaciones</title>
 <meta name="description" content="Historial de cambios de SixC Coin: consenso, seguridad, red, minería, wallet y desarrollo en Rust.">
 <style>
@@ -118,6 +118,13 @@ nav{gap:5px;min-height:62px}
 .navitems{gap:0}
 .navitems a{font-size:.8rem;padding:6px}
 .navitems .desktop{display:none}
+.lang-switch{margin-left:6px}
+.lang-switch .goog-te-gadget{font-size:0;color:transparent}
+.lang-switch .goog-te-gadget select{font-size:.8rem;font-family:inherit;background:var(--inset);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.lang-switch .goog-te-gadget img{display:none}
+.goog-te-banner-frame.skiptranslate{display:none!important}
+body{top:0!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
 .hero,.grid,.steps,.wallet-bottom{grid-template-columns:1fr}
 .hero{padding-block:38px 35px}
 .hero.single{padding-block:34px 25px}
@@ -138,7 +145,7 @@ section{margin-bottom:40px}}
 </head>
 <body>
 <a class="skip button" href="#contenido">Ir al contenido</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="index.html#seguridad">Seguridad</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar</a><a href="actualizaciones.html" aria-current="page">Actualizaciones</a></div></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="index.html#seguridad">Seguridad</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar</a><a href="actualizaciones.html" aria-current="page">Actualizaciones</a><div id="google_translate_element" class="lang-switch" aria-label="Elegir idioma"></div></div></nav></header>
 <main class="wrap" id="contenido">
   <div class="hero single"><h1>Actualizaciones</h1><p>Cambios publicados en el protocolo y las herramientas de SixC Coin. Cada entrada técnica enlaza al cambio en el repositorio.</p></div>
   <div class="log-layout">
@@ -224,5 +231,9 @@ section{margin-bottom:40px}}
   </div>
 </main>
 <footer class="wrap foot"><a href="index.html">SixC Coin</a><div class="links"><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/TEST_RESULTS.md">Resultados de pruebas</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas</a><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a></div></footer>
+<script>
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>

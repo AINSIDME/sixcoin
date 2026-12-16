@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixC Coin · Minería y red</title><meta name="description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Minería y red</title><meta name="description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><style>
 
 :root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -35,9 +35,19 @@ nav{justify-content:space-between;min-height:72px}
 
 .ledger{min-width:0;border:1px solid #57503d;border-radius:var(--radius);padding:24px;background:#1c1f19;overflow:hidden}
 .ledger .eyebrow{display:flex;justify-content:space-between}
-.medallion{display:grid;place-items:center;position:relative;isolation:isolate;min-height:200px;margin:12px 0 20px;background-color:#171a16;background-image:linear-gradient(#3d41342b 1px,transparent 1px),linear-gradient(90deg,#3d41342b 1px,transparent 1px);background-size:20px 20px;border-radius:9px;color:var(--gold);font:italic 4rem/1 Georgia,serif}
+.medallion{display:grid;place-items:center;position:relative;isolation:isolate;min-height:200px;margin:12px 0 20px;background-color:#171a16;background-image:linear-gradient(#3d41342b 1px,transparent 1px),linear-gradient(90deg,#3d41342b 1px,transparent 1px);background-size:20px 20px;border-radius:9px;color:var(--gold);font:italic 4rem/1 Georgia,serif;perspective:700px}
 .medallion::before,.medallion::after{content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;width:130px;aspect-ratio:1;border:1px solid #87794f;border-radius:50%;z-index:-1}
 .medallion::after{width:149px;border-style:dashed;opacity:.6}
+.coin-face{display:grid;place-items:center;width:118px;aspect-ratio:1;border-radius:50%;font-size:2.5rem;color:#332707;background:conic-gradient(from 140deg,#8a6d2d,#f6e7ae,#caa753,#fffbe6,#8a6d2d);box-shadow:inset 0 3px 7px #fff8d9b3,inset 0 -8px 14px #4f3f1375,0 10px 22px #00000066;position:relative;overflow:hidden}
+.coin-face::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 42%,#ffffffcc 50%,transparent 58%);translate:-130% 0}
+@media(prefers-reduced-motion:no-preference){
+.medallion::after{animation:medallion-orbit 20s linear infinite}
+.coin-face{animation:coin-spin 5s linear infinite}
+.coin-face::after{animation:coin-glint 5s linear infinite}
+}
+@keyframes medallion-orbit{to{transform:rotate(360deg)}}
+@keyframes coin-spin{0%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+@keyframes coin-glint{0%{translate:-130% 0}60%,100%{translate:130% 0}}
 .rule{display:grid;gap:10px}
 .rule button{justify-self:start}
 .hash{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:.8rem}
@@ -109,6 +119,13 @@ nav{gap:5px;min-height:62px}
 .navitems{gap:0}
 .navitems a{font-size:.8rem;padding:6px}
 .navitems .desktop{display:none}
+.lang-switch{margin-left:6px}
+.lang-switch .goog-te-gadget{font-size:0;color:transparent}
+.lang-switch .goog-te-gadget select{font-size:.8rem;font-family:inherit;background:var(--inset);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.lang-switch .goog-te-gadget img{display:none}
+.goog-te-banner-frame.skiptranslate{display:none!important}
+body{top:0!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
 .hero,.grid,.steps,.wallet-bottom{grid-template-columns:1fr}
 .hero{padding-block:38px 35px}
 .hero.single{padding-block:34px 25px}
@@ -122,10 +139,10 @@ section{margin-bottom:40px}}
 
 @media(prefers-reduced-motion:no-preference){button,.button,a{transition:background-color .15s,color .15s,border-color .15s}}
 </style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar →</a></div></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar →</a><div id="google_translate_element" class="lang-switch" aria-label="Elegir idioma"></div></div></nav></header>
 <main class="wrap" id="contenido">
   <div class="hero"><div><p class="eyebrow">SIXC / Prueba de trabajo</p><h1>SixC Coin</h1><p>SixC Coin es una blockchain de código abierto, con nodo de referencia en Python y un nodo en Rust para minería de mayor rendimiento, ambos bajo las mismas reglas de consenso. Creá tu dirección en el navegador, conectá un nodo en tu computadora y miná junto al resto de la red.</p><div class="actions"><a class="button primary" href="wallet.html">Crear mi wallet →</a><a class="button" href="#empezar">Preparar mi nodo</a></div></div>
-  <aside class="ledger" aria-label="Bloque génesis"><p class="eyebrow">Registro de la red</p><div class="medallion" aria-hidden="true">S₆</div><div class="rule"><h3>Bloque 0 · Génesis</h3><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar hash</button></div></aside></div>
+  <aside class="ledger" aria-label="Bloque génesis"><p class="eyebrow">Registro de la red</p><div class="medallion" aria-hidden="true"><span class="coin-face">S₆</span></div><div class="rule"><h3>Bloque 0 · Génesis</h3><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar hash</button></div></aside></div>
   <section id="red"><h2>Parámetros de mainnet</h2><div class="metrics"><div class="metric"><b>50 SIXC</b><span>Recompensa inicial</span></div><div class="metric"><b>210.000</b><span>Bloques por halving</span></div><div class="metric"><b>10 min</b><span>Objetivo por bloque</span></div><div class="metric"><b>≈21 M</b><span>Emisión máxima</span></div><div class="metric"><b>100</b><span>Bloques de madurez</span></div></div><p class="muted small">El génesis público incluye una coinbase de 50 SIXC a la dirección del creador, documentada en la guía de mainnet. La recompensa cuenta dentro del límite de emisión. Los 10 minutos son un objetivo, y el tiempo real por bloque varía.</p></section>
   <section id="empezar"><div class="between"><h2>Empezá a minar</h2><div class="actions" aria-label="Sistema operativo"><button type="button" id="windows" aria-pressed="true">Windows</button><button type="button" id="posix" aria-pressed="false">macOS / Linux</button></div></div>
   <div class="steps">
@@ -183,5 +200,10 @@ function setPlatform(name) {
 }
 for(const id of Object.keys(commands)) byId(id).addEventListener('click',()=>setPlatform(id));
 setPlatform(/windows/i.test(navigator.platform) ? 'windows' : 'posix');
-</script></body></html>
+</script>
+<script>
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+</body></html>
 
