@@ -334,7 +334,18 @@ async function mine(continuous) {
           +formatElapsed(sessionMs)+' en esta sesión · altura +'+grown+' desde que arrancaste (de otros mineros o el tuyo) · '
           +(snapshot?.peers ?? 0)+' peer(s)';
       }, 300);
-      const result = await api('mine',{address});
+      let result;
+      for (let wait = 0; ; wait += 1) {
+        try { result = await api('mine',{address}); break; }
+        catch (err) {
+          if (err.message === 'Ya hay un intento de minería en curso.' && wait < 8) {
+            byId('mining-detail').textContent = 'Esperando a que termine un intento anterior (de esta misma pestaña u otra) antes de seguir…';
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            continue;
+          }
+          throw err;
+        }
+      }
       clearInterval(ticker);
       mined += result.mined.length;
       await refresh();
