@@ -72,6 +72,12 @@ pub struct Node {
     // each spin up a full hashing attempt at once and starve each other's
     // CPU. try_mine_blocks below rejects the second caller instead.
     mining_lock: Mutex<()>,
+    // Readable without taking mining_lock, so a status poll on another
+    // thread never blocks behind an in-progress hashing attempt: just the
+    // approximate nonce reached so far, and when the current attempt (if
+    // any) began.
+    mining_hashes: std::sync::atomic::AtomicU64,
+    mining_started_at: Mutex<Option<std::time::Instant>>,
 }
 
 struct NodeDispatch(Weak<Node>);
@@ -157,6 +163,8 @@ impl Node {
             log: Mutex::new(Vec::new()),
             chain_store,
             mining_lock: Mutex::new(()),
+            mining_hashes: std::sync::atomic::AtomicU64::new(0),
+            mining_started_at: Mutex::new(None),
         });
         node.p2p.set_dispatch(Arc::new(NodeDispatch(Arc::downgrade(&node))));
         Ok(node)
@@ -489,7 +497,11 @@ impl Node {
         max_attempts_per_block: u64,
     ) -> Option<Vec<String>> {
         let _guard = self.mining_lock.try_lock().ok()?;
-        Some(self.mine_blocks(count, reward_address, max_attempts_per_block))
+        self.mining_hashes.store(0, Ordering::Relaxed);
+        *self.mining_started_at.lock().unwrap() = Some(std::time::Instant::now());
+        let result = self.mine_blocks(count, reward_address, max_attempts_per_block);
+        *self.mining_started_at.lock().unwrap() = None;
+        Some(result)
     }
 
     pub fn mine_blocks(&self, count: u64, reward_address: &str, max_attempts_per_block: u64) -> Vec<String> {
@@ -504,7 +516,7 @@ impl Node {
                     Err(_) => break,
                 }
             };
-            match miner::mine(&mut template, max_attempts_per_block) {
+            match miner::mine_with_progress(&mut template, max_attempts_per_block, &self.mining_hashes) {
                 Ok(true) => {}
                 Ok(false) | Err(_) => break,
             }
@@ -546,6 +558,9 @@ impl Node {
 
     pub fn info(&self) -> serde_json::Value {
         let state = self.state.lock().unwrap();
+        let mining = self.is_mining();
+        let mining_elapsed_ms = self.mining_started_at.lock().unwrap()
+            .map(|started| started.elapsed().as_millis() as u64);
         serde_json::json!({
             "name": self.name,
             "network_magic": state.chain.params.network_magic,
@@ -555,7 +570,9 @@ impl Node {
             "utxo_count": state.chain.utxo.len(),
             "peers": self.p2p.peer_count(),
             "require_hybrid_pq": state.chain.params.require_hybrid_pq,
-            "mining": self.is_mining(),
+            "mining": mining,
+            "mining_hashes": if mining { Some(self.mining_hashes.load(Ordering::Relaxed)) } else { None },
+            "mining_elapsed_ms": if mining { mining_elapsed_ms } else { None },
         })
     }
 

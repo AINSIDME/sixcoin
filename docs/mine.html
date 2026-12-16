@@ -293,9 +293,26 @@ function renderNode() {
     say('node-status', node + ' · ' + connection + (linked ? ' · wallet conectada' : ''));
   }
   if (isLocal && linked && !mining) {
-    say('mining-status', snapshot?.mining_active
-      ? 'Hay un intento de minería en curso en este nodo ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py).'
-      : 'Nadie está minando en este nodo ahora mismo.');
+    if (snapshot?.mining_active && snapshot.mining_engine === 'rust' && typeof snapshot.mining_hashes === 'number') {
+      say('mining-status', 'Minando con el nodo Rust ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py)…');
+      showDetailTable();
+      const elapsedMs = snapshot.mining_elapsed_ms ?? 0;
+      const rate = elapsedMs > 0 ? snapshot.mining_hashes / (elapsedMs / 1000) : 0;
+      byId('md-tick').textContent = new Date().toLocaleTimeString('es');
+      byId('md-round').textContent = 'en curso (otro origen)';
+      byId('md-elapsed').textContent = formatElapsed(elapsedMs);
+      byId('md-hashes').textContent = formatHashes(snapshot.mining_hashes);
+      byId('md-rate').textContent = '~'+formatHashes(rate)+'/s (nodo Rust)';
+      byId('md-cap').textContent = formatHashes(RUST_ATTEMPT_CAP);
+      byId('md-session').textContent = '—';
+      byId('md-grown').textContent = '—';
+      byId('md-peers').textContent = String(snapshot?.peers ?? 0);
+    } else {
+      showDetailText('');
+      say('mining-status', snapshot?.mining_active
+        ? 'Hay un intento de minería en curso en este nodo ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py).'
+        : 'Nadie está minando en este nodo ahora mismo.');
+    }
   }
 }
 function showNodeError(error) {

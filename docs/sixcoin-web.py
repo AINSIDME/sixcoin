@@ -48,19 +48,25 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
     def can_mine():
         return demo or node.info()["peers"] > 0
 
-    def mining_active():
-        # True if *anything* is mining right now against either engine --
+    def mining_progress():
+        # Whether *anything* is mining right now against either engine --
         # this node's own (e.g. a request from another tab) or the
         # separate Rust node (e.g. a standalone script like
         # continuous_mine.py) -- so any tab can show real activity even
-        # when it didn't start it itself.
+        # when it didn't start it itself. hashes/elapsed_ms only come from
+        # the Rust engine, which tracks live progress; the embedded Python
+        # engine doesn't, so those stay null for it.
         if mining_lock.locked():
-            return True
+            return {"active": True, "engine": "python", "hashes": None, "elapsed_ms": None}
         try:
             with urlopen(rust_rpc.rstrip("/") + "/info", timeout=1) as resp:
-                return bool(json.loads(resp.read()).get("mining"))
+                rust_info = json.loads(resp.read())
         except (URLError, ValueError, OSError):
-            return False
+            rust_info = {}
+        if rust_info.get("mining"):
+            return {"active": True, "engine": "rust",
+                    "hashes": rust_info.get("mining_hashes"), "elapsed_ms": rust_info.get("mining_elapsed_ms")}
+        return {"active": False, "engine": None, "hashes": None, "elapsed_ms": None}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -122,7 +128,10 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
                 with node.lock:
                     data["balance"] = node.chain.utxo.balance_of_address(address_hash)
                     data["spendable"] = sum(output["value"] for output in spendable(node, address_hash))
-            data.update(demo=demo, can_mine=can_mine(), mining_active=mining_active())
+            progress = mining_progress()
+            data.update(demo=demo, can_mine=can_mine(), mining_active=progress["active"],
+                        mining_engine=progress["engine"], mining_hashes=progress["hashes"],
+                        mining_elapsed_ms=progress["elapsed_ms"])
             self.send_json(200, data)
 
         def do_POST(self):
