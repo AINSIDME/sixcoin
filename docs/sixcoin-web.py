@@ -243,6 +243,10 @@ def main():
                              "Por defecto, el nodo semilla público del proyecto.")
     parser.add_argument("--rust-rpc", type=str, default="http://127.0.0.1:19912",
                         help="URL del RPC de un nodo SixCoin en Rust, usado solo si la página pide minar con 'engine: rust'.")
+    parser.add_argument("--no-hybrid-pq", dest="hybrid_pq", action="store_false", default=True,
+                        help="Desactiva la exigencia de firma híbrida poscuántica (ML-DSA) que el resto de la red "
+                             "(nodo semilla, nodo de casa, nodo Rust) ya exige por defecto. No afecta a la minería, "
+                             "solo a transacciones de envío.")
     options = parser.parse_args()
 
     repo = options.repo.resolve()
@@ -280,7 +284,7 @@ def main():
 
     web_port = options.port
     node = Node(LOOPBACK, 0 if options.demo else options.p2p_port, genesis, name="sixcoin-web",
-                chain_store=chain_store)
+                chain_store=chain_store, require_hybrid_pq=options.hybrid_pq)
     node.load_chain_store()
     handler = make_handler(node, options.demo, params.ADDRESS_VERSION_BYTE,
                            crypto.address_to_hash160, spendable_utxos_for, ConsensusError, web_port,
