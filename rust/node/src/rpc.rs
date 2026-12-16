@@ -44,6 +44,18 @@ fn handle(node: Arc<Node>, mut request: tiny_http::Request) {
     match method {
         Method::Get => handle_get(&node, request, &path, &qs),
         Method::Post => {
+            // Security audit finding (2026-12-16): binding to 127.0.0.1 stops
+            // other machines, not a malicious *webpage* open in the same
+            // browser on this machine -- see sixcoin/rpc.py's matching fix
+            // for the full reasoning. Every legitimate caller of this raw
+            // node RPC is a non-browser HTTP client (the wallet CLI,
+            // docs/sixcoin-web.py's server-side proxy, curl) that never
+            // sends an `Origin` header; rejecting any request that does
+            // blocks browser-based CSRF without affecting any real caller.
+            if request.headers().iter().any(|h| h.field.equiv("Origin")) {
+                respond_json(request, 403, serde_json::json!({"error": "cross-origin requests are not allowed"}));
+                return;
+            }
             if request.body_length().is_some_and(|len| len as u64 > MAX_BODY_BYTES) {
                 respond_json(request, 413, serde_json::json!({"error": "payload too large"}));
                 return;

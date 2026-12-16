@@ -84,6 +84,21 @@ def make_handler(node: Node):
                 self._json(404, {"error": "unknown endpoint"})
 
         def do_POST(self) -> None:
+            # Security audit finding (2026-12-16): binding to 127.0.0.1 stops
+            # other machines, not a malicious *webpage* open in the same
+            # browser on this machine -- a page at any origin can still POST
+            # here (e.g. a plain HTML form with enctype="text/plain", crafted
+            # so its serialized body happens to parse as the JSON this
+            # endpoint expects; that's a known, real CSRF technique against
+            # JSON APIs, not a theoretical one). A browser always attaches an
+            # `Origin` header to a cross-origin POST; every legitimate caller
+            # here (the wallet CLI, docs/sixcoin-web.py's proxy, curl) is a
+            # plain process-to-process HTTP client that never sends one.
+            # Rejecting any request that carries one blocks browser-based
+            # CSRF without affecting any real caller.
+            if self.headers.get("Origin") is not None:
+                self._json(403, {"error": "cross-origin requests are not allowed"})
+                return
             length = int(self.headers.get("Content-Length", 0))
             if length > 1_000_000:
                 self._json(413, {"error": "payload too large"})

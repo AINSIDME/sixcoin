@@ -3,6 +3,24 @@
 Output script types supported:
   - "p2pkh": pay to a single address (hash160 of a compressed secp256k1 pubkey)
   - "p2ms":  m-of-n multisig, for the high-value-account requirement
+  - "p2pkh_hybrid": like "p2pkh", but the output ALSO commits to a specific
+    ML-DSA public key at creation time (see _p2pkh_hybrid_script below).
+    Security audit finding #2 (2026-12-16): plain "p2pkh" plus
+    --hybrid-pq/require_hybrid_pq does NOT provide this -- it only requires
+    *some* valid ML-DSA signature from *some* attached pubkey, never that
+    it's the address owner's specific PQ key, so anyone holding the
+    classical secret (e.g. a quantum attacker who recovered it from an
+    exposed ECDSA pubkey -- precisely the threat hybrid PQ exists to stop)
+    can mint a fresh throwaway PQ keypair on the spot and pass the check
+    trivially. "p2pkh_hybrid" closes that gap by committing to the PQ
+    pubkey's hash in the output itself, the same way "p2pkh" already
+    commits to the classical pubkey's hash. It cannot be retrofitted onto
+    an existing "p2pkh" output/address -- the commitment has to exist at
+    UTXO-creation time -- so genuine post-quantum protection requires
+    moving funds to a newly-generated hybrid address, not just attaching a
+    stored PQ key to an old one. See docs/SECURITY_COMPARISON.md and
+    docs/THREAT_MODEL.md section 7 for the user-facing explanation, and
+    tests/test_security_audit.py for the PoC this was designed against.
 
 Known, documented simplification vs Bitcoin: txid is the hash of the *entire*
 serialized transaction, including witness/signature data (no segwit-style
@@ -31,6 +49,18 @@ def _p2pkh_script(address: str) -> dict:
     return {"type": "p2pkh", "hash160": crypto.address_to_hash160(address).hex()}
 
 
+def _p2pkh_hybrid_script(address: str, pq_pubkey: bytes) -> dict:
+    """Like _p2pkh_script, but also commits to a specific ML-DSA public key.
+    `pq_hash` is a plain sha256 of the raw public key bytes -- it only has
+    to be a one-way commitment an attacker can't satisfy without the exact
+    original key, not a second address scheme of its own."""
+    return {
+        "type": "p2pkh_hybrid",
+        "hash160": crypto.address_to_hash160(address).hex(),
+        "pq_hash": crypto.sha256(pq_pubkey).hex(),
+    }
+
+
 def _p2ms_script(m: int, pubkeys: list[str]) -> dict:
     if not (1 <= m <= len(pubkeys)):
         raise ValueError("invalid m-of-n multisig parameters")
@@ -49,6 +79,12 @@ class TxOut:
     @classmethod
     def to_multisig(cls, value: int, m: int, pubkeys: list[str]) -> "TxOut":
         return cls(value=value, script=_p2ms_script(m, pubkeys))
+
+    @classmethod
+    def to_hybrid_address(cls, value: int, address: str, pq_pubkey: bytes) -> "TxOut":
+        """A genuinely post-quantum-bound output: see _p2pkh_hybrid_script
+        and the module docstring's "p2pkh_hybrid" entry."""
+        return cls(value=value, script=_p2pkh_hybrid_script(address, pq_pubkey))
 
     def to_dict(self) -> dict:
         return {"value": self.value, "script": self.script}
@@ -198,6 +234,33 @@ def verify_non_coinbase_input(tx: Transaction, index: int, spent_out: TxOut, req
                 raise TxValidationError(f"input {index}: hybrid policy requires a valid ML-DSA signature")
             if not crypto.pq_verify(bytes.fromhex(pq_pub_hex), digest, bytes.fromhex(pq_sig_hex)):
                 raise TxValidationError(f"input {index}: invalid post-quantum (ML-DSA) signature")
+
+    elif script["type"] == "p2pkh_hybrid":
+        # Security audit finding #2 fix: same as "p2pkh", but the PQ pubkey
+        # revealed here MUST be the one this output committed to at
+        # creation time -- closing the "attacker mints their own throwaway
+        # PQ keypair" gap plain "p2pkh" + require_hybrid_pq never closed.
+        pubkey_hex = txin.witness.get("pubkey")
+        sig_hex = txin.witness.get("sig")
+        if not pubkey_hex or not sig_hex:
+            raise TxValidationError(f"input {index}: missing pubkey/signature")
+        pubkey = bytes.fromhex(pubkey_hex)
+        if crypto.hash160(pubkey).hex() != script["hash160"]:
+            raise TxValidationError(f"input {index}: pubkey does not match output hash160")
+        if not crypto.ecdsa_verify(pubkey, digest, bytes.fromhex(sig_hex)):
+            raise TxValidationError(f"input {index}: invalid ECDSA signature")
+
+        pq_sig_hex = txin.witness.get("pq_sig")
+        pq_pub_hex = txin.witness.get("pq_pubkey")
+        if not pq_sig_hex or not pq_pub_hex:
+            raise TxValidationError(f"input {index}: p2pkh_hybrid requires a valid ML-DSA signature")
+        pq_pub = bytes.fromhex(pq_pub_hex)
+        if crypto.sha256(pq_pub).hex() != script["pq_hash"]:
+            raise TxValidationError(
+                f"input {index}: the revealed PQ public key does not match the one this output committed to"
+            )
+        if not crypto.pq_verify(pq_pub, digest, bytes.fromhex(pq_sig_hex)):
+            raise TxValidationError(f"input {index}: invalid post-quantum (ML-DSA) signature")
 
     elif script["type"] == "p2ms":
         sigs = txin.witness.get("sigs", [])

@@ -425,8 +425,22 @@ impl Transaction {
         self.to_canonical().to_bytes().len()
     }
 
+    /// Security audit finding #1 (2026-12-16): plain `Iterator::sum` on
+    /// `u64` wraps silently in a release build (this workspace sets no
+    /// `overflow-checks` profile, so `cargo build --release` -- what is
+    /// actually deployed -- truly wraps instead of panicking). Two outputs
+    /// near `u64::MAX` could sum back down to a small, legitimate-looking
+    /// value and pass every caller's "claimed <= subsidy+fees"-style check,
+    /// while the individually-huge output was still added to the UTXO set,
+    /// fully spendable once mature. Same class of bug as Bitcoin's real
+    /// August 2010 value-overflow incident. `saturating_add` instead:
+    /// a genuine overflow now clamps to `u64::MAX`, which can never be
+    /// mistaken for a small, valid sum by any caller's comparison.
+    /// Reproduced in core/tests/security_audit_coinbase_overflow.rs, which
+    /// must be run with `cargo test --release` to actually exercise the
+    /// overflow path (a debug build panics on overflow instead, hiding it).
     pub fn total_output_value(&self) -> u64 {
-        self.outputs.iter().map(|o| o.value).sum()
+        self.outputs.iter().fold(0u64, |acc, o| acc.saturating_add(o.value))
     }
 
     pub fn verify_non_coinbase_input(

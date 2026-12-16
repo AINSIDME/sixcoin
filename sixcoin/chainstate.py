@@ -181,13 +181,35 @@ class Blockchain:
 
         coinbase = block.txs[0]
         expected_subsidy = params.subsidy_at_height(height)
-        if coinbase.total_output_value() > expected_subsidy + total_fees:
-            # undo everything applied so far before raising
+
+        def _undo_and_raise(reason: str) -> None:
             for (txid_, idx_), entry_ in reversed(removed):
                 self.utxo.add(txid_, idx_, entry_, entry_.height, entry_.is_coinbase)
             for txid_, idx_ in added:
                 self.utxo.spend(txid_, idx_)
-            raise ConsensusError(
+            raise ConsensusError(reason)
+
+        # Security audit finding #1 (2026-12-16): the sum-only check below
+        # ("claimed <= subsidy + fees") used to be the *only* check on a
+        # coinbase's outputs. A coinbase with one absurdly large output and a
+        # second, compensating negative-value output sums to a legitimate
+        # subsidy and passed -- while BOTH outputs were then added to the
+        # UTXO set, including the large one, fully spendable once mature.
+        # Reproduced end-to-end in tests/test_security_audit.py
+        # (forged_coinbase_output_with_negative_sibling_is_rejected), which
+        # failed against the old code before this check existed. Each output
+        # must individually be a plain non-negative int (bool is an int
+        # subclass in Python and must be excluded explicitly; a coinbase MAY
+        # legitimately have a single zero-value output once emission reaches
+        # zero, see tests/test_emission.py, so this is ">= 0", not "> 0" like
+        # verify_transaction's non-coinbase rule).
+        for out in coinbase.outputs:
+            value = out.value
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                _undo_and_raise(f"bad-coinbase-output-value: {value!r} is not a non-negative integer")
+
+        if coinbase.total_output_value() > expected_subsidy + total_fees:
+            _undo_and_raise(
                 f"bad-coinbase-value: claimed {coinbase.total_output_value()}, "
                 f"max allowed {expected_subsidy + total_fees} (subsidy {expected_subsidy} + fees {total_fees})"
             )
