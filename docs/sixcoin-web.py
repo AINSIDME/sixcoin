@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 HERE = Path(__file__).resolve().parent
 LOOPBACK = "127.0.0.1"
-STATIC = {"/": "index.html", "/index.html": "index.html", "/wallet.html": "wallet.html"}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/wallet.html": "wallet.html", "/mine.html": "mine.html"}
 
 
 def peer_endpoint(value: object) -> tuple[str, int]:
