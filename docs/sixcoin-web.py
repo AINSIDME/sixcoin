@@ -202,8 +202,9 @@ def main():
     parser.add_argument("--chain-store", type=Path, help="Archivo local de la cadena de mainnet.")
     parser.add_argument("--demo", action="store_true", help="Demostración local aislada, sin mainnet.")
     parser.add_argument("--no-browser", action="store_true")
-    parser.add_argument("--peer", type=str, default=None,
-                        help="host:puerto de un peer mainnet al que conectarse automáticamente al arrancar.")
+    parser.add_argument("--peer", type=str, default="35.253.143.175:19901",
+                        help="host:puerto de un peer mainnet al que conectarse automáticamente al arrancar. "
+                             "Por defecto, el nodo semilla público del proyecto.")
     parser.add_argument("--rust-rpc", type=str, default="http://127.0.0.1:19912",
                         help="URL del RPC de un nodo SixCoin en Rust, usado solo si la página pide minar con 'engine: rust'.")
     options = parser.parse_args()
