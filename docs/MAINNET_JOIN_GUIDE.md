@@ -4,7 +4,8 @@ Esta red (`network_magic = sixcoin-mainnet`) se lanzó el 2026-12-15, al mismo
 tiempo que se publicó este repositorio — fair launch, sin premine ni
 asignación especial para nadie, ver `docs/EMISSION.md` sección 8 y
 `docs/LEGAL_BRIEFING_ISRAEL.md`. El genesis se minó inmediatamente al
-publicar el código para minimizar cualquier ventaja temporal del creador.
+publicar el código para minimizar cualquier ventaja temporal de quien lo
+minó primero.
 
 ## 1. El genesis es un archivo fijo, no se regenera
 
@@ -13,10 +14,11 @@ Todos los que quieran estar en la misma red necesitan el **mismo**
 `genesis-init` de nuevo — eso crearía una red distinta e incompatible.
 
 El genesis paga la recompensa estándar del primer bloque (50 SIXC) a la
-dirección del creador, igual que el genesis de Bitcoin pagó 50 BTC a la
-dirección de Satoshi — es público, auditable, y es la única coinbase que
+dirección que lo minó, igual que el genesis de Bitcoin pagó 50 BTC a la
+primera dirección minera — es público, auditable, y es la única coinbase que
 cualquiera puede ver fue minada antes de que el código existiera para el
-resto. **[DEMOSTRADO]** (el archivo no contiene ninguna clave privada, solo
+resto. No hay ninguna otra reserva ni asignación especial en todo el resto
+de la emisión. **[DEMOSTRADO]** (el archivo no contiene ninguna clave privada, solo
 un `hash160` público).
 
 ## 2. Instalar y crear tu propia wallet
