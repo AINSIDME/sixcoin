@@ -279,7 +279,8 @@ function renderNode() {
   byId('peers').textContent = snapshot?.peers ?? '—';
   byId('balance').textContent = linked ? units(snapshot?.balance) : '—';
   byId('spendable').textContent = linked ? units(snapshot?.spendable) : '—';
-  const ready = Boolean(snapshot?.can_mine && linked && !mining);
+  const alreadyMiningElsewhere = isLocal && !mining && Boolean(snapshot?.mining_active);
+  const ready = Boolean(snapshot?.can_mine && linked && !mining && !alreadyMiningElsewhere);
   byId('connect-wallet').disabled = (isLocal && !config) || !enteredAddress() || linked || mining;
   if (config) byId('peer-form').hidden = config.demo || Boolean(snapshot?.peers);
   byId('mine').disabled = !ready;
