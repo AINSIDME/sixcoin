@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Conectar y minar</title><meta name="description" content="Consultá el saldo de tu wallet SixC Coin, conectá tu nodo local y miná."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Conectar y minar</title><meta name="description" content="Consultá el saldo de tu wallet SixC Coin, conectá tu nodo local y miná."><style>
 
 :root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -142,7 +142,7 @@ section{margin-bottom:40px}}
   <div class="fields"><label for="public-address">Dirección pública SIXC</label><input id="public-address" placeholder="Pegá tu dirección pública" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si llegaste desde <a href="wallet.html">Crear wallet</a>, ya completamos este campo.</small></div>
   <div id="local-setup" class="mode-note"><strong>Necesitás un nodo local para consultar saldo y minar.</strong><span>Iniciá el panel en tu equipo antes de abrir la consulta.</span><a href="index.html#empezar">Ver cómo iniciar el panel →</a></div><p id="launch-status" class="status" role="status"></p>
   <a class="button primary" id="open-local-panel" href="http://127.0.0.1:18091/mine.html" target="_blank" rel="noopener noreferrer">Consultar en el panel local ↗</a>
-  <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>Solicitá una dirección a un operador por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>. Usá un peer de confianza.</small></div>
+  <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>El panel ya intenta conectarse solo al nodo semilla público (<code>35.253.143.175:19901</code>). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>.</small></div>
   <button id="connect-wallet" type="button" hidden disabled>Consultar saldo</button>
   <p class="status" id="node-status" role="status"></p>
   <div class="numbers" id="node-metrics" aria-label="Saldo y estado de la red" hidden><div class="metric"><b id="balance">—</b><span>Saldo total</span></div><div class="metric"><b id="spendable">—</b><span>Disponible para gastar</span></div><div class="metric"><b id="height">—</b><span>Altura local</span></div><div class="metric"><b id="peers">—</b><span>Pares activos</span></div></div>
@@ -215,10 +215,19 @@ const isLocal = location.protocol === 'http:' && location.hostname === '127.0.0.
 let config, address = '', linked = false, snapshot, mining = false, stopRequested = false;
 const endpoint = (path) => new URL('api/' + path, location.href);
 const localPanel = 'http://127.0.0.1:18091/mine.html';
+const PUBLIC_API = 'https://35-253-143-175.sslip.io';
 const enteredAddress = () => byId('public-address').value.trim();
 const looksLikeAddress = (value) => /^[1-9A-HJ-NP-Za-km-z]{26,45}$/.test(value) &&
   (config?.demo || value.startsWith('D'));
 
+async function publicApi(path) {
+  let response;
+  try { response = await fetch(PUBLIC_API + '/api/' + path, {cache:'no-store'}); }
+  catch { throw new Error('No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.'); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'El nodo semilla no respondió correctamente.');
+  return data;
+}
 async function api(path, body) {
   const init = body === undefined ? {cache:'no-store'} : {
     method:'POST', headers:{'Content-Type':'application/json','X-SixCoin-Local':'1'},
@@ -243,7 +252,7 @@ function renderNode() {
   byId('balance').textContent = linked ? units(snapshot?.balance) : '—';
   byId('spendable').textContent = linked ? units(snapshot?.spendable) : '—';
   const ready = Boolean(snapshot?.can_mine && linked && !mining);
-  byId('connect-wallet').disabled = !config || !enteredAddress() || linked || mining;
+  byId('connect-wallet').disabled = (isLocal && !config) || !enteredAddress() || linked || mining;
   if (config) byId('peer-form').hidden = config.demo || Boolean(snapshot?.peers);
   byId('mine').disabled = !ready;
   byId('continuous').disabled = !ready;
@@ -261,6 +270,15 @@ function showNodeError(error) {
   say('node-status', error.message || 'No se pudo consultar el nodo local.', true);
 }
 async function refresh() {
+  if (!isLocal) {
+    const requestedAddress = linked ? address : '';
+    if (!requestedAddress) { renderNode(); return; }
+    const incoming = await publicApi('status?address=' + encodeURIComponent(requestedAddress));
+    if (requestedAddress !== (linked ? address : '')) return;
+    snapshot = incoming;
+    renderNode();
+    return;
+  }
   if (!config) { renderNode(); return; }
   const requestedAddress = linked ? address : '';
   const incoming = await api('status' + (requestedAddress ? '?address=' + encodeURIComponent(requestedAddress) : ''));
@@ -297,7 +315,7 @@ byId('connect-peer').addEventListener('click', async () => {
 });
 async function connectWallet() {
   const value = enteredAddress();
-  if (!config || !looksLikeAddress(value)) {
+  if ((isLocal && !config) || !looksLikeAddress(value)) {
     say('node-status','Ingresá una dirección pública válida para esta red.',true);
     return;
   }
@@ -415,7 +433,16 @@ async function init() {
         setInterval(() => refresh().catch(showNodeError), 3000);
       }
     } catch { say('node-status','No se detectó el lanzador. Podés abrir el panel local para conectar y minar.'); }
-  } else { byId('network-label').textContent = 'Mainnet / Wallet web'; say('node-status','Estás en la página pública. Abrí el panel local para conectar y minar.'); }
+  } else {
+    byId('network-label').textContent = 'Mainnet / Wallet web';
+    byId('node-metrics').hidden = false;
+    byId('connect-wallet').hidden = false;
+    say('node-status','Estás en la página pública. Podés consultar tu saldo acá mismo; para minar, abrí el panel local.');
+    if (handedAddress && looksLikeAddress(handedAddress)) {
+      await connectWallet();
+    }
+    setInterval(() => refresh().catch(showNodeError), 5000);
+  }
   renderNode();
 }
 init();
