@@ -14,7 +14,12 @@ from urllib.parse import parse_qs, urlsplit
 
 HERE = Path(__file__).resolve().parent
 LOOPBACK = "127.0.0.1"
-STATIC = {"/": "index.html", "/index.html": "index.html", "/wallet.html": "wallet.html", "/mine.html": "mine.html"}
+STATIC = {
+    "/": "index.html",
+    "/index.html": "index.html",
+    "/wallet.html": "wallet.html",
+    "/actualizaciones.html": "actualizaciones.html",
+}
 
 
 def peer_endpoint(value: object) -> tuple[str, int]:
@@ -77,7 +82,11 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
                 return
             parsed = urlsplit(self.path)
             if path := STATIC.get(parsed.path):
-                self.send_body(200, (HERE / path).read_bytes(), "text/html; charset=utf-8")
+                page = HERE / path
+                if page.is_file():
+                    self.send_body(200, page.read_bytes(), "text/html; charset=utf-8")
+                else:
+                    self.send_json(404, {"error": "Actualizá tu copia del repositorio para abrir esta página."})
                 return
             if parsed.path == "/api/config":
                 self.send_json(200, {"app": "sixcoin-web", "demo": demo, "version": version})
@@ -177,7 +186,7 @@ def main():
     repo = options.repo.resolve()
     if not (repo / "sixcoin" / "node.py").is_file():
         parser.error("Ejecutá este archivo desde la raíz del repositorio SixCoin o indicá --repo.")
-    if not all((HERE / name).is_file() for name in STATIC.values()):
+    if not all((HERE / name).is_file() for name in ('index.html', 'wallet.html')):
         parser.error("El lanzador y los dos archivos HTML deben estar en la misma carpeta.")
     sys.path.insert(0, str(repo))
 

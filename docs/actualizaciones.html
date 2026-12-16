@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SixC Coin · Actualizaciones</title>
+<meta name="description" content="Historial de cambios de SixC Coin: consenso, seguridad, red, minería, wallet y desarrollo en Rust.">
+<style>
+
+:root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;line-height:1.6}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.04}
+h1{font-size:clamp(3.45rem,8vw,7.4rem)}
+h2{font-size:clamp(2rem,4vw,3.4rem)}
+h3{font-size:1.08rem}
+em{color:var(--gold);font-weight:400}
+a{color:var(--gold);text-underline-offset:.26em}
+a:hover{color:#fff3cb}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+
+.wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
+header{border-bottom:1px solid var(--line);background:#141613}
+nav,.navitems,.brand,.actions,.foot,.between,.links{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+nav{justify-content:space-between;min-height:72px}
+.brand{gap:10px;color:var(--fg);font-weight:730;letter-spacing:-.03em;text-decoration:none;font-size:1.14rem}
+.seal{display:grid;place-items:center;width:36px;aspect-ratio:1;border:1px solid #72684b;border-radius:50%;color:var(--gold);font:700 .69rem ui-monospace,monospace}
+.navitems a{font-size:.89rem;color:var(--muted);text-decoration:none;padding:8px}
+.navitems a:last-child{color:var(--gold)}
+.navitems a:hover{text-decoration:underline}
+
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(30px,6vw,80px);align-items:center;padding:78px 0 62px}
+.hero.single{display:block;padding:52px 0 34px}
+.hero.single h1{font-size:clamp(3rem,6vw,5.6rem)}
+.hero p:not(.eyebrow){color:var(--muted);max-width:57ch;margin-top:18px;font-size:clamp(1rem,1.5vw,1.16rem)}
+.eyebrow,.ordinal,.label{font:650 .73rem/1.5 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
+.hero h1{margin-top:10px}
+.hero .actions{margin-top:26px}
+
+.ledger{min-width:0;border:1px solid #57503d;border-radius:var(--radius);padding:24px;background:#1c1f19;overflow:hidden}
+.ledger .eyebrow{display:flex;justify-content:space-between}
+.medallion{display:grid;place-items:center;position:relative;isolation:isolate;min-height:200px;margin:12px 0 20px;background-color:#171a16;background-image:linear-gradient(#3d41342b 1px,transparent 1px),linear-gradient(90deg,#3d41342b 1px,transparent 1px);background-size:20px 20px;border-radius:9px;color:var(--gold);font:italic 4rem/1 Georgia,serif}
+.medallion::before,.medallion::after{content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;width:130px;aspect-ratio:1;border:1px solid #87794f;border-radius:50%;z-index:-1}
+.medallion::after{width:149px;border-style:dashed;opacity:.6}
+.rule{display:grid;gap:10px}
+.rule button{justify-self:start}
+.hash{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:.8rem}
+
+section{margin-block:0 62px;scroll-margin-top:24px}
+section>h2,.between{margin-bottom:17px}
+.between,.foot{justify-content:space-between}
+.metrics,.numbers,.grid,.steps,.wallet-grid,.wallet-bottom{display:grid;gap:12px}
+.metrics{grid-template-columns:repeat(5,minmax(0,1fr));margin-block:18px 12px}
+.numbers,.grid,.steps,.wallet-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wallet-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.wallet-bottom{margin-top:18px}
+.panel,.metric{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(15px,2.2vw,25px)}
+.metric{padding:14px 16px}
+.metric b,.metric span{display:block}
+.metric b{overflow-wrap:anywhere;color:var(--fg);font:500 clamp(1.25rem,2.15vw,2rem)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
+.metric span{font-size:.81rem;color:var(--muted);margin-top:6px}
+.numbers .metric{background:var(--inset)}
+.panel h2{font-size:clamp(1.65rem,2.6vw,2.5rem)}
+.panel p+p,.panel h3+p,.panel p+a,.panel>p+.copyline{margin-top:8px}
+.panel p+a{display:inline-block}
+.steps .panel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
+.steps .ordinal{border:1px solid var(--line);border-radius:7px;padding:5px 8px;align-self:start}
+.steps .copyline{margin-top:12px}
+.muted,small{color:var(--muted)}
+.small,small{font-size:.86rem}
+
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #4d5146;border-radius:8px;background:#242720;color:var(--fg);font:650 .88rem/1.35 system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.primary,[aria-pressed=true]{color:#201b11;background:var(--gold);border-color:var(--gold)}
+button:not(:disabled):hover,.button:hover{border-color:var(--gold);color:var(--gold)}
+.primary:not(:disabled):hover,.primary:hover,[aria-pressed=true]:not(:disabled):hover{color:#201b11;background:#f8e4ac}
+button:disabled{opacity:.52;cursor:not-allowed}
+
+.wallet-form,.fields,.mode-note,.mine-card{display:grid;gap:12px}
+.fields{gap:5px}
+label{font-weight:650;font-size:.88rem}
+.status{overflow-wrap:anywhere;color:var(--muted);font-size:.86rem}
+.status:empty{display:none}
+.error{color:var(--danger)}
+.notice,.mode-note{padding:12px 14px;background:#24271e;border:1px solid #4e5541;border-radius:9px;font-size:.87rem}
+.mode-note{gap:4px}
+.mode-note strong{color:var(--green)}
+.mode-note a{justify-self:start}
+.mine-card{border-top:1px solid var(--line);padding-top:16px}
+.copyline{display:flex;align-items:start;gap:8px}
+.copyline>:first-child{flex:1;min-width:0}
+.copyline button{flex:none}
+.command,code,input,textarea{font-family:ui-monospace,Consolas,monospace}
+.command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:#e5dbc6}
+code{overflow-wrap:anywhere}
+input,textarea{width:100%;min-height:44px;padding:10px 11px;background:var(--inset);border:1px solid #4d5146;border-radius:8px;color:var(--fg);font-size:.9rem}
+textarea{resize:vertical}
+.wallet-form details,.wallet-bottom details{margin:0}
+.wallet-form details[open]>summary{margin-bottom:12px}
+.wallet-form details .copyline{margin-block:4px 10px}
+details{border:1px solid var(--line);border-radius:9px;background:var(--inset);padding:10px 13px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:650;min-height:28px}
+details p{margin:8px 0;color:var(--muted)}
+.foot{border-top:1px solid var(--line);margin-top:32px;padding-block:24px 32px;color:var(--muted);font-size:.84rem}
+.skip{position:absolute;top:8px;left:8px;transform:translateY(-150%);z-index:2}
+.skip:focus{transform:none}
+
+@media(max-width:800px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hero{gap:24px;padding-top:46px}
+.wallet-grid{grid-template-columns:1fr}}
+
+@media(max-width:600px){.wrap{width:calc(100% - 30px)}
+nav{gap:5px;min-height:62px}
+.navitems{gap:0}
+.navitems a{font-size:.8rem;padding:6px}
+.navitems .desktop{display:none}
+.hero,.grid,.steps,.wallet-bottom{grid-template-columns:1fr}
+.hero{padding-block:38px 35px}
+.hero.single{padding-block:34px 25px}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.medallion{min-height:155px}
+.panel{padding:14px}
+.steps .panel{gap:8px}
+.steps .panel .copyline{flex-wrap:wrap}
+.steps .panel .copyline>:first-child{flex-basis:100%}
+section{margin-bottom:40px}}
+
+@media(prefers-reduced-motion:no-preference){button,.button,a{transition:background-color .15s,color .15s,border-color .15s}}
+
+.log-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:30px;align-items:start}.log-nav{position:sticky;top:20px;display:grid;gap:10px}.log-nav a{justify-self:start}.topic{margin-block:0 36px}.topic h2{font-size:clamp(1.9rem,3.5vw,2.8rem)}.entries,.commit-list{margin:0;padding:0;list-style:none}.entry{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:17px 0;border-top:1px solid var(--line)}time,.commit-list code{color:var(--muted);font:550 .77rem/1.5 ui-monospace,monospace}.entry p{color:var(--muted);margin-top:5px}.entry .links,.commit-list a{font-size:.88rem}.commit-list li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.commit-list a{overflow-wrap:anywhere}.entry:last-child{padding-bottom:0}
+@media(max-width:800px){.log-layout{grid-template-columns:minmax(0,1fr);gap:18px}.log-nav{position:static;display:flex;flex-wrap:wrap;column-gap:16px}.log-nav h2{flex-basis:100%}}
+@media(max-width:480px){.entry{grid-template-columns:1fr;gap:4px}.commit-list li{grid-template-columns:minmax(0,1fr) auto}.commit-list time{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<a class="skip button" href="#contenido">Ir al contenido</a>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="index.html#seguridad">Seguridad</a><a href="wallet.html">Wallet y minería</a><a href="actualizaciones.html" aria-current="page">Actualizaciones</a></div></nav></header>
+<main class="wrap" id="contenido">
+  <div class="hero single"><h1>Actualizaciones</h1><p>Cambios publicados en el protocolo y las herramientas de SixC Coin. Cada entrada técnica enlaza al cambio en el repositorio.</p></div>
+  <div class="log-layout">
+    <aside class="panel log-nav" aria-label="Temas del historial"><h2>Por tema</h2><a href="#seguridad">Seguridad y estabilidad</a><a href="#red">Red, consenso y minería</a><a href="#rust">Implementación en Rust</a><a href="#wallet">Wallet web y herramientas</a><a href="#historial">Registro de commits</a></aside>
+    <div>
+    <section class="topic" id="seguridad" aria-labelledby="topic-seguridad">
+      <h2 id="topic-seguridad">Seguridad y estabilidad</h2>
+      <ol class="entries">
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Pruebas generativas de consenso y análisis de mensajes</h3><p>Se agregaron pruebas de reorganización y de lectura de bloques y transacciones en Rust. También se corrigió un problema de latencia en el RPC local.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/d4ad795">Ver cambio <code>d4ad795</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Conservación de datos durante reorganizaciones en Rust</h3><p>Se corrigió la pérdida de datos necesarios para revertir bloques al evaluar ramas laterales. La corrección incluye una prueba de regresión.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/8b18d17">Ver cambio <code>8b18d17</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Conservación de transacciones en la cola</h3><p>Una transacción vista en una rama lateral que pierde puede volver a ser candidata para inclusión en la cadena activa.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/9c9657b">Ver cambio <code>9c9657b</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-13">13 dic 2026</time><div><h3>Validación entre redes y conexión P2P</h3><p>El saludo verifica el identificador de red y la conexión inicial reintenta con espera progresiva. Se agregaron pruebas de resiliencia.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/8af981a">Ver cambio <code>8af981a</code></a></p></div></li>
+      </ol>
+    </section>
+    <section class="topic" id="red" aria-labelledby="topic-red">
+      <h2 id="topic-red">Red, consenso y minería</h2>
+      <ol class="entries">
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Publicación del génesis de mainnet</h3><p>El repositorio incluye el bloque inicial oficial y una guía para quienes quieran operar un nodo de la misma red.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/610eb42">Ver cambio <code>610eb42</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Medición de minería en Rust y Python</h3><p>Se compararon 300.000 intentos de prueba de trabajo en una sola máquina. El resultado documenta ese equipo y la configuración de la prueba.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/dac12c0">Ver cambio <code>dac12c0</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-14">14 dic 2026</time><div><h3>Sincronización desde dos redes distintas</h3><p>Una PC y un Android con datos móviles se sincronizaron en testnet. Se validó una transferencia y la recuperación del estado tras reiniciar.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/c672210">Ver cambio <code>c672210</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-13">13 dic 2026</time><div><h3>Parámetros de mainnet</h3><p>Se incorporó el perfil con las reglas de emisión, halving, maduración y ticker SIXC.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/834a35c">Ver cambio <code>834a35c</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-13">13 dic 2026</time><div><h3>Testnet, persistencia y explorador local</h3><p>Se agregó el perfil testnet-v1, persistencia de la cadena, cifrado de wallet y un explorador de solo lectura.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/2b088fd">Ver cambio <code>2b088fd</code></a></p></div></li>
+      </ol>
+    </section>
+    <section class="topic" id="rust" aria-labelledby="topic-rust">
+      <h2 id="topic-rust">Implementación en Rust</h2>
+      <ol class="entries">
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Firmas híbridas ML-DSA-44</h3><p>El nodo y la wallet de Rust incorporaron la firma híbrida compatible con el formato de Python. La wallet web usa secp256k1 clásico.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/06dd56a">Ver cambio <code>06dd56a</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Nodo, P2P y RPC</h3><p>El puerto a Rust incorporó comunicación entre pares, sincronización, RPC y una interfaz de línea de comandos.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/4fe5817">Ver cambio <code>4fe5817</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Wallet cifrada y motor de consenso</h3><p>Se incorporó el almacenamiento cifrado de claves y el flujo de envío. El motor incluye bloques, transacciones, selección de cadena, cola de transacciones y minería.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/2bbb990">Ver cambio <code>2bbb990</code></a><a href="https://github.com/AINSIDME/sixcoin/commit/a549503">Cambio relacionado <code>a549503</code></a></p></div></li>
+      </ol>
+    </section>
+    <section class="topic" id="wallet" aria-labelledby="topic-wallet">
+      <h2 id="topic-wallet">Wallet web y herramientas</h2>
+      <ol class="entries">
+        <li class="entry"><time datetime="2026-12-16">16 dic 2026</time><div><h3>Rediseño de la web y registro de cambios</h3><p>La web presenta la marca SixC Coin y un flujo separado para crear una wallet, consultar saldo y abrir el panel de minería. El historial tiene su propia página.</p></div></li>
+        <li class="entry"><time datetime="2026-12-15">15 dic 2026</time><div><h3>Wallet web y panel local</h3><p>La wallet genera la clave en el navegador. El panel local recibe la dirección pública para consultar el saldo y preparar la minería.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/2ebe543">Ver cambio <code>2ebe543</code></a><a href="https://github.com/AINSIDME/sixcoin/commit/1a63238">Cambio relacionado <code>1a63238</code></a></p></div></li>
+        <li class="entry"><time datetime="2026-12-14">14 dic 2026</time><div><h3>Piloto de instalación corregido</h3><p>Se revisaron los pasos de PowerShell, los comandos de wallet y la distinción entre saldo total y saldo gastable.</p><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commit/254b481">Ver cambio <code>254b481</code></a><a href="https://github.com/AINSIDME/sixcoin/commit/6d249cf">Cambio relacionado <code>6d249cf</code></a></p></div></li>
+      </ol>
+    </section>
+    <section class="topic" id="historial"><h2>Registro de commits</h2><p class="muted small">El registro de GitHub incluye los cambios posteriores a esta selección.</p>
+      <p class="links"><a href="https://github.com/AINSIDME/sixcoin/commits/master/">Abrir historial en GitHub ↗</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/ROADMAP_PENDING.md">Trabajo pendiente ↗</a></p>
+      <details><summary>Ver 37 commits anteriores a este rediseño</summary><ul class="commit-list">
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/dac12c0e8640e083fe70c9f9c5258320495803e0">Add a throwaway miner benchmark answering a direct speed question</a><code>dac12c0</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/d4ad795674b492919383922c5fc5a604b628dee7">Add property-based fuzzing for consensus/parsing, fix a real localhost RPC latency bug</a><code>d4ad795</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/8b18d17f8494c6dd49f7fc375b1bf851efb1ca81">Fix real consensus bug: losing side-branch probe permanently deleted undo data</a><code>8b18d17</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/06dd56a0d6f2b32f78f09fa2fe0544c8ffea95ee">Rust port: hybrid post-quantum (ML-DSA-44 / FIPS 204) signatures</a><code>06dd56a</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/4fe5817c1b13594c002217b985a54371b2914a8e">Rust port: P2P networking, node orchestration, RPC, CLI binary</a><code>4fe5817</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/2bbb990832ceaa76226eb2f665215621dc66a519">Rust port: wallet (encrypted key storage, send flow)</a><code>2bbb990</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/a549503c97634d84295df50c687df70956c06e3a">Rust port: full consensus core (tx, block, chainstate, mempool, miner)</a><code>a549503</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/ac0e89d9082123c5cdb254551600c967cfc47673">Start the Rust port: crypto primitives, verified against Python</a><code>ac0e89d</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/c2ffccb9990949e0323b94daf583d119960fab83">Shrink the seal badge&#39;s text so SIXC fits without touching the ring</a><code>c2ffccb</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/3609623ae6380db282bc77c113abc8d1d080f4c4">Fix the site header&#39;s badge: SIXC, not SIX</a><code>3609623</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/2ebe543552db092975987add68320851789c1dfc">Give the web wallet panel a dedicated local port</a><code>2ebe543</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/64e1991e98beb2e18381d713967e044b1ea7791f">Make public wallet connect through the local SixCoin panel</a><code>64e1991</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/1a63238055b29ac34c624ad887f53242c0a46ccb">Add SixCoin public website and local wallet mining panel</a><code>1a63238</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/3ce70b7968a76ad10c0c4599200f13d5738f1007">Redact the real first/last name from PUBLISH_REVIEW.md&#39;s audit commands</a><code>3ce70b7</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/3507b1b196b75f05e8fe7c27370c0d38d9d4de76">Redact the real email example from PUBLISH_REVIEW.md</a><code>3507b1b</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/9c9657b4561461a5b002a9f7409bfb6a092591a0">Fix: a losing side-branch block&#39;s tx was dropped from the mempool forever</a><code>9c9657b</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/9fd64aa9c4ee1abeb32127b53aa7b03793d1f7b3">Remove README reference to the removed Kraken listing draft</a><code>9fd64aa</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/610eb420377f9a7a8a0b1118dc76465bed5f087e">Publish mainnet genesis and a join guide for other operators</a><code>610eb42</code></li>
+      <li><time datetime="2026-12-15">15 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/78bee5c574372d8d3208046a3f33df3a95be5f73">Exclude local test/mining scratch folders from the public repo</a><code>78bee5c</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/c6722108041505408c96f984e8cd804db5fbd8f9">Record the real-NAT cross-machine test: PASSED</a><code>c672210</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/3860379c387ce7c658d1ff1078d1fb1b942bd5f5">Plan a solo real-NAT test: phone on mobile data instead of a third operator</a><code>3860379</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/e3c2722bd4f89c10986bf94b68a57c5da5684233">Record staged pilot rollout and the decision to contact Trail of Bits first</a><code>e3c2722</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/6d249cff36b665dccafb558666a919137442d2f4">Record the pilot-v2 package rebuild and its real verification</a><code>6d249cf</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/254b481924e047cbf183108c7dea12ca7604301c">Fix 6 real bugs found by actually running the pilot operator guide</a><code>254b481</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/9ede38d280b448789b72f9aaefcc504effa25bb4">Add a generic pilot-invitation draft for posting in communities</a><code>9ede38d</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/3c95ed6e5778a34d56b0085eb4a933de3bf1bdce">Prepare closed 3-5 operator pilot and refine the audit RFP</a><code>3c95ed6</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/4e96647ec9cf2757f0aa5d392eb53fcecdb538a4">Prepare GitHub publish, audit RFP, legal briefing, and mainnet readiness docs</a><code>4e96647</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/7751a08fb8dc7e80c2a54981694c6d54d5de5484">Sync docs with the real 2026-12-14 cross-machine test result</a><code>7751a08</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/4bfe66b12f3609f6a6a9735a264d6f8e02a49a9b">Re-check mining calibration; note it does not resolve the mainnet placeholder</a><code>4bfe66b</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/fc8bfd7121eef70282c8d85aa3f72a22b6d2a899">Document the real cross-machine test: PC + Android phone, real network</a><code>fc8bfd7</code></li>
+      <li><time datetime="2026-12-14">14 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/bb259fba319f18d3be2f99a4acb8b1e74375b121">Fix missing network-profile application in cross_machine_test.py</a><code>bb259fb</code></li>
+      <li><time datetime="2026-12-13">13 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/834a35c725728d12c37a0bf2498b6c0f2b52828f">Add mainnet network profile with confirmed parameters and ticker</a><code>834a35c</code></li>
+      <li><time datetime="2026-12-13">13 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/d3d2d3ebc2a4cbe057ab401d2dd4ce2d20705a58">Add cross-machine test harness, close 4 consensus test gaps, prep review docs</a><code>d3d2d3e</code></li>
+      <li><time datetime="2026-12-13">13 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/27704f27b2db28fb5ec344eebdc3735ef64b53ce">Add P2P resilience tests, adversarial reorg demo, emission immutability and fuzzing</a><code>27704f2</code></li>
+      <li><time datetime="2026-12-13">13 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/8af981a6480c73dc23bd29dfbaf89a46828a0c7f">Add P2P connect retry with backoff, NETWORK_MAGIC handshake check, partition test</a><code>8af981a</code></li>
+      <li><time datetime="2026-12-13">13 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/2b088fd899ceeeeeea5850a1166dd73e83d4979b">Add testnet-v1 network profile, encrypted wallets, chain persistence, explorer</a><code>2b088fd</code></li>
+      <li><time datetime="2026-12-13">13 dic 2026</time><a href="https://github.com/AINSIDME/sixcoin/commit/f2d808391c87c7f0e11e88f5689d9c41bf435dc1">SixCoin: local-testnet cryptocurrency prototype with consensus engine, 3-node P2P demo, and test suite</a><code>f2d8083</code></li>
+      </ul></details>
+    </section></div>
+  </div>
+</main>
+<footer class="wrap foot"><a href="index.html">SixC Coin</a><div class="links"><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/TEST_RESULTS.md">Resultados de pruebas</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas</a><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a></div></footer>
+</body>
+</html>
