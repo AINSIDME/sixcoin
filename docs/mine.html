@@ -311,8 +311,11 @@ async function mine(continuous) {
   renderNode();
   let mined = 0;
   let round = 0;
-  let ticker;
+  let ticker, statusPoller;
   const sessionStart = Date.now();
+  const heightAtStart = snapshot?.tip_height;
+  const perMinuteEstimate = formatHashes(PY_HASHRATE_ESTIMATE * 60);
+  statusPoller = setInterval(() => { refresh().catch(() => {}); }, 2000);
   try {
     do {
       round += 1;
@@ -321,10 +324,15 @@ async function mine(continuous) {
       clearInterval(ticker);
       ticker = setInterval(() => {
         const elapsedMs = Date.now() - roundStart;
+        const sessionMs = Date.now() - sessionStart;
         const estHashes = (elapsedMs/1000) * PY_HASHRATE_ESTIMATE;
+        const grown = snapshot?.tip_height !== undefined && heightAtStart !== undefined
+          ? snapshot.tip_height - heightAtStart : 0;
         byId('mining-detail').textContent = 'Intento '+round+' · '+formatElapsed(elapsedMs)
-          +' transcurridos · ~'+formatHashes(estHashes)+' hashes probados (estimado según benchmark local) de hasta 500.000 por intento · '
-          +formatElapsed(Date.now()-sessionStart)+' en esta sesión';
+          +' transcurridos · ~'+formatHashes(estHashes)+' hashes probados (estimado: ~'+formatHashes(PY_HASHRATE_ESTIMATE)
+          +'/s, ~'+perMinuteEstimate+'/min) de hasta 500.000 por intento · '
+          +formatElapsed(sessionMs)+' en esta sesión · altura +'+grown+' desde que arrancaste (de otros mineros o el tuyo) · '
+          +(snapshot?.peers ?? 0)+' peer(s)';
       }, 300);
       const result = await api('mine',{address});
       clearInterval(ticker);
@@ -336,7 +344,7 @@ async function mine(continuous) {
       ? ('Último bloque encontrado en el intento '+round+', tras '+formatElapsed(Date.now()-sessionStart)+' de minería en esta sesión.')
       : ('Sin bloques encontrados tras '+round+' intento(s) y '+formatElapsed(Date.now()-sessionStart)+'.');
   } catch (error) { say('mining-status',error.message,true); }
-  finally { clearInterval(ticker); mining = false; renderNode(); }
+  finally { clearInterval(ticker); clearInterval(statusPoller); mining = false; renderNode(); }
 }
 byId('mine').addEventListener('click', () => mine(false));
 byId('continuous').addEventListener('click', () => mine(true));
