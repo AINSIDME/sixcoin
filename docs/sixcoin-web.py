@@ -10,7 +10,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
@@ -174,6 +174,19 @@ def make_handler(node, demo, version, decode_address, spendable, consensus_error
                         )
                         with urlopen(req, timeout=180) as resp:
                             rust_data = json.loads(resp.read())
+                    except HTTPError as exc:
+                        if exc.code == 409:
+                            # Another miner (this same tab, another tab, or a
+                            # standalone script like continuous_mine.py) already
+                            # has an attempt running against this Rust node.
+                            # Surface the same message the panel's own
+                            # mining_lock uses, so the page's existing
+                            # wait-and-retry logic handles it instead of
+                            # erroring out and racing a second hashing attempt.
+                            self.send_json(409, {"error": "Ya hay un intento de minería en curso."})
+                        else:
+                            self.send_json(502, {"error": f"El nodo Rust devolvió un error ({exc.code})."})
+                        return
                     except URLError:
                         self.send_json(502, {"error": f"No se pudo contactar el nodo Rust en {rust_rpc}. ¿Está corriendo?"})
                         return

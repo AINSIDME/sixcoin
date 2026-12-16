@@ -67,6 +67,11 @@ pub struct Node {
     pub p2p: Arc<P2PNode>,
     log: Mutex<Vec<String>>,
     chain_store: Option<PathBuf>,
+    // Held only for the duration of a mining attempt, so two concurrent
+    // /mine RPC callers (e.g. a standalone script and the web panel) don't
+    // each spin up a full hashing attempt at once and starve each other's
+    // CPU. try_mine_blocks below rejects the second caller instead.
+    mining_lock: Mutex<()>,
 }
 
 struct NodeDispatch(Weak<Node>);
@@ -151,6 +156,7 @@ impl Node {
             p2p: Arc::new(P2PNode::new(host, port)),
             log: Mutex::new(Vec::new()),
             chain_store,
+            mining_lock: Mutex::new(()),
         });
         node.p2p.set_dispatch(Arc::new(NodeDispatch(Arc::downgrade(&node))));
         Ok(node)
@@ -468,6 +474,22 @@ impl Node {
         for block in ready {
             self.try_accept_block(block, None);
         }
+    }
+
+    /// Like `mine_blocks`, but returns `None` instead of actually mining if
+    /// another mining attempt is already in progress (on any thread/caller),
+    /// so two concurrent miners against this node never both spend CPU
+    /// hashing at once. Used by the RPC `/mine` endpoint; `mine_blocks`
+    /// itself stays unguarded for direct/test callers that already run
+    /// sequentially.
+    pub fn try_mine_blocks(
+        &self,
+        count: u64,
+        reward_address: &str,
+        max_attempts_per_block: u64,
+    ) -> Option<Vec<String>> {
+        let _guard = self.mining_lock.try_lock().ok()?;
+        Some(self.mine_blocks(count, reward_address, max_attempts_per_block))
     }
 
     pub fn mine_blocks(&self, count: u64, reward_address: &str, max_attempts_per_block: u64) -> Vec<String> {

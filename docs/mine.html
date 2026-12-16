@@ -370,12 +370,14 @@ async function mine(continuous) {
           +(snapshot?.peers ?? 0)+' peer(s)';
       }, 300);
       let result;
-      for (let wait = 0; ; wait += 1) {
+      const waitStart = Date.now();
+      const maxWaitMs = attemptCap / hashrateEstimate * 1000 + 30000;
+      for (;;) {
         try { result = await api('mine',{address, engine: useRust ? 'rust' : 'python'}); break; }
         catch (err) {
-          if (err.message === 'Ya hay un intento de minería en curso.' && wait < 8) {
-            byId('mining-detail').textContent = 'Esperando a que termine un intento anterior (de esta misma pestaña u otra) antes de seguir…';
-            await new Promise((resolve) => setTimeout(resolve, 1200));
+          if (err.message === 'Ya hay un intento de minería en curso.' && Date.now() - waitStart < maxWaitMs) {
+            byId('mining-detail').textContent = 'Esperando a que termine un intento anterior (de esta misma pestaña, otra, u otro minero como continuous_mine.py) antes de seguir…';
+            await new Promise((resolve) => setTimeout(resolve, 1500));
             continue;
           }
           throw err;

@@ -112,8 +112,16 @@ fn handle_post(node: &Arc<Node>, request: tiny_http::Request, path: &str, body: 
                 respond_json(request, 400, serde_json::json!({"error": "missing address"}));
                 return;
             };
-            let mined = node.mine_blocks(count, address, 50_000_000);
-            respond_json(request, 200, serde_json::json!({"mined": mined, "tip_height": node.tip_height()}));
+            match node.try_mine_blocks(count, address, 50_000_000) {
+                Some(mined) => respond_json(
+                    request, 200,
+                    serde_json::json!({"mined": mined, "tip_height": node.tip_height()}),
+                ),
+                None => respond_json(
+                    request, 409,
+                    serde_json::json!({"error": "Ya hay un intento de minería en curso."}),
+                ),
+            }
         }
         "/submit_tx" => {
             let Some(td) = payload.get("tx") else {
