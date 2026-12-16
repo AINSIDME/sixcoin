@@ -229,7 +229,8 @@ class P2PNode:
     def connect_with_retry(self, host: str, port: int, initial_delay: float = 1.0,
                             max_delay: float = 30.0) -> threading.Thread:
         """Like connect(), but keeps retrying with exponential backoff instead
-        of giving up after one failed attempt.
+        of giving up after one failed attempt, and keeps doing so for the
+        life of the node, not just until the first success.
 
         Fixes a real startup race: cmd_node previously called connect_peer()
         exactly once, immediately after starting -- if the target peer's
@@ -238,18 +239,32 @@ class P2PNode:
         nodes stayed disconnected forever with no error, no retry, and no
         way to recover short of restarting one of them. This runs in a
         background thread and keeps trying until connect() succeeds or the
-        node is stopping -- it does not keep reconnecting after that first
-        success (a peer that later drops is a separate, already-handled
-        disconnect, not "still starting up").
+        node is stopping.
+
+        Also fixes a second, real outage: this used to return as soon as the
+        first connection succeeded, on the theory that a peer dropping later
+        was "a separate, already-handled disconnect". Nothing actually
+        handled it -- a public seed node's only configured peer silently
+        dropped (a VM restart elsewhere on the same network) and nothing
+        ever redialed it, leaving it permanently stuck at peers=0 and its
+        last-synced height, invisible to anyone until a human noticed and
+        restarted a process by hand. Now, once connected, this waits for
+        that peer to actually disconnect and then resumes retrying from
+        `initial_delay`, so a transient drop heals itself the same way a
+        slow startup already did.
         """
         def _loop() -> None:
             delay = initial_delay
             while not self._stop.is_set():
-                if self.connect(host, port) is not None:
-                    return
-                if self._stop.wait(delay):
-                    return
-                delay = min(delay * 2, max_delay)
+                peer = self.connect(host, port)
+                if peer is None:
+                    if self._stop.wait(delay):
+                        return
+                    delay = min(delay * 2, max_delay)
+                    continue
+                delay = initial_delay
+                while peer.alive and not self._stop.is_set():
+                    self._stop.wait(1.0)
         t = threading.Thread(target=_loop, daemon=True)
         t.start()
         return t

@@ -207,9 +207,13 @@ impl P2PNode {
         Some(peer)
     }
 
-    /// Like `connect`, but keeps retrying with exponential backoff instead
-    /// of giving up after one failed attempt -- see `sixcoin/p2p.py`'s
-    /// `connect_with_retry` docstring for the real startup race this fixes.
+    /// Keeps retrying a peer with exponential backoff, and keeps doing so for
+    /// the life of the node, not just until the first success: once
+    /// connected, this waits for that peer to actually disconnect and then
+    /// resumes retrying from the initial delay, instead of returning and
+    /// leaving a later drop permanently unhandled (same fix as the Python
+    /// port's `connect_with_retry`, after a real outage: a configured peer
+    /// dropped once and nothing ever redialed it).
     pub fn connect_with_retry(self: &Arc<Self>, host: &str, port: u16) {
         let this = Arc::clone(self);
         let host = host.to_string();
@@ -217,11 +221,18 @@ impl P2PNode {
             let mut delay = Duration::from_secs(1);
             let max_delay = Duration::from_secs(30);
             while !this.stop.load(Ordering::SeqCst) {
-                if this.connect(&host, port).is_some() {
-                    return;
+                match this.connect(&host, port) {
+                    Some(peer) => {
+                        delay = Duration::from_secs(1);
+                        while peer.is_alive() && !this.stop.load(Ordering::SeqCst) {
+                            thread::sleep(Duration::from_secs(1));
+                        }
+                    }
+                    None => {
+                        thread::sleep(delay);
+                        delay = (delay * 2).min(max_delay);
+                    }
                 }
-                thread::sleep(delay);
-                delay = (delay * 2).min(max_delay);
             }
         });
     }
