@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixC Coin � Wallet y miner�a</title><meta name="description" content="Cre� y conect� una wallet SixC Coin para minar con tu nodo local."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixC Coin · Wallet y minería</title><meta name="description" content="Creá y conectá una wallet SixC Coin para minar con tu nodo local."><style>
 
 :root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -123,39 +123,39 @@ section{margin-bottom:40px}}
 @media(prefers-reduced-motion:no-preference){button,.button,a{transition:background-color .15s,color .15s,border-color .15s}}
 </style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
 <header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></nav></header>
-<main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Wallet � Mainnet</p><h1>Wallet y <em>miner�a.</em></h1><p>Cre� una wallet o us� una direcci�n que ya tengas. Consult� el saldo y control� la miner�a desde el panel de tu nodo.</p><div class="actions"><a class="button" href="#consultar">Ya tengo una direcci�n</a><a href="index.html#empezar">Gu�a de instalaci�n </a></div></div>
+<main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Wallet · Mainnet</p><h1>Wallet y <em>minería.</em></h1><p>Creá una wallet o usá una dirección que ya tengas. Consultá el saldo y controlá la minería desde el panel de tu nodo.</p><div class="actions"><a class="button" href="#consultar">Ya tengo una dirección</a><a href="index.html#empezar">Guía de instalación →</a></div></div>
 <div class="wallet-grid">
-  <article class="panel wallet-form"><h2>Tu wallet</h2><p class="muted small">Gener� una direcci�n SIXC y guard� su respaldo antes de cerrar esta p�gina.</p>
+  <article class="panel wallet-form"><h2>Tu wallet</h2><p class="muted small">Generá una dirección SIXC y guardá su respaldo antes de cerrar esta página.</p>
     <button class="primary" type="button" id="generate" disabled>Generar wallet nueva</button>
-    <details id="import-details"><summary>Recuperar una wallet</summary><form id="import" class="wallet-form"><div class="fields"><label for="existing">Importar una clave privada existente</label><input id="existing" type="password" placeholder="64 caracteres hexadecimales" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64"><small>Us� esta opci�n para recuperar una wallet SixC Coin con su clave privada.</small></div><button type="submit" id="import-button" disabled>Importar clave</button></form></details>
-    <p id="crypto-status" class="status" role="status">Cargando criptograf�a y comprobando el vector de referencia.</p>
+    <details id="import-details"><summary>Recuperar una wallet</summary><form id="import" class="wallet-form"><div class="fields"><label for="existing">Importar una clave privada existente</label><input id="existing" type="password" placeholder="64 caracteres hexadecimales" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64"><small>Usá esta opción para recuperar una wallet SixC Coin con su clave privada.</small></div><button type="submit" id="import-button" disabled>Importar clave</button></form></details>
+    <p id="crypto-status" class="status" role="status">Cargando criptografía y comprobando el vector de referencia…</p>
     <div id="wallet-output" class="wallet-form" hidden>
-      <label for="address">Direcci�n p�blica</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
+      <label for="address">Dirección pública</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
       <details id="backup-details"><summary>Ver respaldo privado</summary><label for="secret">Clave privada</label><div class="copyline"><input id="secret" type="password" readonly spellcheck="false" autocomplete="off"><button type="button" data-copy="secret" data-status="wallet-copy-status">Copiar</button></div>
       <label for="wallet-json">Contenido de <code>mi_wallet.json</code></label><div class="copyline"><textarea id="wallet-json" rows="7" readonly spellcheck="false" autocomplete="off"></textarea><button type="button" data-copy="wallet-json" data-status="wallet-copy-status">Copiar</button></div>
-      <div class="notice"><p><strong>Guard� el respaldo antes de cerrar o recargar.</strong> La clave y este archivo est�n en texto plano. Guardalos en un lugar privado, limpi� el portapapeles despu�s de usarlos y cifr� el archivo con <code>wallet-encrypt</code> antes de conservarlo en disco.</p></div></details>
+      <div class="notice"><p><strong>Guardá el respaldo antes de cerrar o recargar.</strong> La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con <code>wallet-encrypt</code> antes de conservarlo en disco.</p></div></details>
       <button type="button" id="clear">Limpiar esta pantalla</button><p id="wallet-copy-status" class="status" role="status"></p>
     </div>
   </article>
-  <article class="panel wallet-form connect-card" id="consultar"><h2>Consultar saldo</h2><p class="muted" id="node-help">Us� una direcci�n p�blica para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.</p>
-    <div class="fields"><label for="public-address">Direcci�n p�blica SIXC</label><input id="public-address" placeholder="Peg� tu direcci�n p�blica" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si gener�s o import�s una wallet arriba, completamos este campo autom�ticamente.</small></div>
-    <div id="local-setup" class="mode-note"><strong>Necesit�s un nodo local para consultar saldo y minar.</strong><span>Si el panel no abre, inici� SixC Coin en tu equipo.</span><a href="index.html#empezar">Ver c�mo iniciar el panel </a></div><p id="launch-status" class="status" role="status"></p>
-    <a class="button primary" id="open-local-panel" href="http://127.0.0.1:18091/wallet.html" target="_blank" rel="noopener noreferrer">Consultar en el panel local ?</a>
-    <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Direcci�n de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>Solicit� una direcci�n a un operador por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>. Us� un peer de confianza.</small></div>
+  <article class="panel wallet-form connect-card" id="consultar"><h2>Consultar saldo</h2><p class="muted" id="node-help">Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.</p>
+    <div class="fields"><label for="public-address">Dirección pública SIXC</label><input id="public-address" placeholder="Pegá tu dirección pública" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si generás o importás una wallet arriba, completamos este campo automáticamente.</small></div>
+    <div id="local-setup" class="mode-note"><strong>Necesitás un nodo local para consultar saldo y minar.</strong><span>Iniciá el panel en tu equipo antes de abrir la consulta.</span><a href="index.html#empezar">Ver cómo iniciar el panel →</a></div><p id="launch-status" class="status" role="status"></p>
+    <a class="button primary" id="open-local-panel" href="http://127.0.0.1:18091/wallet.html" target="_blank" rel="noopener noreferrer">Consultar en el panel local ↗</a>
+    <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>Solicitá una dirección a un operador por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>. Usá un peer de confianza.</small></div>
     <button id="connect-wallet" type="button" hidden disabled>Consultar saldo</button>
     <p class="status" id="node-status" role="status"></p>
-    <div class="numbers" id="node-metrics" aria-label="Saldo y estado de la red" hidden><div class="metric"><b id="balance">-</b><span>Saldo total</span></div><div class="metric"><b id="spendable">-</b><span>Disponible para gastar</span></div><div class="metric"><b id="height">-</b><span>Altura local</span></div><div class="metric"><b id="peers">-</b><span>Pares activos</span></div></div>
-    <div class="mine-card" id="mining-controls" hidden><h2>Miner�a</h2><div class="actions left"><button id="mine" class="primary" type="button" disabled>Minar un bloque</button><button id="continuous" type="button" disabled>Miner�a continua</button><button id="stop" type="button" disabled>Parar al terminar el intento</button></div>
-    <p class="status" id="mining-status" role="status">Primero conect� tu wallet y esper� al menos un peer en mainnet.</p><small>El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.</small></div>
+    <div class="numbers" id="node-metrics" aria-label="Saldo y estado de la red" hidden><div class="metric"><b id="balance">—</b><span>Saldo total</span></div><div class="metric"><b id="spendable">—</b><span>Disponible para gastar</span></div><div class="metric"><b id="height">—</b><span>Altura local</span></div><div class="metric"><b id="peers">—</b><span>Pares activos</span></div></div>
+    <div class="mine-card" id="mining-controls" hidden><h2>Minería</h2><div class="actions left"><button id="mine" class="primary" type="button" disabled>Minar un bloque</button><button id="continuous" type="button" disabled>Minería continua</button><button id="stop" type="button" disabled>Parar al terminar el intento</button></div>
+    <p class="status" id="mining-status" role="status">Primero conectá tu wallet y esperá al menos un peer en mainnet.</p><small>El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.</small></div>
   </article>
 </div>
-<div class="wallet-bottom"><article class="panel"><h3>Preparar el panel local</h3><p class="muted small">Desde la ra�z del repositorio, ejecut� el lanzador que vino con estas p�ginas. Abr� la direcci�n local que imprime. En macOS o Linux, us� el comando correspondiente de la gu�a. No hace falta abrir un puerto en el router para conectar tu nodo como cliente.</p><div class="copyline"><pre class="command" id="launcher">.\.venv\Scripts\python.exe ".\docs\sixcoin-web.py"</pre><button type="button" data-copy="launcher">Copiar</button></div><p><a href="index.html#empezar">Ver instalaci�n en Windows, macOS y Linux </a></p><p class="status" id="copy-status" role="status"></p></article><article class="panel"><h3>Alternativa desde la terminal</h3><p class="muted small">Para un nodo separado cuyo RPC ya est� disponible en <code>127.0.0.1:19902</code>. Este comando mina un bloque y usa tu direcci�n p�blica.</p><div class="copyline"><pre class="command" id="mine-command">.\.venv\Scripts\python.exe -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1</pre><button type="button" data-copy="mine-command">Copiar</button></div><details><summary>Cifrar el archivo de wallet en PowerShell</summary><p>Guard� el JSON como <code>mi_wallet.json</code>. El comando siguiente pide la contrase�a sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprob� antes que tu respaldo sea recuperable.</p><div class="copyline"><pre class="command" id="encrypt">$env:SIXCOIN_WALLET_PASSPHRASE = Read-Host "Contrase�a nueva" -MaskInput
+<div class="wallet-bottom"><article class="panel"><h3>Preparar el panel local</h3><p class="muted small">Desde la raíz del repositorio, ejecutá el lanzador que vino con estas páginas. Abrí la dirección local que imprime. En macOS o Linux, usá el comando correspondiente de la guía. No hace falta abrir un puerto en el router para conectar tu nodo como cliente.</p><div class="copyline"><pre class="command" id="launcher">.\.venv\Scripts\python.exe ".\docs\sixcoin-web.py"</pre><button type="button" data-copy="launcher">Copiar</button></div><p><a href="index.html#empezar">Ver instalación en Windows, macOS y Linux →</a></p><p class="status" id="copy-status" role="status"></p></article><article class="panel"><h3>Alternativa desde la terminal</h3><p class="muted small">Para un nodo separado cuyo RPC ya esté disponible en <code>127.0.0.1:19902</code>. Este comando mina un bloque y usa tu dirección pública.</p><div class="copyline"><pre class="command" id="mine-command">.\.venv\Scripts\python.exe -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1</pre><button type="button" data-copy="mine-command">Copiar</button></div><details><summary>Cifrar el archivo de wallet en PowerShell</summary><p>Guardá el JSON como <code>mi_wallet.json</code>. El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.</p><div class="copyline"><pre class="command" id="encrypt">$env:SIXCOIN_WALLET_PASSPHRASE = Read-Host "Contraseña nueva" -MaskInput
 try {
     .\.venv\Scripts\python.exe -m sixcoin.cli wallet-encrypt --wallet mi_wallet.json --passphrase-env SIXCOIN_WALLET_PASSPHRASE --no-backup
 } finally {
     Remove-Item Env:SIXCOIN_WALLET_PASSPHRASE
 }</pre><button type="button" data-copy="encrypt">Copiar</button></div></details></article></div>
-</main><footer class="wrap foot"><p>La wallet y las claves se mantienen en esta p�gina. El panel local solo usa tu direcci�n p�blica.</p><div class="links"><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></footer>
+</main><footer class="wrap foot"><p>La wallet y las claves se mantienen en esta página. El panel local solo usa tu dirección pública.</p><div class="links"><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></footer>
 <script>const byId = (id) => document.getElementById(id);
 function say(id, message, error = false) {
   const result = byId(id);
@@ -182,7 +182,7 @@ document.addEventListener('click', async (event) => {
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-    say(button.dataset.status || 'copy-status', 'El navegador no permiti� copiar. El texto qued� seleccionado para copiarlo manualmente.', true);
+    say(button.dataset.status || 'copy-status', 'El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.', true);
   }
 });</script>
 <script type="module">
@@ -240,7 +240,7 @@ function showWallet(bytes) {
   byId('mine-command').textContent = baseMining.replace('TU_DIRECCION', next);
   byId('backup-details').open = false;
   byId('wallet-output').hidden = false;
-  say('wallet-copy-status', 'Guard� el respaldo de la wallet.');
+  say('wallet-copy-status', 'Guardá el respaldo de la wallet.');
   refresh().catch(showNodeError);
 }
 async function api(path, body) {
@@ -250,22 +250,22 @@ async function api(path, body) {
   };
   let response;
   try { response = await fetch(endpoint(path), init); }
-  catch { throw new Error('El panel local dej� de responder. Volv� a iniciarlo y recarg� la p�gina.'); }
+  catch { throw new Error('El panel local dejó de responder. Volvé a iniciarlo y recargá la página.'); }
   if (!response.headers.get('Content-Type')?.includes('application/json')) {
-    throw new Error('La direcci�n del panel no devolvi� datos de SixC Coin.');
+    throw new Error('La dirección del panel no devolvió datos de SixC Coin.');
   }
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'El nodo no respondi� correctamente.');
+  if (!response.ok) throw new Error(data.error || 'El nodo no respondió correctamente.');
   return data;
 }
 const units = (amount) => typeof amount === 'number'
   ? new Intl.NumberFormat('es', {maximumFractionDigits:8}).format(amount / 100_000_000) + (config?.demo ? ' de prueba' : ' SIXC')
-  : '-';
+  : '—';
 function renderNode() {
-  byId('height').textContent = snapshot?.tip_height ?? '-';
-  byId('peers').textContent = snapshot?.peers ?? '-';
-  byId('balance').textContent = linked ? units(snapshot?.balance) : '-';
-  byId('spendable').textContent = linked ? units(snapshot?.spendable) : '-';
+  byId('height').textContent = snapshot?.tip_height ?? '—';
+  byId('peers').textContent = snapshot?.peers ?? '—';
+  byId('balance').textContent = linked ? units(snapshot?.balance) : '—';
+  byId('spendable').textContent = linked ? units(snapshot?.spendable) : '—';
   const ready = Boolean(snapshot?.can_mine && linked && !mining);
   byId('connect-wallet').disabled = !config || !enteredAddress() || linked || mining;
   byId('mine').disabled = !ready;
@@ -275,8 +275,8 @@ function renderNode() {
   for (const id of ['generate','import-button','clear']) byId(id).disabled = !libs || mining;
   if (snapshot) {
     const node = snapshot.demo ? 'Demo local' : 'Nodo mainnet';
-    const connection = snapshot.demo ? 'sin moneda oficial' : snapshot.peers ? 'Peer conectado. Verific� la altura antes de usar el saldo.' : 'Sin peers activos. El saldo refleja solo la cadena local.';
-    say('node-status', node + ' � ' + connection + (linked ? ' � wallet conectada' : ''));
+    const connection = snapshot.demo ? 'sin moneda oficial' : snapshot.peers ? 'Peer conectado. Verificá la altura antes de usar el saldo.' : 'Sin peers activos. El saldo refleja solo la cadena local.';
+    say('node-status', node + ' · ' + connection + (linked ? ' · wallet conectada' : ''));
   }
 }
 function showNodeError(error) {
@@ -304,10 +304,10 @@ byId('open-local-panel').addEventListener('click', (event) => {
   if (value && !looksLikeAddress(value)) {
     event.preventDefault();
     byId('public-address').focus();
-    say('launch-status','Ingres� una direcci�n p�blica de mainnet que empiece con D, o dej� el campo vac�o para abrir el panel.',true);
+    say('launch-status','Ingresá una dirección pública de mainnet que empiece con D, o dejá el campo vacío para abrir el panel.',true);
     return;
   }
-  say('launch-status','Abriendo el panel local. Si tu navegador dice que no pudo conectarse, inici� el panel desde la gu�a.');
+  say('launch-status','Abriendo el panel local. Si tu navegador dice que no pudo conectarse, iniciá el panel desde la guía.');
   event.currentTarget.href = localPanel + (value ? '#address=' + encodeURIComponent(value) : '');
 });
 byId('generate').addEventListener('click', () => {
@@ -315,7 +315,7 @@ byId('generate').addEventListener('click', () => {
     const key = libs.secp256k1.utils.randomPrivateKey();
     try { showWallet(key); }
     finally { key.fill(0); }
-    say('crypto-status','Wallet generada. Guard� tu respaldo.');
+    say('crypto-status','Wallet generada. Guardá tu respaldo.');
   } catch (error) { say('crypto-status', error.message, true); }
 });
 byId('import').addEventListener('submit', (event) => {
@@ -323,12 +323,12 @@ byId('import').addEventListener('submit', (event) => {
   const input = byId('existing');
   const text = input.value.trim();
   if (!libs || !/^[a-fA-F0-9]{64}$/.test(text)) {
-    say('crypto-status','Ingres� exactamente 64 caracteres hexadecimales.',true);
+    say('crypto-status','Ingresá exactamente 64 caracteres hexadecimales.',true);
     return;
   }
   const key = Uint8Array.from(text.match(/../g), (pair) => parseInt(pair,16));
   try { showWallet(key); input.value = ''; say('crypto-status','Wallet importada.'); }
-  catch { say('crypto-status','La clave no es v�lida para secp256k1.',true); }
+  catch { say('crypto-status','La clave no es válida para secp256k1.',true); }
   finally { key.fill(0); }
 });
 byId('clear').addEventListener('click', () => {
@@ -343,16 +343,16 @@ byId('clear').addEventListener('click', () => {
 byId('connect-peer').addEventListener('click', async () => {
   const button = byId('connect-peer');
   const peer = byId('peer').value.trim();
-  if (!peer) { say('node-status','Ingres� la direcci�n de un peer.',true); return; }
+  if (!peer) { say('node-status','Ingresá la dirección de un peer.',true); return; }
   button.disabled = true;
-  try { await api('peer',{peer}); say('node-status','Conectando al peer.'); }
+  try { await api('peer',{peer}); say('node-status','Conectando al peer…'); }
   catch (error) { say('node-status',error.message,true); }
   finally { button.disabled = false; }
 });
 async function connectWallet() {
   const value = enteredAddress();
   if (!config || !looksLikeAddress(value)) {
-    say('node-status','Ingres� una direcci�n p�blica v�lida para esta red.',true);
+    say('node-status','Ingresá una dirección pública válida para esta red.',true);
     return;
   }
   try {
@@ -376,7 +376,7 @@ async function mine(continuous) {
   let mined = 0;
   try {
     do {
-      say('mining-status','Minando con el nodo local. Bloques encontrados en esta sesi�n: '+ mined);
+      say('mining-status','Minando con el nodo local… Bloques encontrados en esta sesión: '+ mined);
       const result = await api('mine',{address});
       mined += result.mined.length;
       await refresh();
@@ -390,7 +390,7 @@ byId('continuous').addEventListener('click', () => mine(true));
 byId('stop').addEventListener('click', () => {
   stopRequested = true;
   renderNode();
-  say('mining-status','La miner�a terminar� despu�s del intento que est� en curso.');
+  say('mining-status','La minería terminará después del intento que está en curso.');
 });
 async function init() {
   if (isLocal) {
@@ -407,8 +407,8 @@ async function init() {
         byId('peer-form').hidden = config.demo;
         if (config.demo) say('mining-status','Consultá una dirección de prueba para activar la minería de demo.');
         byId('node-help').textContent = config.demo
-          ? 'Este nodo usa una cadena de demostraci�n aislada.'
-          : 'Conect� un peer y despu�s asoci� tu direcci�n p�blica. La clave no sale de la wallet.';
+          ? 'Este nodo usa una cadena de demostración aislada.'
+          : 'Conectá un peer y después asociá tu dirección pública. La clave no sale de la wallet.';
         const handedAddress = new URLSearchParams(location.hash.slice(1)).get('address');
         if (!config.demo && handedAddress && looksLikeAddress(handedAddress)) {
           byId('public-address').value = handedAddress;
@@ -419,7 +419,7 @@ async function init() {
         }
         setInterval(() => refresh().catch(showNodeError), 3000);
       }
-    } catch { say('node-status','No se detect� el lanzador. Pod�s generar una wallet o iniciar el panel local.'); }
+    } catch { say('node-status','No se detectó el lanzador. Podés generar una wallet o iniciar el panel local.'); }
   } else { byId('network-label').textContent = 'Mainnet / Wallet web'; }
   try {
     const [{secp256k1},{sha256},{ripemd160}] = await Promise.all([
@@ -429,12 +429,13 @@ async function init() {
     ]);
     libs = {secp256k1, sha256, ripemd160};
     if (makeAddress(new Uint8Array(32).fill(1), 0x1e) !== expected) throw new Error('vector mismatch');
-    say('crypto-status','Pod�s generar o recuperar tu wallet en este navegador.');
+    say('crypto-status','Podés generar o recuperar tu wallet en este navegador.');
   } catch {
     libs = undefined;
-    say('crypto-status','No se pudieron cargar o verificar las librer�as criptogr�ficas. La wallet qued� deshabilitada.',true);
+    say('crypto-status','No se pudieron cargar o verificar las librerías criptográficas. La wallet quedó deshabilitada.',true);
   }
   renderNode();
 }
 init();
 </script></body></html>
+
