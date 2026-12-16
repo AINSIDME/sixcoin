@@ -18,6 +18,7 @@ STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
     "/wallet.html": "wallet.html",
+    "/mine.html": "mine.html",
     "/actualizaciones.html": "actualizaciones.html",
 }
 
@@ -186,7 +187,7 @@ def main():
     repo = options.repo.resolve()
     if not (repo / "sixcoin" / "node.py").is_file():
         parser.error("Ejecutá este archivo desde la raíz del repositorio SixCoin o indicá --repo.")
-    if not all((HERE / name).is_file() for name in ('index.html', 'wallet.html')):
+    if not all((HERE / name).is_file() for name in ('index.html', 'wallet.html', 'mine.html')):
         parser.error("El lanzador y los dos archivos HTML deben estar en la misma carpeta.")
     sys.path.insert(0, str(repo))
 
