@@ -1,23 +1,145 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixCoin · Minería y red</title><meta name="description" content="Creá tu wallet, conectá tu nodo y miná en SixCoin."><style>:root{color-scheme:dark;--bg:#141310;--paper:#1d1a15;--layer:#252017;--line:#453a2a;--ink:#eee6d6;--muted:#bcaf98;--brass:#d8ad68;--dark:#211407;--green:#b4c891;--warn:#ffcb81;--serif:Georgia,"Times New Roman",serif;--mono:"Cascadia Mono",Consolas,monospace}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif}a{color:var(--brass);text-underline-offset:.22em}button,input,textarea{font:inherit}[hidden]{display:none!important}:focus-visible{outline:2px solid var(--brass);outline-offset:4px}button:disabled{opacity:.48;cursor:not-allowed}button,a{touch-action:manipulation}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid var(--line)}nav,.between,.actions,.foot{display:flex;align-items:center;justify-content:space-between;gap:14px}.navitems{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.navitems a{font-size:.88rem;text-decoration:none;color:var(--muted)}nav{min-height:70px}.brand{color:var(--ink);text-decoration:none;font:700 1.56rem var(--serif);white-space:nowrap}.seal{display:inline-grid;place-items:center;width:35px;height:35px;margin-right:9px;border:1px solid var(--brass);border-radius:50%;font:700 .56rem var(--mono);letter-spacing:-.02em;color:var(--brass);vertical-align:middle}.button,button{border:1px solid #62513a;background:#2a2117;color:var(--ink);padding:.52rem .88rem;border-radius:4px;cursor:pointer;text-decoration:none;font-weight:650;white-space:normal}.button:hover,button:hover:not(:disabled){border-color:var(--brass)}.primary{background:var(--brass);border-color:var(--brass);color:var(--dark)}.eyebrow{font:.78rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 14px}.hero{display:grid;grid-template-columns:1.25fr .75fr;align-items:center;gap:48px;padding:78px 0 64px}.hero.single{display:block;padding:58px 0 26px}.hero h1{margin:0;font:500 clamp(3rem,7vw,5.7rem)/.96 var(--serif);letter-spacing:-.06em}.hero h1 em{font-weight:400;color:var(--brass)}.hero p:not(.eyebrow){max-width:57ch;font-size:1.04rem;color:var(--muted)}.hero .actions{justify-content:flex-start;margin-top:26px;flex-wrap:wrap}.ledger,.panel{background:var(--paper);border:1px solid var(--line);border-radius:5px}.ledger{padding:20px;position:relative}.ledger:before{content:"";position:absolute;inset:6px;border:1px solid var(--line);pointer-events:none}.ledger .eyebrow{padding:6px 0 0}.medallion{width:124px;height:124px;margin:18px auto 23px;display:grid;place-items:center;border:1px solid var(--brass);outline:1px solid #615034;outline-offset:7px;border-radius:50%;font:italic 4.2rem var(--serif);color:var(--brass);box-shadow:inset 0 0 0 9px #252017}.hash{display:block;overflow-wrap:anywhere;font-size:.75rem;color:var(--muted)}.rule{border-top:1px solid var(--line);padding-top:12px}section{padding:38px 0;border-top:1px solid var(--line)}h2{font:500 clamp(1.9rem,4vw,2.7rem)/1.08 var(--serif);letter-spacing:-.025em;margin:0 0 14px}h3{font:500 1.35rem var(--serif);margin:.2rem 0 .4rem}p{margin:.55rem 0 1rem}.muted,small{color:var(--muted)}.small{font-size:.88rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.panel{padding:20px}.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}.metric{padding:15px;background:var(--paper)}.metric b{display:block;font:500 1.55rem var(--serif)}.metric span{font-size:.81rem;color:var(--muted)}.steps{display:grid;gap:10px}.steps .panel{display:grid;grid-template-columns:34px 1fr;gap:12px}.ordinal{font:.8rem var(--mono);color:var(--brass);padding-top:6px}.command,.result{background:#100f0d;border:1px solid var(--line);border-radius:4px;padding:10px 12px;min-width:0;overflow-wrap:anywhere;font: .84rem/1.55 var(--mono);white-space:pre-wrap}.copyline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.copyline button{font-size:.8rem;padding:.5rem .65rem}.command{margin:0}code{font-family:var(--mono)}details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:650;cursor:pointer;color:var(--ink)}details p{color:var(--muted);margin:10px 0 0}.links{display:flex;gap:12px 20px;flex-wrap:wrap}.flag{color:var(--green)}.warn{color:var(--warn)}.notice{border-left:3px solid var(--brass);background:var(--layer);padding:12px 15px}.wallet-grid,.wallet-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.wallet-bottom{margin-top:16px}.wallet-form{display:grid;gap:10px}.wallet-form label{font-size:.89rem}.wallet-form input,textarea{min-width:0;width:100%;background:#100f0d;border:1px solid var(--line);color:var(--ink);padding:.65rem;border-radius:4px;font-family:var(--mono)}textarea{resize:vertical;min-height:122px}.wallet-form .fields{display:grid;gap:5px}.wallet-form p{margin:0}.status{min-height:1.6em;font-size:.87rem;color:var(--muted)}.status.error{color:var(--warn)}.numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.numbers .metric{border:1px solid var(--line);padding:10px}.numbers .metric b{overflow-wrap:anywhere}.left{justify-content:flex-start;flex-wrap:wrap}.foot{align-items:flex-start;padding:23px 0;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted);flex-wrap:wrap}.foot p{margin:0}
-@media(max-width:780px){.hero,.wallet-grid,.wallet-bottom{grid-template-columns:1fr;gap:22px}.hero{padding:47px 0 34px}.hero.single{padding:42px 0 20px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.navitems{gap:10px}.ledger{max-width:460px}}
-@media(max-width:510px){.wrap{width:calc(100% - 28px)}.navitems .desktop{display:none}.metrics,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:14px}.steps .panel{grid-template-columns:25px minmax(0,1fr);gap:7px}section{padding:30px 0}.copyline{align-items:start}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}</style></head><body>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal">SIXC</span>SixCoin</a><div class="navitems"><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="#actualizaciones">Actualizaciones</a><a href="wallet.html">Wallet y minería ↗</a></div></nav></header>
-<main class="wrap">
-  <div class="hero"><div><p class="eyebrow">Red de prueba de trabajo · SIXC</p><h1>Tu wallet.<br><em>Tu nodo.</em></h1><p>SixCoin es una blockchain de código abierto escrita en Python. Creá tu dirección en el navegador, conectá un nodo en tu computadora y miná bajo las mismas reglas de consenso que el resto de la red.</p><div class="actions"><a class="button primary" href="wallet.html">Abrir wallet y minería →</a><a class="button" href="#empezar">Preparar mi nodo</a></div></div>
-  <aside class="ledger" aria-label="Bloque génesis"><p class="eyebrow">Registro de la red</p><div class="medallion" aria-hidden="true">S</div><div class="rule"><h3>Bloque 0 · Génesis</h3><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar hash</button></div></aside></div>
-  <section id="red"><h2>Parámetros de mainnet</h2><div class="metrics"><div class="metric"><b>50 SIXC</b><span>Recompensa inicial</span></div><div class="metric"><b>210.000</b><span>Bloques por halving</span></div><div class="metric"><b>10 min</b><span>Objetivo por bloque</span></div><div class="metric"><b>≈21 M</b><span>Emisión máxima</span></div><div class="metric"><b>100</b><span>Bloques de madurez</span></div></div><p class="muted small">El génesis público incluye una coinbase de 50 SIXC a la dirección del creador, documentada en la guía de mainnet. La recompensa cuenta dentro del límite de emisión. Los 10 minutos son un objetivo, y el tiempo real por bloque varía.</p></section>
-  <section id="empezar"><div class="between"><h2>Empezá a minar</h2><div class="actions" aria-label="Sistema operativo"><button type="button" id="windows" aria-pressed="true">Windows</button><button type="button" id="posix" aria-pressed="false">macOS / Linux</button></div></div>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>SixC Coin � Miner�a y red</title><meta name="description" content="Cre� tu wallet, conect� tu nodo y min� en SixC Coin."><style>
+
+:root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;line-height:1.6}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.04}
+h1{font-size:clamp(3.45rem,8vw,7.4rem)}
+h2{font-size:clamp(2rem,4vw,3.4rem)}
+h3{font-size:1.08rem}
+em{color:var(--gold);font-weight:400}
+a{color:var(--gold);text-underline-offset:.26em}
+a:hover{color:#fff3cb}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+
+.wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
+header{border-bottom:1px solid var(--line);background:#141613}
+nav,.navitems,.brand,.actions,.foot,.between,.links{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+nav{justify-content:space-between;min-height:72px}
+.brand{gap:10px;color:var(--fg);font-weight:730;letter-spacing:-.03em;text-decoration:none;font-size:1.14rem}
+.seal{display:grid;place-items:center;width:36px;aspect-ratio:1;border:1px solid #72684b;border-radius:50%;color:var(--gold);font:700 .69rem ui-monospace,monospace}
+.navitems a{font-size:.89rem;color:var(--muted);text-decoration:none;padding:8px}
+.navitems a:last-child{color:var(--gold)}
+.navitems a:hover{text-decoration:underline}
+
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(30px,6vw,80px);align-items:center;padding:78px 0 62px}
+.hero.single{display:block;padding:52px 0 34px}
+.hero.single h1{font-size:clamp(3rem,6vw,5.6rem)}
+.hero p:not(.eyebrow){color:var(--muted);max-width:57ch;margin-top:18px;font-size:clamp(1rem,1.5vw,1.16rem)}
+.eyebrow,.ordinal,.label{font:650 .73rem/1.5 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
+.hero h1{margin-top:10px}
+.hero .actions{margin-top:26px}
+
+.ledger{min-width:0;border:1px solid #57503d;border-radius:var(--radius);padding:24px;background:#1c1f19;overflow:hidden}
+.ledger .eyebrow{display:flex;justify-content:space-between}
+.medallion{display:grid;place-items:center;position:relative;isolation:isolate;min-height:200px;margin:12px 0 20px;background-color:#171a16;background-image:linear-gradient(#3d41342b 1px,transparent 1px),linear-gradient(90deg,#3d41342b 1px,transparent 1px);background-size:20px 20px;border-radius:9px;color:var(--gold);font:italic 4rem/1 Georgia,serif}
+.medallion::before,.medallion::after{content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;width:130px;aspect-ratio:1;border:1px solid #87794f;border-radius:50%;z-index:-1}
+.medallion::after{width:149px;border-style:dashed;opacity:.6}
+.rule{display:grid;gap:10px}
+.rule button{justify-self:start}
+.hash{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:.8rem}
+
+section{margin-block:0 62px;scroll-margin-top:24px}
+section>h2,.between{margin-bottom:17px}
+.between,.foot{justify-content:space-between}
+.metrics,.numbers,.grid,.steps,.wallet-grid,.wallet-bottom{display:grid;gap:12px}
+.metrics{grid-template-columns:repeat(5,minmax(0,1fr));margin-block:18px 12px}
+.numbers,.grid,.steps,.wallet-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wallet-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.wallet-bottom{margin-top:18px}
+.panel,.metric{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(15px,2.2vw,25px)}
+.metric{padding:14px 16px}
+.metric b,.metric span{display:block}
+.metric b{overflow-wrap:anywhere;color:var(--fg);font:500 clamp(1.25rem,2.15vw,2rem)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
+.metric span{font-size:.81rem;color:var(--muted);margin-top:6px}
+.numbers .metric{background:var(--inset)}
+.panel h2{font-size:clamp(1.65rem,2.6vw,2.5rem)}
+.panel p+p,.panel h3+p,.panel p+a,.panel>p+.copyline{margin-top:8px}
+.panel p+a{display:inline-block}
+.steps .panel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
+.steps .ordinal{border:1px solid var(--line);border-radius:7px;padding:5px 8px;align-self:start}
+.steps .copyline{margin-top:12px}
+.muted,small{color:var(--muted)}
+.small,small{font-size:.86rem}
+
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #4d5146;border-radius:8px;background:#242720;color:var(--fg);font:650 .88rem/1.35 system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.primary,[aria-pressed=true]{color:#201b11;background:var(--gold);border-color:var(--gold)}
+button:not(:disabled):hover,.button:hover{border-color:var(--gold);color:var(--gold)}
+.primary:not(:disabled):hover,.primary:hover,[aria-pressed=true]:not(:disabled):hover{color:#201b11;background:#f8e4ac}
+button:disabled{opacity:.52;cursor:not-allowed}
+
+.wallet-form,.fields,.mode-note,.mine-card{display:grid;gap:12px}
+.fields{gap:5px}
+label{font-weight:650;font-size:.88rem}
+.status{overflow-wrap:anywhere;color:var(--muted);font-size:.86rem}
+.status:empty{display:none}
+.error{color:var(--danger)}
+.notice,.mode-note{padding:12px 14px;background:#24271e;border:1px solid #4e5541;border-radius:9px;font-size:.87rem}
+.mode-note{gap:4px}
+.mode-note strong{color:var(--green)}
+.mode-note a{justify-self:start}
+.mine-card{border-top:1px solid var(--line);padding-top:16px}
+.copyline{display:flex;align-items:start;gap:8px}
+.copyline>:first-child{flex:1;min-width:0}
+.copyline button{flex:none}
+.command,code,input,textarea{font-family:ui-monospace,Consolas,monospace}
+.command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:#e5dbc6}
+code{overflow-wrap:anywhere}
+input,textarea{width:100%;min-height:44px;padding:10px 11px;background:var(--inset);border:1px solid #4d5146;border-radius:8px;color:var(--fg);font-size:.9rem}
+textarea{resize:vertical}
+.wallet-form details,.wallet-bottom details{margin:0}
+.wallet-form details[open]>summary{margin-bottom:12px}
+.wallet-form details .copyline{margin-block:4px 10px}
+details{border:1px solid var(--line);border-radius:9px;background:var(--inset);padding:10px 13px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:650;min-height:28px}
+details p{margin:8px 0;color:var(--muted)}
+.foot{border-top:1px solid var(--line);margin-top:32px;padding-block:24px 32px;color:var(--muted);font-size:.84rem}
+.skip{position:absolute;top:8px;left:8px;transform:translateY(-150%);z-index:2}
+.skip:focus{transform:none}
+
+@media(max-width:800px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hero{gap:24px;padding-top:46px}
+.wallet-grid{grid-template-columns:1fr}}
+
+@media(max-width:600px){.wrap{width:calc(100% - 30px)}
+nav{gap:5px;min-height:62px}
+.navitems{gap:0}
+.navitems a{font-size:.8rem;padding:6px}
+.navitems .desktop{display:none}
+.hero,.grid,.steps,.wallet-bottom{grid-template-columns:1fr}
+.hero{padding-block:38px 35px}
+.hero.single{padding-block:34px 25px}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.medallion{min-height:155px}
+.panel{padding:14px}
+.steps .panel{gap:8px}
+.steps .panel .copyline{flex-wrap:wrap}
+.steps .panel .copyline>:first-child{flex-basis:100%}
+section{margin-bottom:40px}}
+
+@media(prefers-reduced-motion:no-preference){button,.button,a{transition:background-color .15s,color .15s,border-color .15s}}
+</style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Wallet y miner�a </a></div></nav></header>
+<main class="wrap" id="contenido">
+  <div class="hero"><div><p class="eyebrow">SIXC / Prueba de trabajo</p><h1>SixC Coin</h1><p>SixC Coin es una blockchain de c�digo abierto escrita en Python. Cre� tu direcci�n en el navegador, conect� un nodo en tu computadora y min� bajo las mismas reglas de consenso que el resto de la red.</p><div class="actions"><a class="button primary" href="wallet.html">Abrir wallet y miner�a </a><a class="button" href="#empezar">Preparar mi nodo</a></div></div>
+  <aside class="ledger" aria-label="Bloque g�nesis"><p class="eyebrow">Registro de la red</p><div class="medallion" aria-hidden="true">S6</div><div class="rule"><h3>Bloque 0 � G�nesis</h3><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar hash</button></div></aside></div>
+  <section id="red"><h2>Par�metros de mainnet</h2><div class="metrics"><div class="metric"><b>50 SIXC</b><span>Recompensa inicial</span></div><div class="metric"><b>210.000</b><span>Bloques por halving</span></div><div class="metric"><b>10 min</b><span>Objetivo por bloque</span></div><div class="metric"><b>~21 M</b><span>Emisi�n m�xima</span></div><div class="metric"><b>100</b><span>Bloques de madurez</span></div></div><p class="muted small">El g�nesis p�blico incluye una coinbase de 50 SIXC a la direcci�n del creador, documentada en la gu�a de mainnet. La recompensa cuenta dentro del l�mite de emisi�n. Los 10 minutos son un objetivo, y el tiempo real por bloque var�a.</p></section>
+  <section id="empezar"><div class="between"><h2>Empez� a minar</h2><div class="actions" aria-label="Sistema operativo"><button type="button" id="windows" aria-pressed="true">Windows</button><button type="button" id="posix" aria-pressed="false">macOS / Linux</button></div></div>
   <div class="steps">
-    <article class="panel"><span class="ordinal">01</span><div><h3>Instalá el nodo</h3><p class="muted small">Necesitás Git y Python 3.12 o posterior. Corré los comandos en PowerShell o en tu terminal y dejá los tres archivos de este paquete juntos.</p><div class="copyline"><pre class="command" id="install"></pre><button data-copy="install" type="button">Copiar</button></div></div></article>
-    <article class="panel"><span class="ordinal">02</span><div><h3>Creá tu wallet</h3><p class="muted small">Abrí <a href="wallet.html">Generador de wallet</a> para crearla sin terminal. Si preferís crearla desde la CLI, usá este comando.</p><div class="copyline"><pre class="command" id="create-wallet"></pre><button data-copy="create-wallet" type="button">Copiar</button></div></div></article>
-    <article class="panel"><span class="ordinal">03</span><div><h3>Arrancá el panel local</h3><p class="muted small">Con la terminal en la raíz del repositorio, pegá el comando para iniciar el lanzador incluido en el repositorio. Solicitá la dirección de un nodo activo en los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del proyecto</a>. Si ya tenés tu propio nodo mainnet escuchando en esa PC, podés conectarte a <code>127.0.0.1:19901</code>. El panel se abre en <code>http://127.0.0.1:18091/</code>.</p><div class="copyline"><pre class="command" id="launch"></pre><button data-copy="launch" type="button">Copiar</button></div></div></article>
-    <article class="panel"><span class="ordinal">04</span><div><h3>Conectá la wallet y miná</h3><p class="muted small">En el panel local, pegá el peer, esperá la sincronización y elegí <strong>Conectar wallet</strong> y <strong>Minar un bloque</strong>. La recompensa va a tu dirección. Si ya tenés un nodo separado con RPC local, también podés minar un bloque con la CLI:</p><div class="copyline"><pre class="command" id="mining-alternative"></pre><button data-copy="mining-alternative" type="button">Copiar</button></div></div></article>
+    <article class="panel"><span class="ordinal">01</span><div><h3>Instal� el nodo</h3><p class="muted small">Necesit�s Git y Python 3.12 o posterior. Eleg� tu sistema operativo y ejecut� estos comandos en PowerShell o en tu terminal.</p><div class="copyline"><pre class="command" id="install"></pre><button data-copy="install" type="button">Copiar</button></div></div></article>
+    <article class="panel"><span class="ordinal">02</span><div><h3>Cre� tu wallet</h3><p class="muted small">Abr� <a href="wallet.html">Generador de wallet</a> para crearla sin terminal. Si prefer�s crearla desde la CLI, us� este comando.</p><div class="copyline"><pre class="command" id="create-wallet"></pre><button data-copy="create-wallet" type="button">Copiar</button></div></div></article>
+    <article class="panel"><span class="ordinal">03</span><div><h3>Arranc� el panel local</h3><p class="muted small">Con la terminal en la ra�z del repositorio, peg� el comando para iniciar el lanzador incluido en el repositorio. Solicit� la direcci�n de un nodo activo en los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del proyecto</a>. Si ya ten�s tu propio nodo mainnet escuchando en esa PC, pod�s conectarte a <code>127.0.0.1:19901</code>. El panel se abre en <code>http://127.0.0.1:18091/</code>.</p><div class="copyline"><pre class="command" id="launch"></pre><button data-copy="launch" type="button">Copiar</button></div></div></article>
+    <article class="panel"><span class="ordinal">04</span><div><h3>Conect� la wallet y min�</h3><p class="muted small">En el panel local, peg� el peer, esper� la sincronizaci�n y eleg� <strong>Consultar saldo</strong> y <strong>Minar un bloque</strong>. La recompensa va a tu direcci�n. Si ya ten�s un nodo separado con RPC local, tambi�n pod�s minar un bloque con la CLI:</p><div class="copyline"><pre class="command" id="mining-alternative"></pre><button data-copy="mining-alternative" type="button">Copiar</button></div></div></article>
   </div><p id="copy-status" class="status" role="status"></p></section>
-  <section id="seguridad"><h2>Seguridad y límites</h2><div class="grid"><article class="panel"><h3>Validación de bloques</h3><p class="muted">El nodo verifica firmas, doble gasto, prueba de trabajo y límites de emisión. El historial válido se elige por trabajo acumulado.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas ↗</a></article><article class="panel"><h3>Custodia de la wallet</h3><p class="muted">La clave se genera en el navegador. El panel local recibe solo la dirección pública para consultar saldo o asignar la recompensa. La wallet web usa secp256k1 clásico y el JSON exportado queda en texto plano.</p><a href="wallet.html">Ver instrucciones de respaldo →</a></article><article class="panel"><h3>Red y auditoría</h3><p class="muted">La sincronización y el reinicio entre redes distintas se demostraron en testnet. Esa prueba no mide la resistencia económica de mainnet. No se afirma equivalencia con Bitcoin ni que exista una auditoría externa finalizada.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/SECURITY_COMPARISON.md">Comparación y evidencia ↗</a></article><article class="panel"><h3>Saldo total y gastable</h3><p class="muted">El total incluye recompensas inmaduras. El saldo gastable refleja las salidas que el nodo considera disponibles. Los bloques encontrados pueden quedar fuera de la cadena aceptada tras una reorganización.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisión y madurez ↗</a></article></div></section>
-  <section id="actualizaciones"><h2>Historial de actualizaciones</h2><details open><summary>Mainnet y génesis reproducible</summary><p>Archivo fijo del bloque 0 y guía para operadores. Usá el archivo del repositorio si querés unirte a la misma red.</p><p><a href="https://github.com/AINSIDME/sixcoin/commit/610eb42">Génesis y guía ↗</a></p></details><details><summary>Sincronización desde una red móvil</summary><p>Una PC y un Android sincronizaron en redes distintas, verificaron una transferencia de testnet y conservaron el estado al reiniciar.</p><p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/CROSS_MACHINE_TEST_PLAN.md">Plan y resultados ↗</a></p></details><details><summary>Instalación del piloto y pruebas</summary><p>Se corrigieron los pasos de instalación en PowerShell, los perfiles de los comandos de wallet y las instrucciones sobre recompensas inmaduras.</p><p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/TEST_RESULTS.md">Resultados de pruebas ↗</a></p></details><details><summary>Transacciones durante reorganizaciones</summary><p>Se corrigió un caso en que una transacción quedaba fuera de la cola al ingresar un bloque de una rama lateral que no ganó.</p><p><a href="https://github.com/AINSIDME/sixcoin/commit/9c9657b">Cambio en el nodo ↗</a></p></details><p class="links"><a href="https://github.com/AINSIDME/sixcoin/commits/master/">Historial completo de cambios ↗</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/ROADMAP_PENDING.md">Trabajo pendiente ↗</a></p></section>
-</main><footer class="wrap foot"><p>El panel corre en tu equipo. Las monedas minadas no tienen valor monetario garantizado.</p><div class="links"><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/LICENSE">Licencia MIT</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisión</a></div></footer>
+  <section id="seguridad"><h2>Seguridad y l�mites</h2><div class="grid"><article class="panel"><h3>Validaci�n de bloques</h3><p class="muted">El nodo verifica firmas, doble gasto, prueba de trabajo y l�mites de emisi�n. El historial v�lido se elige por trabajo acumulado.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas ?</a></article><article class="panel"><h3>Custodia de la wallet</h3><p class="muted">La clave se genera en el navegador. El panel local recibe solo la direcci�n p�blica para consultar saldo o asignar la recompensa. La wallet web usa secp256k1 cl�sico y el JSON exportado queda en texto plano.</p><a href="wallet.html">Ver instrucciones de respaldo </a></article><article class="panel"><h3>Red y auditor�a</h3><p class="muted">La sincronizaci�n y el reinicio entre redes distintas se demostraron en testnet. Esa prueba no mide la resistencia econ�mica de mainnet. No se afirma equivalencia con Bitcoin ni que exista una auditor�a externa finalizada.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/SECURITY_COMPARISON.md">Comparaci�n y evidencia ?</a></article><article class="panel"><h3>Saldo total y gastable</h3><p class="muted">El total incluye recompensas inmaduras. El saldo gastable refleja las salidas que el nodo considera disponibles. Los bloques encontrados pueden quedar fuera de la cadena aceptada tras una reorganizaci�n.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisi�n y madurez ?</a></article></div></section>
+  <section id="actualizaciones" class="panel"><h2>Actualizaciones de SixC Coin</h2>
+    <p class="muted">Consultá los cambios del protocolo, las correcciones de seguridad, el nodo en Rust y las mejoras de wallet y minería.</p>
+    <a class="button" href="actualizaciones.html">Ver historial de actualizaciones →</a>
+  </section>
+</main><footer class="wrap foot"><p>El panel corre en tu equipo. Las monedas minadas no tienen valor monetario garantizado.</p><div class="links"><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/LICENSE">Licencia MIT</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisi�n</a></div></footer>
 <script>const byId = (id) => document.getElementById(id);
 function say(id, message, error = false) {
   const result = byId(id);
@@ -44,7 +166,7 @@ document.addEventListener('click', async (event) => {
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-    say(button.dataset.status || 'copy-status', 'El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.', true);
+    say(button.dataset.status || 'copy-status', 'El navegador no permiti� copiar. El texto qued� seleccionado para copiarlo manualmente.', true);
   }
 });
 const commands = {
@@ -60,5 +182,5 @@ function setPlatform(name) {
   for (const id of Object.keys(commands)) byId(id).setAttribute('aria-pressed',String(id===name));
 }
 for(const id of Object.keys(commands)) byId(id).addEventListener('click',()=>setPlatform(id));
-setPlatform('windows');
+setPlatform(/windows/i.test(navigator.platform) ? 'windows' : 'posix');
 </script></body></html>
