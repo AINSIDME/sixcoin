@@ -182,6 +182,8 @@ def main():
     parser.add_argument("--chain-store", type=Path, help="Archivo local de la cadena de mainnet.")
     parser.add_argument("--demo", action="store_true", help="Demostración local aislada, sin mainnet.")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--peer", type=str, default=None,
+                        help="host:puerto de un peer mainnet al que conectarse automáticamente al arrancar.")
     options = parser.parse_args()
 
     repo = options.repo.resolve()
@@ -225,6 +227,12 @@ def main():
                            crypto.address_to_hash160, spendable_utxos_for, ConsensusError, web_port)
     with ThreadingHTTPServer((LOOPBACK, web_port), handler) as server:
         node.start()
+        if options.peer and not options.demo:
+            try:
+                peer_host, peer_port = peer_endpoint(options.peer)
+            except ValueError as exc:
+                parser.exit(1, f"--peer inválido: {exc}\n")
+            node.connect_peer_with_retry(peer_host, peer_port)
         try:
             url = f"http://{LOOPBACK}:{web_port}/wallet.html"
             print(f"Abrí {url}  |  Ctrl+C para cerrar el nodo", flush=True)

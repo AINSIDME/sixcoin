@@ -278,6 +278,9 @@ async function connectWallet() {
     byId('mine-command').textContent = baseMining.replace('TU_DIRECCION', address);
     renderNode();
     await refresh();
+    say('mining-status', snapshot?.can_mine
+      ? 'Wallet conectada. Lista para minar.'
+      : 'Wallet conectada, pero todavía no hay peers para minar.');
   } catch (error) {
     linked = false;
     showNodeError(error);
