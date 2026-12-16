@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ainsidme.github.io/sixcoin/sitemap.xml
