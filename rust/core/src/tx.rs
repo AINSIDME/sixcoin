@@ -41,6 +41,23 @@ pub enum Script {
     },
 }
 
+/// Security audit finding #17 (2026-12-17): rejects a script JSON object
+/// whose key set is not *exactly* `expected` -- neither an extra key
+/// (which would otherwise be silently dropped by `Script::from_json`,
+/// see that function's doc comment) nor a missing one.
+fn check_exact_keys(v: &serde_json::Value, expected: &[&str]) -> Result<(), TxError> {
+    let obj = v.as_object().ok_or(TxError::Malformed)?;
+    if obj.len() != expected.len() {
+        return Err(TxError::Malformed);
+    }
+    for key in expected {
+        if !obj.contains_key(*key) {
+            return Err(TxError::Malformed);
+        }
+    }
+    Ok(())
+}
+
 impl Script {
     pub fn p2pkh_for_address(address: &str, version_byte: u8) -> Result<Self, TxError> {
         let hash160 = crypto::address_to_hash160(address, version_byte)
@@ -132,17 +149,37 @@ impl Script {
         }
     }
 
+    /// Security audit finding #17 (2026-12-17), found by the directed
+    /// Python/Rust differential fuzzing corpus
+    /// (rust/core/tests/security_audit_differential_corpus.rs /
+    /// tests/test_differential_fuzz_corpus.py): this used to only ever
+    /// *read* each type's declared fields, silently ignoring anything
+    /// else present in the JSON object -- so an output script with an
+    /// extra, unrecognized key parsed "successfully" but with that key
+    /// dropped, never making it into the resulting `Script` value at all.
+    /// Since `to_canonical()` (and therefore the sighash/txid) is computed
+    /// from the parsed `Script`, not from the original bytes, that dropped
+    /// key meant Rust computed a different hash than Python did for the
+    /// identical incoming transaction -- a genuine cross-client consensus
+    /// fork, not a cosmetic parsing difference. `check_exact_keys` makes
+    /// the field set itself part of what's validated, matching the
+    /// equally-new `validate_script_shape` check on the Python side
+    /// (see `sixcoin/transaction.py`'s comment above `COINBASE_PREV_TXID`).
     fn from_json(v: &serde_json::Value) -> Result<Self, TxError> {
         let type_ = v.get("type").and_then(|t| t.as_str()).ok_or(TxError::Malformed)?;
         match type_ {
-            "p2pkh" => Ok(Script::P2pkh {
-                hash160: v
-                    .get("hash160")
-                    .and_then(|h| h.as_str())
-                    .ok_or(TxError::Malformed)?
-                    .to_string(),
-            }),
+            "p2pkh" => {
+                check_exact_keys(v, &["type", "hash160"])?;
+                Ok(Script::P2pkh {
+                    hash160: v
+                        .get("hash160")
+                        .and_then(|h| h.as_str())
+                        .ok_or(TxError::Malformed)?
+                        .to_string(),
+                })
+            }
             "p2ms" => {
+                check_exact_keys(v, &["type", "m", "pubkeys"])?;
                 let m = v.get("m").and_then(|m| m.as_u64()).ok_or(TxError::Malformed)? as u32;
                 let pubkeys = v
                     .get("pubkeys")
@@ -153,19 +190,23 @@ impl Script {
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(Script::P2ms { m, pubkeys })
             }
-            "p2pkh_hybrid" => Ok(Script::P2pkhHybrid {
-                hash160: v
-                    .get("hash160")
-                    .and_then(|h| h.as_str())
-                    .ok_or(TxError::Malformed)?
-                    .to_string(),
-                pq_hash: v
-                    .get("pq_hash")
-                    .and_then(|h| h.as_str())
-                    .ok_or(TxError::Malformed)?
-                    .to_string(),
-            }),
+            "p2pkh_hybrid" => {
+                check_exact_keys(v, &["type", "hash160", "pq_hash"])?;
+                Ok(Script::P2pkhHybrid {
+                    hash160: v
+                        .get("hash160")
+                        .and_then(|h| h.as_str())
+                        .ok_or(TxError::Malformed)?
+                        .to_string(),
+                    pq_hash: v
+                        .get("pq_hash")
+                        .and_then(|h| h.as_str())
+                        .ok_or(TxError::Malformed)?
+                        .to_string(),
+                })
+            }
             "p2ms_hybrid" => {
+                check_exact_keys(v, &["type", "m", "pubkeys", "pq_hashes"])?;
                 let m = v.get("m").and_then(|m| m.as_u64()).ok_or(TxError::Malformed)? as u32;
                 let pubkeys = v
                     .get("pubkeys")
@@ -178,6 +219,9 @@ impl Script {
                     .get("pq_hashes")
                     .and_then(|p| p.as_object())
                     .ok_or(TxError::Malformed)?;
+                if pq_hashes_obj.len() != pubkeys.len() {
+                    return Err(TxError::Malformed);
+                }
                 let pq_hashes = pubkeys
                     .iter()
                     .map(|pk| {

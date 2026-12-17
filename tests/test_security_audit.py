@@ -37,7 +37,16 @@ from sixcoin.chainstate import Blockchain, ConsensusError
 from sixcoin.mempool import Mempool, MempoolRejectError
 from sixcoin.node import Node
 from sixcoin.rpc import run_rpc_server
-from sixcoin.transaction import COINBASE_PREV_INDEX, COINBASE_PREV_TXID, Transaction, TxIn, TxOut
+from sixcoin.transaction import (
+    COINBASE_PREV_INDEX,
+    COINBASE_PREV_TXID,
+    Transaction,
+    TxIn,
+    TxOut,
+    TxValidationError,
+    validate_script_shape,
+    verify_transaction,
+)
 
 from sixcoin.wallet import SpendableUTXO, StoredKey, Wallet, approve_and_sign, migrate_to_encrypted, prepare_send
 
@@ -984,3 +993,76 @@ def test_legitimate_zero_value_coinbase_still_accepted():
     zero_coinbase = Transaction(inputs=[cb_in], outputs=[TxOut.to_address(0, attacker.address)])
     result = _mine_and_accept(chain, [zero_coinbase], 1)
     assert result in ("connected", "reorged")
+
+
+def test_finding17_validate_script_shape_rejects_extra_and_missing_fields_and_unknown_types():
+    """Finding #17 (2026-12-17), discovered by the directed Python/Rust
+    differential fuzzing corpus (tests/test_differential_fuzz_corpus.py):
+    `validate_script_shape` is the direct unit-level check on the function
+    this finding added. See sixcoin/transaction.py's comment above
+    COINBASE_PREV_TXID for the full root-cause explanation -- in short, an
+    output script with an extra field used to hash differently in Rust
+    (which silently dropped it) than in Python (which, before this fix,
+    kept it as part of an untyped dict), a genuine cross-client consensus
+    fork, not a cosmetic difference."""
+    validate_script_shape({"type": "p2pkh", "hash160": "11" * 20})  # must not raise
+
+    with pytest.raises(TxValidationError):
+        validate_script_shape({"type": "p2pkh", "hash160": "11" * 20, "unexpected_field": "x"})
+    with pytest.raises(TxValidationError):
+        validate_script_shape({"type": "p2pkh"})  # missing hash160
+    with pytest.raises(TxValidationError):
+        validate_script_shape({"type": "p2wpkh_imaginary", "hash160": "11" * 20})
+    with pytest.raises(TxValidationError):
+        validate_script_shape("not-a-dict")
+
+
+def test_finding17_non_coinbase_output_script_with_extra_field_is_rejected():
+    """End-to-end version of the unit test above: a real, otherwise-valid
+    signed transaction whose own output carries an extra script field must
+    be rejected by verify_transaction, not silently accepted the way it
+    was before this fix."""
+    chain, owner = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS)
+    mempool = Mempool(chain)
+    mine_n(chain, mempool, params.COINBASE_MATURITY + 2, owner.address)
+    utxo = mature_utxos(chain, owner.address)
+    assert utxo, "need at least one mature UTXO to spend"
+    spendable = utxo[0]
+
+    good_script = TxOut.to_address(1, owner.address).script
+    tampered_script = dict(good_script)
+    tampered_script["unexpected_field"] = "would have hashed differently in Rust before finding #17"
+    tx = Transaction(
+        inputs=[TxIn(prev_txid=spendable.txid, prev_index=spendable.index)],
+        outputs=[TxOut(value=spendable.value - 100, script=tampered_script)],
+    )
+    tx.sign_input_p2pkh(0, owner)
+
+    def lookup(txid: str, index: int):
+        if (txid, index) == (spendable.txid, spendable.index):
+            return TxOut(value=spendable.value, script=good_script)
+        return None
+
+    with pytest.raises(TxValidationError):
+        verify_transaction(tx, lookup, require_hybrid_pq=False)
+
+
+def test_finding17_coinbase_output_script_with_extra_field_is_rejected():
+    """Coinbase outputs never go through verify_transaction (it explicitly
+    refuses coinbase transactions), so they need the same check applied
+    separately in chainstate.py's coinbase-output loop -- this proves that
+    path is covered too, not just the non-coinbase one above."""
+    chain, miner_kp = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS)
+    height = chain.tip_height + 1
+    cb_in = TxIn(prev_txid=COINBASE_PREV_TXID, prev_index=COINBASE_PREV_INDEX,
+                 witness={"height": height, "extra": "finding17-coinbase"})
+    tampered_script = dict(TxOut.to_address(1, miner_kp.address).script)
+    tampered_script["unexpected_field"] = "x"
+    subsidy = params.subsidy_at_height(height)
+    bad_coinbase = Transaction(inputs=[cb_in], outputs=[TxOut(value=subsidy, script=tampered_script)])
+    template = chain.build_block_template(height, [], miner_kp.address)
+    template.txs[0] = bad_coinbase
+    found = miner.mine(template)
+    assert found is not None
+    with pytest.raises(ConsensusError):
+        chain.accept_block(found)

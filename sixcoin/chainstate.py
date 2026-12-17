@@ -15,7 +15,7 @@ from typing import Optional
 
 from . import params
 from .block import Block
-from .transaction import Transaction, TxValidationError, verify_transaction
+from .transaction import Transaction, TxValidationError, validate_script_shape, verify_transaction
 from .utxo import UTXOSet
 
 
@@ -232,6 +232,16 @@ class Blockchain:
             value = out.value
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 _undo_and_raise(f"bad-coinbase-output-value: {value!r} is not a non-negative integer")
+            # Security audit finding #17 (2026-12-17): same cross-client
+            # hashing divergence verify_transaction's output loop guards
+            # against (see transaction.py's comment above COINBASE_PREV_TXID),
+            # but coinbase outputs never go through verify_transaction (it
+            # explicitly refuses coinbase transactions), so they need the
+            # same check applied here instead.
+            try:
+                validate_script_shape(out.script)
+            except TxValidationError as e:
+                _undo_and_raise(f"bad-coinbase-output-script: {e}")
 
         if coinbase.total_output_value() > expected_subsidy + total_fees:
             _undo_and_raise(

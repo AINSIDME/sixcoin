@@ -57,6 +57,65 @@ from .serialize import canonical_bytes
 COINBASE_PREV_TXID = "0" * 64
 COINBASE_PREV_INDEX = -1
 
+# Security audit finding #17 (2026-12-17), found by the directed
+# Python/Rust differential fuzzing corpus (tests/test_differential_fuzz_corpus.py
+# / rust/core/tests/security_audit_differential_corpus.rs): Rust's
+# `Script::from_json` only ever reads the specific fields each script type
+# declares (e.g. "type"/"hash160" for p2pkh) -- any extra, unrecognized
+# key in a script dict is silently dropped the moment it's parsed into
+# `Script`, because that enum has no field to hold it. Python's script was,
+# until this fix, a completely untyped `dict`, carried through verbatim
+# including any extra keys. Since both languages compute a transaction's
+# sighash/txid from their OWN internal representation of each output's
+# script (`TxOut.to_dict()` in Python, `TxOut::to_canonical()` in Rust),
+# not from a cached copy of the original wire bytes, an output script
+# with ANY extra key would hash differently in the two languages: Python's
+# hash covers it, Rust's doesn't. A transaction (or a coinbase output
+# inside a mined block) carrying such a script would get a signature that
+# verifies under Python's digest and fails under Rust's -- or, for a
+# coinbase, a block hash the two clients could never agree on -- a genuine
+# cross-client consensus fork, not a cosmetic difference. Costs an
+# attacker (or, just as easily, a future well-intentioned client adding an
+# optional field without a coordinated upgrade) nothing to trigger: no
+# cryptography is forged, no existing rule is bypassed, the field is
+# simply added to an otherwise-ordinary output.
+#
+# Fixed by validating every output script's exact field set -- no more, no
+# fewer than what that script type declares -- at the same boundary Rust
+# already enforces it structurally: when an output first becomes part of
+# an accepted transaction (verify_transaction, below) or an accepted
+# coinbase (chainstate.py's coinbase-output loop). An unknown script type
+# is rejected the same way it always was (verify_non_coinbase_input's
+# "unknown script type" branch already refused to spend one; this adds
+# the same refusal at creation time too, closing the gap instead of
+# deferring it to whoever tries to spend it later).
+SCRIPT_REQUIRED_FIELDS: dict[str, frozenset[str]] = {
+    "p2pkh": frozenset({"hash160"}),
+    "p2ms": frozenset({"m", "pubkeys"}),
+    "p2pkh_hybrid": frozenset({"hash160", "pq_hash"}),
+    "p2ms_hybrid": frozenset({"m", "pubkeys", "pq_hashes"}),
+}
+
+
+def validate_script_shape(script: object) -> None:
+    """Rejects any output script whose field set doesn't *exactly* match
+    its declared type -- unknown type, missing field or extra field alike.
+    See the finding #17 comment above COINBASE_PREV_TXID for why this
+    needs to exist at all. Raises TxValidationError, never a bare
+    KeyError/TypeError, so a malformed script is always a clean reject."""
+    if not isinstance(script, dict):
+        raise TxValidationError("script must be an object")
+    script_type = script.get("type")
+    if not isinstance(script_type, str) or script_type not in SCRIPT_REQUIRED_FIELDS:
+        raise TxValidationError(f"unknown script type {script_type!r}")
+    expected = {"type"} | SCRIPT_REQUIRED_FIELDS[script_type]
+    actual = set(script.keys())
+    if actual != expected:
+        raise TxValidationError(
+            f"script type {script_type!r} has unexpected fields: "
+            f"extra={sorted(actual - expected)} missing={sorted(expected - actual)}"
+        )
+
 
 def _p2pkh_script(address: str) -> dict:
     return {"type": "p2pkh", "hash160": crypto.address_to_hash160(address).hex()}
@@ -395,6 +454,14 @@ def verify_transaction(
     for o in tx.outputs:
         if isinstance(o.value, bool) or not isinstance(o.value, int) or o.value <= 0:
             raise TxValidationError("output value must be a positive, non-bool integer")
+        # Security audit finding #17 (2026-12-17): see validate_script_shape's
+        # docstring and the comment above COINBASE_PREV_TXID -- an output
+        # script with an extra or missing field hashes differently in Rust
+        # (which silently drops anything it doesn't recognize) than in
+        # Python (which, before this, kept the script as a raw untyped
+        # dict). Rejecting it here, at creation time, means no malformed-
+        # shape script can ever enter the UTXO set to begin with.
+        validate_script_shape(o.script)
 
     seen_outpoints = set()
     total_in = 0
