@@ -1,0 +1,160 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>Acerca de SixC Coin</title><meta name="description" content="Qué es SixC Coin, cómo funciona, parámetros de la red, seguridad y preguntas frecuentes."><link rel="canonical" href="https://ainsidme.github.io/sixcoin/acerca.html"><meta property="og:type" content="website"><meta property="og:title" content="Acerca de SixC Coin"><meta property="og:description" content="Qué es SixC Coin, cómo funciona, parámetros de la red, seguridad y preguntas frecuentes."><meta property="og:url" content="https://ainsidme.github.io/sixcoin/acerca.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Acerca de SixC Coin"><meta name="twitter:description" content="Qué es SixC Coin, cómo funciona, parámetros de la red, seguridad y preguntas frecuentes."><style>
+
+:root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;line-height:1.6}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.04}
+h1{font-size:clamp(3.45rem,8vw,7.4rem)}
+h2{font-size:clamp(2rem,4vw,3.4rem)}
+h3{font-size:1.08rem}
+em{color:var(--gold);font-weight:400}
+a{color:var(--gold);text-underline-offset:.26em}
+a:hover{color:#fff3cb}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+
+.wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
+header{border-bottom:1px solid var(--line);background:#141613}
+nav,.navitems,.brand,.actions,.foot,.between,.links{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+nav{justify-content:space-between;min-height:72px}
+.brand{gap:10px;color:var(--fg);font-weight:730;letter-spacing:-.03em;text-decoration:none;font-size:1.14rem}
+.seal{display:grid;place-items:center;width:36px;aspect-ratio:1;border:1px solid #72684b;border-radius:50%;color:var(--gold);font:700 .69rem ui-monospace,monospace}
+.navitems a{font-size:.85rem;color:var(--muted);text-decoration:none;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
+.navitems a:last-child{color:#141613;background:var(--gold);border-color:var(--gold);font-weight:650}
+.navitems a:hover{text-decoration:none;border-color:var(--gold);color:var(--fg)}
+.navitems a:last-child:hover{color:#141613;background:#fff3cb}
+
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(30px,6vw,80px);align-items:center;padding:78px 0 62px}
+.hero.single{display:block;padding:52px 0 34px}
+.hero.single h1{font-size:clamp(3rem,6vw,5.6rem)}
+.hero p:not(.eyebrow){color:var(--muted);max-width:66ch;margin-top:18px;font-size:clamp(1rem,1.5vw,1.16rem)}
+.eyebrow,.ordinal,.label{font:650 .73rem/1.5 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
+.hero h1{margin-top:10px}
+.hero .actions{margin-top:26px}
+
+section{margin-block:0 62px;scroll-margin-top:24px}
+section>h2,.between{margin-bottom:17px}
+section>p.lede{color:var(--muted);max-width:70ch;margin-bottom:22px;font-size:1.02rem}
+.between,.foot{justify-content:space-between}
+.metrics,.numbers,.grid,.steps,.cards3{display:grid;gap:12px}
+.metrics{grid-template-columns:repeat(5,minmax(0,1fr));margin-block:18px 12px}
+.numbers,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.panel,.metric{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(15px,2.2vw,25px)}
+.metric{padding:14px 16px}
+.metric b,.metric span{display:block}
+.metric b{overflow-wrap:anywhere;color:var(--fg);font:500 clamp(1.25rem,2.15vw,2rem)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
+.metric span{font-size:.81rem;color:var(--muted);margin-top:6px}
+.panel h2{font-size:clamp(1.65rem,2.6vw,2.5rem)}
+.panel p+p,.panel h3+p,.panel p+a{margin-top:8px}
+.panel p+a{display:inline-block}
+.muted,small{color:var(--muted)}
+.small,small{font-size:.86rem}
+
+table.ledger-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+table.ledger-table th,table.ledger-table td{border-bottom:1px solid var(--line);padding:10px 14px;text-align:left;font-size:.88rem}
+table.ledger-table th{color:var(--muted);font-weight:600;font-size:.76rem;text-transform:uppercase;letter-spacing:.04em}
+table.ledger-table tr:last-child td{border-bottom:none}
+
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #4d5146;border-radius:8px;background:#242720;color:var(--fg);font:650 .88rem/1.35 system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.primary{color:#201b11;background:var(--gold);border-color:var(--gold)}
+button:not(:disabled):hover,.button:hover{border-color:var(--gold);color:var(--gold)}
+.primary:hover{color:#201b11;background:#f8e4ac}
+
+.notice{padding:12px 14px;background:#24271e;border:1px solid #4e5541;border-radius:9px;font-size:.87rem}
+details{border:1px solid var(--line);border-radius:9px;background:var(--inset);padding:10px 13px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:650;min-height:28px}
+details p{margin:8px 0;color:var(--muted)}
+.foot{border-top:1px solid var(--line);margin-top:32px;padding-block:24px 32px;color:var(--muted);font-size:.84rem}
+.skip{position:absolute;top:8px;left:8px;transform:translateY(-150%);z-index:2}
+.skip:focus{transform:none}
+
+@media(max-width:800px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.numbers,.grid,.cards3{grid-template-columns:1fr}
+.hero{gap:24px;padding-top:46px}}
+
+@media(max-width:600px){.wrap{width:calc(100% - 30px)}
+nav{gap:5px;min-height:62px}
+.navitems{gap:6px}
+.navitems a{font-size:.78rem;padding:6px 10px}
+.navitems .desktop{display:none}
+.lang-select{margin-left:6px;font-size:.8rem;font-family:inherit;background:var(--inset);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px;max-width:140px}
+.goog-te-banner-frame.skiptranslate{display:none!important}
+body{top:0!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
+.hero{grid-template-columns:1fr;padding-block:38px 35px}
+.hero.single{padding-block:34px 25px}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel{padding:14px}
+section{margin-bottom:40px}}
+
+@media(prefers-reduced-motion:no-preference){button,.button,a{transition:background-color .15s,color .15s,border-color .15s}}
+</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿SixC Coin tiene valor monetario garantizado?","acceptedAnswer":{"@type":"Answer","text":"No. SixC Coin no tiene un valor monetario garantizado ni está listada en ningún exchange. Es software de código abierto en desarrollo."}},{"@type":"Question","name":"¿Hubo premine o asignación para fundadores?","acceptedAnswer":{"@type":"Answer","text":"No. Todo el suministro, incluida la recompensa del bloque génesis, sigue la misma fórmula de emisión por minería que cualquier otro bloque."}}]}</script></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="#que-es">Qué es</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="#faq">Preguntas frecuentes</a><a href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar →</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
+<main class="wrap" id="contenido">
+  <div class="hero single"><p class="eyebrow">SIXC / Código abierto</p><h1>Acerca de SixC Coin</h1><p>SixC Coin (SIXC) es una criptomoneda de código abierto basada en prueba de trabajo, construida desde cero — no es un fork de Bitcoin ni de ninguna otra red. Tiene dos implementaciones de nodo totalmente compatibles entre sí, una en Python (referencia) y otra en Rust (mayor rendimiento), que siguen exactamente las mismas reglas de consenso. No hubo preventa, ICO, ni listado en ningún exchange: la única forma de obtener SIXC hoy es minándolo.</p>
+  <div class="actions"><a class="button primary" href="wallet.html">Crear mi wallet →</a><a class="button" href="mine.html">Empezar a minar</a><a class="button" href="https://github.com/AINSIDME/sixcoin" target="_blank" rel="noopener">Ver el código ↗</a></div></div>
+
+  <section id="que-es"><h2>Cómo funciona</h2><p class="lede">Los mismos principios que ya probó la primera generación de criptomonedas — prueba de trabajo y un modelo de transacciones no gastadas (UTXO) — implementados en dos lenguajes distintos que deben producir exactamente el mismo resultado.</p>
+  <div class="grid">
+    <article class="panel"><h3>Prueba de trabajo (PoW)</h3><p class="muted">Cada bloque requiere resolver un acertijo computacional cuya dificultad se ajusta para mantener un ritmo objetivo de 10 minutos por bloque. La cadena válida es la que acumuló más trabajo, no la más larga en cantidad de bloques.</p></article>
+    <article class="panel"><h3>Modelo UTXO</h3><p class="muted">El saldo de una dirección no es un número guardado en una cuenta: es la suma de salidas de transacciones anteriores que esa dirección todavía no gastó. Cada envío consume salidas existentes y crea salidas nuevas.</p></article>
+    <article class="panel"><h3>Dos implementaciones, un consenso</h3><p class="muted">El nodo de referencia está en Python; el nodo en Rust existe para minería de mayor rendimiento. Ambos deben aceptar y rechazar exactamente los mismos bloques y transacciones — es la garantía de que ningún cliente tiene una ventaja oculta sobre el otro.</p></article>
+    <article class="panel"><h3>Red P2P propia</h3><p class="muted">Los nodos se descubren y sincronizan entre sí por una red peer-to-peer propia, sin depender de un servidor central. Cualquiera puede correr su propio nodo y conectarlo a la red.</p></article>
+  </div></section>
+
+  <section id="parametros"><h2>Parámetros de la red</h2><div class="metrics"><div class="metric"><b>50 SIXC</b><span>Recompensa inicial</span></div><div class="metric"><b>210.000</b><span>Bloques por halving</span></div><div class="metric"><b>10 min</b><span>Objetivo por bloque</span></div><div class="metric"><b>≈21 M</b><span>Emisión máxima</span></div><div class="metric"><b>100</b><span>Bloques de madurez</span></div></div>
+  <p class="muted small">El génesis público incluye una coinbase de 50 SIXC a la dirección que minó el primer bloque — esa recompensa cuenta dentro del límite de emisión, igual que cualquier otra. No hay premine, founder allocation ni ninguna otra reserva en el resto de la emisión. Los 10 minutos son un objetivo de ajuste de dificultad, no una garantía: el tiempo real por bloque varía según cuánto poder de cómputo esté minando en cada momento.</p>
+  <h3 style="margin-top:22px">Emisión proyectada en el tiempo</h3>
+  <p class="muted small">Estimación basada únicamente en que el objetivo de 10 minutos por bloque se cumpla en promedio. No es una garantía ni un compromiso: un ritmo de minado distinto al proyectado adelanta o atrasa estos porcentajes.</p>
+  <table class="ledger-table" style="margin-top:10px"><thead><tr><th>Horizonte</th><th>Suministro acumulado estimado</th><th>% del máximo</th></tr></thead><tbody>
+    <tr><td>Año 1</td><td>≈2.628.050 SIXC</td><td>12,5%</td></tr>
+    <tr><td>Año 5</td><td>≈11.820.025 SIXC</td><td>56,3%</td></tr>
+    <tr><td>Año 10</td><td>≈17.070.012 SIXC</td><td>81,3%</td></tr>
+    <tr><td>Año 20</td><td>≈20.345.626 SIXC</td><td>96,9%</td></tr>
+  </tbody></table>
+  <p class="muted small" style="margin-top:10px">Detalle completo de la fórmula de emisión y la demostración por pruebas automatizadas: <a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">docs/EMISSION.md ↗</a></p>
+  </section>
+
+  <section id="seguridad"><h2>Seguridad y límites conocidos</h2><p class="lede">Documentamos acá lo que está probado y lo que todavía no, en vez de afirmar que la red es "segura" sin evidencia.</p>
+  <div class="grid">
+    <article class="panel"><h3>Validación de bloques</h3><p class="muted">Cada nodo verifica firmas, doble gasto, prueba de trabajo y límites de emisión de forma independiente antes de aceptar un bloque. El historial válido se elige por trabajo acumulado, no por quién lo anuncia primero.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas ↗</a></article>
+    <article class="panel"><h3>Firmas poscuánticas opcionales</h3><p class="muted">La red admite una firma adicional ML-DSA-44 (FIPS 204) junto a la firma clásica, pensada como capa extra a futuro frente a computación cuántica. Es una característica en desarrollo activo, no una garantía cerrada ni auditada todavía.</p></article>
+    <article class="panel"><h3>Custodia de la wallet</h3><p class="muted">La clave privada se genera en tu navegador o en tu propia terminal; el panel local solo recibe la dirección pública para consultar saldo o asignar una recompensa de minado. Vos sos responsable de respaldar tu clave: si la perdés, nadie puede recuperarla.</p><a href="wallet.html">Ver instrucciones de respaldo →</a></article>
+    <article class="panel"><h3>Auditoría externa: pendiente</h3><p class="muted">El código es público y cualquiera puede revisarlo, pero todavía no pasó por una auditoría de seguridad externa independiente. No lo trates como "ya auditado" hasta que eso esté documentado acá.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/SECURITY_COMPARISON.md">Comparación y evidencia ↗</a></article>
+  </div></section>
+
+  <section id="para-quien"><h2>¿Para quién es esto hoy?</h2>
+  <div class="cards3">
+    <article class="panel"><h3>Para minar</h3><p class="muted">Instalá el nodo (Python o Rust), creá una wallet y sumá tu computadora a la red. No hace falta hardware especializado para empezar.</p><a href="mine.html">Empezar a minar →</a></article>
+    <article class="panel"><h3>Para programar</h3><p class="muted">Todo el código está en el repositorio, con su suite de tests. Los cambios de consenso se revisan contra ambas implementaciones antes de mergearse.</p><a href="https://github.com/AINSIDME/sixcoin">Ver el repositorio ↗</a></article>
+    <article class="panel"><h3>Para revisar y reportar</h3><p class="muted">Si encontrás un problema de seguridad o un desacuerdo entre los dos clientes, abrí un issue en GitHub con los pasos para reproducirlo.</p><a href="https://github.com/AINSIDME/sixcoin/issues">Reportar un problema ↗</a></article>
+  </div></section>
+
+  <section id="faq"><h2>Preguntas frecuentes</h2>
+  <details><summary>¿SixC Coin tiene valor monetario garantizado?</summary><p>No. No está listada en ningún exchange ni tiene un precio de mercado garantizado. Es software en desarrollo; las monedas minadas no tienen valor monetario asegurado.</p></details>
+  <details><summary>¿Hubo premine, ICO o asignación para fundadores?</summary><p>No. Todo el suministro —incluida la recompensa del bloque génesis— sigue la misma fórmula de emisión por minería que cualquier otro bloque. No existe ninguna otra reserva en el resto de la emisión.</p></details>
+  <details><summary>¿Quién mantiene el proyecto?</summary><p>Es un proyecto de código abierto. El código, su historial y sus decisiones de diseño están públicos en el repositorio para que cualquiera los revise; no depende de la identidad de una persona en particular.</p></details>
+  <details><summary>¿Está auditado por un tercero independiente?</summary><p>Todavía no. El código es público y revisable por cualquiera, pero una auditoría de seguridad externa formal sigue pendiente. Esto se va a reflejar acá en cuanto exista.</p></details>
+  <details><summary>¿Puedo correr mi propio nodo?</summary><p>Sí. Tanto el nodo en Python como el nodo en Rust son parte del mismo repositorio público y se conectan a la misma red P2P. La guía de instalación está en la página de minería.</p></details>
+  <details><summary>¿Cómo reporto un bug o contribuyo con código?</summary><p>Abrí un issue o un pull request en el repositorio de GitHub. Si el problema afecta la seguridad de la red, describilo igual en un issue indicando que es sensible, para coordinar antes de hacer públicos los detalles de explotación.</p></details>
+  </section>
+</main><footer class="wrap foot"><p>El panel corre en tu equipo. Las monedas minadas no tienen valor monetario garantizado.</p><div class="links"><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/LICENSE">Licencia MIT</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisión</a></div></footer>
+<script>
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
+(function(){
+  var sel=document.getElementById('lang-select');
+  if(!sel)return;
+  var m=document.cookie.match(/googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  if(m)sel.value=m[1];
+  sel.addEventListener('change',function(){
+    document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+    if(sel.value&&sel.value!=='es'){document.cookie='googtrans=/es/'+sel.value+'; path=/';}
+    location.reload();
+  });
+})();
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+</body></html>
