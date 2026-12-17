@@ -1,0 +1,343 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'self' https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; base-uri 'none'; form-action 'none'"><title>SixC Coin · Explorador de bloques</title><meta name="description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><link rel="canonical" href="https://sixc.org/explorer.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Explorador de bloques"><meta property="og:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:url" content="https://sixc.org/explorer.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Explorador de bloques"><meta name="twitter:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><style>
+
+:root{color-scheme:dark;--bg:#080f1c;--surface:#101e30;--inset:#0b1626;--line:#293c54;--fg:#f3f7ff;--muted:#b3c4d9;--mint:#6de5d5;--accent:#9dbdff;--green:#9ae9d3;--danger:#ffc0a9;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;line-height:1.6}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:system-ui,sans-serif;font-weight:400;letter-spacing:-.045em;line-height:1.04}
+h1{font-size:clamp(2.4rem,5vw,3.6rem)}
+h2{font-size:clamp(1.5rem,3vw,2rem)}
+h3{font-size:1.08rem}
+em{color:var(--mint);font-weight:400}
+a{color:var(--mint);text-underline-offset:.26em}
+a:hover{color:#cefdf6}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+code{font-family:ui-monospace,monospace}
+
+.wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
+header{border-bottom:1px solid var(--line);background:#0b1524}
+nav,.brand,.navitems,.links,.foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+nav{justify-content:space-between;min-height:72px}
+.brand{gap:10px;color:var(--fg);font-weight:730;letter-spacing:-.03em;text-decoration:none;font-size:1.14rem}
+.seal{display:grid;place-items:center;width:36px;aspect-ratio:1;border:1px solid #325c71;border-radius:50%;color:var(--mint);font:700 .69rem ui-monospace,monospace}
+.navitems a{font-size:.85rem;color:var(--muted);text-decoration:none;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
+.navitems a:hover{text-decoration:none;border-color:var(--mint);color:var(--fg)}
+
+main{padding-block:32px 60px}
+.eyebrow,.label{font:650 .73rem/1.5 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--mint)}
+.lede{color:var(--muted);max-width:62ch;margin-top:10px}
+
+.search-row{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.search-row input{flex:1 1 320px;min-width:0}
+input{background:var(--inset);border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:10px 12px;font-size:.92rem}
+input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 16px;border:1px solid #3a5270;border-radius:8px;background:#172941;color:var(--fg);font:650 .88rem/1.35 system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.primary{color:#062722;background:var(--mint);border-color:var(--mint)}
+button:not(:disabled):hover,.button:hover{border-color:var(--mint);color:var(--mint)}
+.primary:not(:disabled):hover{color:#062722;background:#a0f9ed}
+button:disabled{opacity:.52;cursor:not-allowed}
+
+.status-line{color:var(--muted);font-size:.86rem;margin-top:6px;overflow-wrap:anywhere}
+.error{color:var(--danger)}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:22px}
+.metric{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.metric b{display:block;overflow-wrap:anywhere;color:var(--fg);font:500 clamp(1.1rem,1.8vw,1.5rem)/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.metric span{display:block;font-size:.78rem;color:var(--muted);margin-top:4px}
+
+section{margin-top:48px}
+section>.between{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
+th{color:var(--muted);font-weight:650;font-size:.76rem;text-transform:uppercase;letter-spacing:.06em;background:var(--inset)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--inset)}
+.mono{font-family:ui-monospace,monospace;font-size:.85rem}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(16px,2.2vw,25px)}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 18px;font-size:.9rem}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;overflow-wrap:anywhere}
+
+.back-link{display:inline-block;margin-bottom:14px}
+.load-more{margin-top:14px;text-align:center}
+.pending{color:var(--muted);font-style:italic}
+
+footer.foot{justify-content:space-between;padding-block:26px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+
+</style></head><body>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar</a><a href="explorer.html" aria-current="page">Explorador</a><a href="actualizaciones.html">Actualizaciones</a></div></nav></header>
+
+<main class="wrap">
+  <p class="eyebrow">Explorador de bloques · Mainnet</p>
+  <h1>Explorador <em>SixC Coin.</em></h1>
+  <p class="lede">Bloques, transacciones y direcciones de la red SIXC, consultados en vivo desde el nodo semilla público. Esta página es de solo lectura: no guarda claves ni puede mover fondos.</p>
+
+  <form class="search-row" id="search-form">
+    <input id="search-input" type="text" placeholder="Altura de bloque, hash de bloque, txid o dirección" autocomplete="off" aria-label="Buscar">
+    <button type="submit" class="primary">Buscar</button>
+  </form>
+  <p class="status-line" id="search-status" role="status"></p>
+
+  <div class="metrics" id="status-metrics" aria-label="Estado de la red">
+    <div class="metric"><b id="m-height">—</b><span>Altura</span></div>
+    <div class="metric"><b id="m-peers">—</b><span>Pares conectados</span></div>
+    <div class="metric"><b id="m-mempool">—</b><span>Mempool</span></div>
+    <div class="metric"><b id="m-profile">—</b><span>Perfil de red</span></div>
+  </div>
+
+  <section id="view-blocks">
+    <div class="between"><h2>Últimos bloques</h2></div>
+    <div id="blocks-table-wrap"><p class="pending">Cargando…</p></div>
+    <div class="load-more"><button type="button" id="load-more-blocks" hidden>Cargar más</button></div>
+  </section>
+
+  <section id="view-block" hidden>
+    <a class="back-link" href="explorer.html">&larr; Volver al inicio</a>
+    <h2>Bloque <span id="block-heading"></span></h2>
+    <div class="panel" id="block-panel"></div>
+    <div class="between" style="margin-top:22px"><h2>Transacciones</h2></div>
+    <div id="block-txs-wrap"></div>
+  </section>
+
+  <section id="view-tx" hidden>
+    <a class="back-link" href="explorer.html">&larr; Volver al inicio</a>
+    <h2>Transacción</h2>
+    <div class="panel" id="tx-panel"></div>
+  </section>
+
+  <section id="view-address" hidden>
+    <a class="back-link" href="explorer.html">&larr; Volver al inicio</a>
+    <h2>Dirección</h2>
+    <div class="panel" id="address-panel"></div>
+    <div class="between" style="margin-top:22px"><h2>UTXOs disponibles</h2></div>
+    <div id="address-utxos-wrap"></div>
+  </section>
+
+  <section id="view-error" hidden>
+    <a class="back-link" href="explorer.html">&larr; Volver al inicio</a>
+    <p class="error" id="error-message"></p>
+  </section>
+</main>
+
+<footer class="wrap foot"><p>Esta página solo lee datos del nodo semilla público; nunca envía claves ni transacciones.</p><div class="links"><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></footer>
+
+<script type="module">
+const byId = (id) => document.getElementById(id);
+const PUBLIC_API = 'https://35-253-143-175.sslip.io';
+const COIN = 100_000_000;
+const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{26,45}$/;
+const HASH_RE = /^[0-9a-fA-F]{64}$/;
+const HEIGHT_RE = /^\d{1,18}$/;
+
+async function publicApi(path) {
+  let response;
+  try { response = await fetch(PUBLIC_API + '/api/' + path, {cache: 'no-store'}); }
+  catch { throw new Error('No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.'); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const e = new Error(data.error || 'El nodo semilla no respondió correctamente.'); e.status = response.status; throw e; }
+  return data;
+}
+
+const units = (amount) => typeof amount === 'number'
+  ? new Intl.NumberFormat('es', {maximumFractionDigits: 8}).format(amount / COIN) + ' SIXC'
+  : '—';
+const short = (s, n = 10) => (typeof s === 'string' && s.length > n * 2) ? s.slice(0, n) + '…' + s.slice(-n) : (s ?? '—');
+const when = (unixSeconds) => typeof unixSeconds === 'number'
+  ? new Date(unixSeconds * 1000).toLocaleString('es')
+  : '—';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const link = (href, text) => `<a href="${esc(href)}" class="mono">${esc(text)}</a>`;
+
+function show(id) {
+  for (const section of document.querySelectorAll('main > section')) section.hidden = (section.id !== id);
+}
+
+async function refreshStatus() {
+  try {
+    const info = await publicApi('status');
+    byId('m-height').textContent = info.tip_height ?? '—';
+    byId('m-peers').textContent = info.peers ?? '—';
+    byId('m-mempool').textContent = info.mempool_size ?? '—';
+    byId('m-profile').textContent = info.network_profile ?? '—';
+    return info;
+  } catch (e) {
+    byId('search-status').textContent = e.message;
+    byId('search-status').classList.add('error');
+    return null;
+  }
+}
+
+let oldestLoadedHeight = null;
+
+function blockRow(b) {
+  const reward = units(b.reward);
+  return `<tr>
+    <td class="num">${link('explorer.html?block=' + b.height, String(b.height))}</td>
+    <td>${link('explorer.html?block=' + b.hash, short(b.hash))}</td>
+    <td>${when(b.timestamp)}</td>
+    <td class="num">${b.n_txs}</td>
+    <td class="num">${reward}</td>
+  </tr>`;
+}
+
+async function loadBlocks(before) {
+  const path = before === undefined ? 'blocks?limit=20' : `blocks?limit=20&before=${before}`;
+  const data = await publicApi(path);
+  const wrap = byId('blocks-table-wrap');
+  const rowsHtml = data.blocks.map(blockRow).join('');
+  if (before === undefined) {
+    wrap.innerHTML = data.blocks.length
+      ? `<table><thead><tr><th>Altura</th><th>Hash</th><th>Hora</th><th>Txs</th><th>Recompensa</th></tr></thead><tbody id="blocks-tbody">${rowsHtml}</tbody></table>`
+      : '<p class="status-line">Todavía no hay bloques.</p>';
+  } else {
+    byId('blocks-tbody')?.insertAdjacentHTML('beforeend', rowsHtml);
+  }
+  if (data.blocks.length) oldestLoadedHeight = data.blocks[data.blocks.length - 1].height;
+  byId('load-more-blocks').hidden = !data.blocks.length || oldestLoadedHeight <= 0;
+}
+
+byId('load-more-blocks').addEventListener('click', () => {
+  if (oldestLoadedHeight !== null && oldestLoadedHeight > 0) loadBlocks(oldestLoadedHeight - 1);
+});
+
+function txSummaryRow(tx, txid, height) {
+  const insCount = tx.inputs?.length ?? 0;
+  const outsTotal = (tx.outputs ?? []).reduce((sum, o) => sum + o.value, 0);
+  return `<tr>
+    <td>${link('explorer.html?tx=' + txid, short(txid))}</td>
+    <td class="num">${insCount} entrada(s)</td>
+    <td class="num">${tx.outputs?.length ?? 0} salida(s)</td>
+    <td class="num">${units(outsTotal)}</td>
+  </tr>`;
+}
+
+function scriptSummary(script) {
+  if (!script) return '—';
+  if (script.type === 'p2pkh' || script.type === 'p2pkh_hybrid') return esc(script.type) + ' · ' + short(script.hash160, 6);
+  if (script.type === 'p2ms' || script.type === 'p2ms_hybrid') return esc(script.type) + ' · ' + script.m + '-de-' + (script.pubkeys?.length ?? '?');
+  return esc(script.type ?? 'desconocido');
+}
+
+async function renderBlock(heightOrHash) {
+  const isHeight = HEIGHT_RE.test(heightOrHash);
+  const path = isHeight ? `block?height=${heightOrHash}` : `block?hash=${heightOrHash}`;
+  let data;
+  try { data = await publicApi(path); }
+  catch (e) { return renderError(e.status === 404 ? 'No se encontró ese bloque.' : e.message); }
+  const block = data.block;
+  byId('block-heading').textContent = block.height;
+  byId('block-panel').innerHTML = `<dl class="kv">
+    <dt>Altura</dt><dd>${block.height}</dd>
+    <dt>Hash</dt><dd class="mono">${esc(data.hash)}</dd>
+    <dt>Bloque anterior</dt><dd>${link('explorer.html?block=' + block.prev_hash, block.prev_hash)}</dd>
+    <dt>Fecha</dt><dd>${when(block.timestamp)}</dd>
+    <dt>Transacciones</dt><dd>${block.txs.length}</dd>
+  </dl>`;
+  const txsHtml = block.txs.map((tx) => txSummaryRow(tx, tx_id_of(tx), block.height)).join('');
+  byId('block-txs-wrap').innerHTML = `<table><thead><tr><th>Txid</th><th>Entradas</th><th>Salidas</th><th>Total</th></tr></thead><tbody>${txsHtml}</tbody></table>`;
+  show('view-block');
+}
+
+// This page never loads a crypto/hashing library (by design -- it only
+// ever reads already-public chain data), so it cannot recompute a txid
+// from a tx's other fields itself. The node's RPC adds "txid" to each
+// tx in a block's response specifically so this page's tx list can link
+// to each transaction's own detail page.
+function tx_id_of(tx) {
+  return tx.txid ?? '';
+}
+
+async function renderTx(txid) {
+  let data;
+  try { data = await publicApi(`tx?txid=${txid}`); }
+  catch (e) { return renderError(e.status === 404 ? 'No se encontró esa transacción.' : e.message); }
+  const tx = data.tx;
+  const insHtml = (tx.inputs ?? []).map((i) => `<tr><td class="mono">${link('explorer.html?tx=' + i.prev_txid, short(i.prev_txid))}</td><td class="num">${i.prev_index}</td></tr>`).join('');
+  const outsHtml = (tx.outputs ?? []).map((o, idx) => `<tr><td class="num">${idx}</td><td>${scriptSummary(o.script)}</td><td class="num">${units(o.value)}</td></tr>`).join('');
+  const isCoinbase = tx.inputs?.length === 1 && tx.inputs[0].prev_index === -1;
+  byId('tx-panel').innerHTML = `<dl class="kv">
+    <dt>Txid</dt><dd class="mono">${esc(txid)}</dd>
+    <dt>Bloque</dt><dd>${link('explorer.html?block=' + data.height, 'altura ' + data.height)} (${short(data.block_hash)})</dd>
+    <dt>Tipo</dt><dd>${isCoinbase ? 'Coinbase (recompensa de minería)' : 'Transacción común'}</dd>
+  </dl>
+  <h3 style="margin-top:18px">Entradas</h3>
+  ${isCoinbase ? '<p class="status-line">Sin entradas: es una recompensa de minería recién creada.</p>'
+    : `<table><thead><tr><th>Txid gastado</th><th>Índice</th></tr></thead><tbody>${insHtml}</tbody></table>`}
+  <h3 style="margin-top:18px">Salidas</h3>
+  <table><thead><tr><th>#</th><th>Destino</th><th>Valor</th></tr></thead><tbody>${outsHtml}</tbody></table>`;
+  show('view-tx');
+}
+
+async function renderAddress(address) {
+  let data;
+  try { data = await publicApi(`status?address=${encodeURIComponent(address)}`); }
+  catch (e) { return renderError(e.message); }
+  byId('address-panel').innerHTML = `<dl class="kv">
+    <dt>Dirección</dt><dd class="mono">${esc(address)}</dd>
+    <dt>Saldo total</dt><dd>${units(data.balance)}</dd>
+    <dt>Disponible (madurado)</dt><dd>${units(data.spendable)}</dd>
+  </dl>`;
+  const utxos = data.utxos ?? [];
+  const rows = utxos.map((u) => `<tr><td>${link('explorer.html?tx=' + u.txid, short(u.txid))}</td><td class="num">${u.index}</td><td class="num">${units(u.value)}</td></tr>`).join('');
+  byId('address-utxos-wrap').innerHTML = utxos.length
+    ? `<table><thead><tr><th>Txid</th><th>Índice</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="status-line">Esta dirección no tiene fondos disponibles.</p>';
+  show('view-address');
+}
+
+function renderError(message) {
+  byId('error-message').textContent = message;
+  show('view-error');
+}
+
+function route() {
+  const params = new URLSearchParams(location.search);
+  const block = params.get('block');
+  const tx = params.get('tx');
+  const address = params.get('address');
+  if (block) {
+    if (!HEIGHT_RE.test(block) && !HASH_RE.test(block)) return renderError('Ese bloque no tiene un formato válido.');
+    renderBlock(block);
+  } else if (tx) {
+    if (!HASH_RE.test(tx)) return renderError('Ese txid no tiene un formato válido.');
+    renderTx(tx);
+  } else if (address) {
+    if (!ADDRESS_RE.test(address)) return renderError('Esa dirección no tiene un formato válido.');
+    renderAddress(address);
+  } else {
+    show('view-blocks');
+    loadBlocks();
+  }
+}
+
+byId('search-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const value = byId('search-input').value.trim();
+  const status = byId('search-status');
+  status.classList.remove('error');
+  status.textContent = '';
+  if (!value) return;
+  if (HEIGHT_RE.test(value)) { location.href = 'explorer.html?block=' + encodeURIComponent(value); return; }
+  if (HASH_RE.test(value)) {
+    // Ambiguous between a block hash and a txid -- try block first, the
+    // user's own click-through links always disambiguate which one they
+    // meant, this is only for free-text search.
+    publicApi(`block?hash=${value}`).then(() => { location.href = 'explorer.html?block=' + encodeURIComponent(value); })
+      .catch(() => { location.href = 'explorer.html?tx=' + encodeURIComponent(value); });
+    return;
+  }
+  if (ADDRESS_RE.test(value)) { location.href = 'explorer.html?address=' + encodeURIComponent(value); return; }
+  status.textContent = 'No reconozco ese formato: probá una altura, un hash de 64 caracteres o una dirección SIXC.';
+  status.classList.add('error');
+});
+
+refreshStatus();
+route();
+setInterval(refreshStatus, 15000);
+</script>
+</body></html>
