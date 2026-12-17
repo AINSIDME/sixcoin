@@ -32,6 +32,13 @@ class Node:
         self.log: list[str] = []
         self._mining = False
         self.chain_store = chain_store
+        # Lazily-built, read-only convenience index for tooling (the public
+        # explorer/API) -- see find_tx()'s docstring. Never consulted by
+        # consensus, P2P or mining: those all look blocks up by hash/height,
+        # never by txid.
+        self._txid_index: dict[str, tuple[str, int]] = {}
+        self._txid_index_height = -1
+        self._txid_index_hash_at: Optional[str] = None
 
         self.p2p.on_peer_connected = self._on_peer_connected
         self.p2p.on("hello", self._on_hello)
@@ -121,6 +128,47 @@ class Node:
                     raise ConsensusError(f"unexpected accept_block result while loading chain store: {result}")
                 loaded += 1
         return loaded
+
+    def find_tx(self, txid: str) -> Optional[dict]:
+        """Read-only convenience lookup for tooling (the public block
+        explorer/API) -- NOT used anywhere in consensus, P2P or mining,
+        which only ever look a block up by hash or height, never a
+        transaction by txid. Lazily builds and incrementally extends an
+        in-memory txid -> (block_hash, height) index as the active chain
+        grows; the whole index is thrown away and rebuilt from scratch
+        (via load_chain_store's own replay machinery, not touched here)
+        only in the rare case a reorg moved the chain below the last
+        height this index had already scanned -- detected by checking that
+        the hash this index remembers for that height is still the one on
+        the active chain. Returns None if txid is unknown or malformed."""
+        with self.lock:
+            tip = self.chain.tip_height
+            if self._txid_index_height >= 0:
+                check_height = min(self._txid_index_height, tip)
+                if self.chain.hash_at_height(check_height) != self._txid_index_hash_at:
+                    self._txid_index.clear()
+                    self._txid_index_height = -1
+                    self._txid_index_hash_at = None
+            for h in range(self._txid_index_height + 1, tip + 1):
+                bh = self.chain.hash_at_height(h)
+                block = self.chain.get_block(bh) if bh else None
+                if block is None:
+                    break
+                for tx in block.txs:
+                    self._txid_index[tx.txid()] = (bh, h)
+                self._txid_index_height = h
+                self._txid_index_hash_at = bh
+            loc = self._txid_index.get(txid)
+            if loc is None:
+                return None
+            block_hash, height = loc
+            block = self.chain.get_block(block_hash)
+            if block is None:
+                return None
+            for i, tx in enumerate(block.txs):
+                if tx.txid() == txid:
+                    return {"block_hash": block_hash, "height": height, "index_in_block": i, "tx": tx.to_dict()}
+            return None
 
     def _persist_chain(self) -> None:
         """Security audit finding #7 (2026-12-17): this used to snapshot the

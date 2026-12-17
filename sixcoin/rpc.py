@@ -106,6 +106,40 @@ def make_handler(node: Node, host: str, port: int):
                     self._json(200, {"block": block.to_dict(), "hash": h})
                 else:
                     self._json(404, {"error": "not found"})
+            elif parsed.path == "/tx":
+                txid = qs.get("txid", [None])[0]
+                result = node.find_tx(txid) if txid else None
+                if result:
+                    self._json(200, result)
+                else:
+                    self._json(404, {"error": "not found"})
+            elif parsed.path == "/blocks":
+                # Read-only, bounded summary listing for tooling (the
+                # public explorer/API) -- batches what would otherwise be
+                # `count` separate /block round-trips.
+                try:
+                    from_height_arg = qs.get("from_height", [None])[0]
+                    from_height = int(from_height_arg) if from_height_arg is not None else None
+                    count = max(1, min(int(qs.get("count", ["20"])[0]), 100))
+                except ValueError:
+                    self._json(400, {"error": "invalid from_height/count"})
+                    return
+                summaries = []
+                with node.lock:
+                    tip = node.chain.tip_height
+                    start = min(from_height, tip) if from_height is not None else tip
+                    start = max(-1, start)  # an absurdly negative from_height must not blow up the range below
+                    for h in range(start, max(-1, start - count), -1):
+                        bh = node.chain.hash_at_height(h)
+                        block = node.chain.get_block(bh) if bh else None
+                        if block is None:
+                            continue
+                        reward = sum(o.value for o in block.txs[0].outputs) if block.txs else 0
+                        summaries.append({
+                            "height": h, "hash": bh, "timestamp": block.timestamp,
+                            "n_txs": len(block.txs), "reward": reward,
+                        })
+                self._json(200, {"blocks": summaries, "tip_height": tip})
             elif parsed.path == "/log":
                 n = int(qs.get("n", ["50"])[0])
                 self._json(200, {"log": node.log[-n:]})
