@@ -25,6 +25,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import urllib.error
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
@@ -78,10 +79,20 @@ def make_handler(rpc_base: str):
                 self._json(429, {"error": "Demasiadas solicitudes. Esperá un momento."})
                 return
             parsed = urlsplit(self.path)
-            if parsed.path != "/api/status":
+            qs = parse_qs(parsed.query)
+            if parsed.path == "/api/status":
+                self._status(qs)
+            elif parsed.path == "/api/blocks":
+                self._blocks(qs)
+            elif parsed.path == "/api/block":
+                self._block(qs)
+            elif parsed.path == "/api/tx":
+                self._tx(qs)
+            else:
                 self._json(404, {"error": "Ruta no encontrada."})
-                return
-            address = parse_qs(parsed.query).get("address", [None])[0]
+
+        def _status(self, qs: dict) -> None:
+            address = qs.get("address", [None])[0]
             try:
                 info = rpc_get("/info")
             except OSError:
@@ -104,7 +115,76 @@ def make_handler(rpc_base: str):
                     return
                 info["balance"] = bal["balance"]
                 info["spendable"] = sum(u["value"] for u in utxos["utxos"])
+                info["utxos"] = utxos["utxos"][:100]  # bounded: this is for display, not spend construction
             self._json(200, info)
+
+        # --- block explorer read routes --------------------------------
+        # Every value accepted below is strictly validated (digits-only or
+        # hex-only, via a fixed regex) BEFORE it is ever interpolated into
+        # an rpc_get() URL -- rpc_get() does no quoting of its own, so an
+        # unvalidated value here could inject extra query parameters or
+        # path segments into the request this process makes to the node's
+        # own RPC. None of these can ever reach a POST/write endpoint on
+        # that RPC: rpc_get() only ever issues GETs, to a fixed set of
+        # paths this file itself constructs, never to a path or method
+        # derived from the request path's own structure.
+        def _blocks(self, qs: dict) -> None:
+            before = qs.get("before", [None])[0]
+            limit = qs.get("limit", ["20"])[0]
+            if before is not None and not re.fullmatch(r"\d{1,18}", before):
+                self._json(400, {"error": "before debe ser un número."})
+                return
+            if not re.fullmatch(r"\d{1,3}", limit) or not (1 <= int(limit) <= 100):
+                self._json(400, {"error": "limit debe ser un número entre 1 y 100."})
+                return
+            path = f"/blocks?count={limit}"
+            if before is not None:
+                path += f"&from_height={before}"
+            try:
+                self._json(200, rpc_get(path))
+            except OSError:
+                self._json(502, {"error": "El nodo semilla no respondió."})
+
+        def _block(self, qs: dict) -> None:
+            height = qs.get("height", [None])[0]
+            block_hash = qs.get("hash", [None])[0]
+            if height is not None:
+                if not re.fullmatch(r"\d{1,18}", height):
+                    self._json(400, {"error": "height debe ser un número."})
+                    return
+                path = f"/block?height={height}"
+            elif block_hash is not None:
+                if not re.fullmatch(r"[0-9a-fA-F]{64}", block_hash):
+                    self._json(400, {"error": "hash debe ser 64 caracteres hexadecimales."})
+                    return
+                path = f"/block?hash={block_hash}"
+            else:
+                self._json(400, {"error": "falta height o hash."})
+                return
+            try:
+                result = rpc_get(path)
+            except urllib.error.HTTPError as e:
+                self._json(404 if e.code == 404 else 502, {"error": "Bloque no encontrado."})
+                return
+            except OSError:
+                self._json(502, {"error": "El nodo semilla no respondió."})
+                return
+            self._json(200, result)
+
+        def _tx(self, qs: dict) -> None:
+            txid = qs.get("txid", [None])[0]
+            if not txid or not re.fullmatch(r"[0-9a-fA-F]{64}", txid):
+                self._json(400, {"error": "txid debe ser 64 caracteres hexadecimales."})
+                return
+            try:
+                result = rpc_get(f"/tx?txid={txid}")
+            except urllib.error.HTTPError as e:
+                self._json(404 if e.code == 404 else 502, {"error": "Transacción no encontrada."})
+                return
+            except OSError:
+                self._json(502, {"error": "El nodo semilla no respondió."})
+                return
+            self._json(200, result)
 
     return Handler
 
