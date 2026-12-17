@@ -7,54 +7,54 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'">
 <title>SixC Coin · Actualizaciones</title>
 <meta name="description" content="Historial de cambios de SixC Coin: consenso, seguridad, red, minería, wallet y desarrollo en Rust.">
-<link rel="canonical" href="https://ainsidme.github.io/sixcoin/actualizaciones.html">
+<link rel="canonical" href="https://sixc.org/actualizaciones.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="SixC Coin · Actualizaciones">
 <meta property="og:description" content="Historial de cambios de SixC Coin: consenso, seguridad, red, minería, wallet y desarrollo en Rust.">
-<meta property="og:url" content="https://ainsidme.github.io/sixcoin/actualizaciones.html">
+<meta property="og:url" content="https://sixc.org/actualizaciones.html">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="SixC Coin · Actualizaciones">
 <meta name="twitter:description" content="Historial de cambios de SixC Coin: consenso, seguridad, red, minería, wallet y desarrollo en Rust.">
 <style>
 
-:root{color-scheme:dark;--bg:#101110;--surface:#191b19;--inset:#121412;--line:#363a33;--fg:#f2f0e8;--muted:#b9beb3;--gold:#ecd69a;--accent:#e9ccb0;--green:#b9d6ac;--danger:#ffb9a8;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+:root{color-scheme:dark;--bg:#080f1c;--surface:#101e30;--inset:#0b1626;--line:#293c54;--fg:#f3f7ff;--muted:#b3c4d9;--mint:#6de5d5;--accent:#9dbdff;--green:#9ae9d3;--danger:#ffc0a9;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;line-height:1.6}
 h1,h2,h3,p{margin:0}
-h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.04}
+h1,h2{font-family:system-ui,sans-serif;font-weight:400;letter-spacing:-.045em;line-height:1.04}
 h1{font-size:clamp(3.45rem,8vw,7.4rem)}
 h2{font-size:clamp(2rem,4vw,3.4rem)}
 h3{font-size:1.08rem}
-em{color:var(--gold);font-weight:400}
-a{color:var(--gold);text-underline-offset:.26em}
-a:hover{color:#fff3cb}
+em{color:var(--mint);font-weight:400}
+a{color:var(--mint);text-underline-offset:.26em}
+a:hover{color:#cefdf6}
 [hidden]{display:none!important}
-:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
 
 .wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
-header{border-bottom:1px solid var(--line);background:#141613}
+header{border-bottom:1px solid var(--line);background:#0b1524}
 nav,.navitems,.brand,.actions,.foot,.between,.links{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 nav{justify-content:space-between;min-height:72px}
 .brand{gap:10px;color:var(--fg);font-weight:730;letter-spacing:-.03em;text-decoration:none;font-size:1.14rem}
-.seal{display:grid;place-items:center;width:36px;aspect-ratio:1;border:1px solid #72684b;border-radius:50%;color:var(--gold);font:700 .69rem ui-monospace,monospace}
+.seal{display:grid;place-items:center;width:36px;aspect-ratio:1;border:1px solid #325c71;border-radius:50%;color:var(--mint);font:700 .69rem ui-monospace,monospace}
 .navitems a{font-size:.85rem;color:var(--muted);text-decoration:none;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
-.navitems a:last-child{color:#141613;background:var(--gold);border-color:var(--gold);font-weight:650}
-.navitems a:hover{text-decoration:none;border-color:var(--gold);color:var(--fg)}
-.navitems a:last-child:hover{color:#141613;background:#fff3cb}
+.navitems a:last-child{color:#0b1524;background:var(--mint);border-color:var(--mint);font-weight:650}
+.navitems a:hover{text-decoration:none;border-color:var(--mint);color:var(--fg)}
+.navitems a:last-child:hover{color:#0b1524;background:#cefdf6}
 
 .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(30px,6vw,80px);align-items:center;padding:78px 0 62px}
 .hero.single{display:block;padding:52px 0 34px}
 .hero.single h1{font-size:clamp(3rem,6vw,5.6rem)}
 .hero p:not(.eyebrow){color:var(--muted);max-width:57ch;margin-top:18px;font-size:clamp(1rem,1.5vw,1.16rem)}
-.eyebrow,.ordinal,.label{font:650 .73rem/1.5 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
+.eyebrow,.ordinal,.label{font:650 .73rem/1.5 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--mint)}
 .hero h1{margin-top:10px}
 .hero .actions{margin-top:26px}
 
-.ledger{min-width:0;border:1px solid #57503d;border-radius:var(--radius);padding:24px;background:#1c1f19;overflow:hidden}
+.ledger{min-width:0;border:1px solid #2d5269;border-radius:var(--radius);padding:24px;background:#101e30;overflow:hidden}
 .ledger .eyebrow{display:flex;justify-content:space-between}
-.medallion{display:grid;place-items:center;position:relative;isolation:isolate;min-height:200px;margin:12px 0 20px;background-color:#171a16;background-image:linear-gradient(#3d41342b 1px,transparent 1px),linear-gradient(90deg,#3d41342b 1px,transparent 1px);background-size:20px 20px;border-radius:9px;color:var(--gold);font:italic 4rem/1 Georgia,serif}
-.medallion::before,.medallion::after{content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;width:130px;aspect-ratio:1;border:1px solid #87794f;border-radius:50%;z-index:-1}
+.medallion{display:grid;place-items:center;position:relative;isolation:isolate;min-height:200px;margin:12px 0 20px;background-color:#0a1a2a;background-image:linear-gradient(#4d91b429 1px,transparent 1px),linear-gradient(90deg,#4d91b429 1px,transparent 1px);background-size:20px 20px;border-radius:9px;color:var(--mint);font:italic 4rem/1 system-ui,sans-serif}
+.medallion::before,.medallion::after{content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;width:130px;aspect-ratio:1;border:1px solid #436980;border-radius:50%;z-index:-1}
 .medallion::after{width:149px;border-style:dashed;opacity:.6}
 .rule{display:grid;gap:10px}
 .rule button{justify-self:start}
@@ -71,7 +71,7 @@ section>h2,.between{margin-bottom:17px}
 .panel,.metric{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(15px,2.2vw,25px)}
 .metric{padding:14px 16px}
 .metric b,.metric span{display:block}
-.metric b{overflow-wrap:anywhere;color:var(--fg);font:500 clamp(1.25rem,2.15vw,2rem)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
+.metric b{overflow-wrap:anywhere;color:var(--fg);font:500 clamp(1.25rem,2.15vw,2rem)/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .metric span{font-size:.81rem;color:var(--muted);margin-top:6px}
 .numbers .metric{background:var(--inset)}
 .panel h2{font-size:clamp(1.65rem,2.6vw,2.5rem)}
@@ -83,10 +83,10 @@ section>h2,.between{margin-bottom:17px}
 .muted,small{color:var(--muted)}
 .small,small{font-size:.86rem}
 
-button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #4d5146;border-radius:8px;background:#242720;color:var(--fg);font:650 .88rem/1.35 system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
-.primary,[aria-pressed=true]{color:#201b11;background:var(--gold);border-color:var(--gold)}
-button:not(:disabled):hover,.button:hover{border-color:var(--gold);color:var(--gold)}
-.primary:not(:disabled):hover,.primary:hover,[aria-pressed=true]:not(:disabled):hover{color:#201b11;background:#f8e4ac}
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 14px;border:1px solid #3a5270;border-radius:8px;background:#172941;color:var(--fg);font:650 .88rem/1.35 system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.primary,[aria-pressed=true]{color:#062722;background:var(--mint);border-color:var(--mint)}
+button:not(:disabled):hover,.button:hover{border-color:var(--mint);color:var(--mint)}
+.primary:not(:disabled):hover,.primary:hover,[aria-pressed=true]:not(:disabled):hover{color:#062722;background:#a0f9ed}
 button:disabled{opacity:.52;cursor:not-allowed}
 
 .wallet-form,.fields,.mode-note,.mine-card{display:grid;gap:12px}
@@ -95,7 +95,7 @@ label{font-weight:650;font-size:.88rem}
 .status{overflow-wrap:anywhere;color:var(--muted);font-size:.86rem}
 .status:empty{display:none}
 .error{color:var(--danger)}
-.notice,.mode-note{padding:12px 14px;background:#24271e;border:1px solid #4e5541;border-radius:9px;font-size:.87rem}
+.notice,.mode-note{padding:12px 14px;background:#122a36;border:1px solid #2b5766;border-radius:9px;font-size:.87rem}
 .mode-note{gap:4px}
 .mode-note strong{color:var(--green)}
 .mode-note a{justify-self:start}
@@ -104,9 +104,9 @@ label{font-weight:650;font-size:.88rem}
 .copyline>:first-child{flex:1;min-width:0}
 .copyline button{flex:none}
 .command,code,input,textarea{font-family:ui-monospace,Consolas,monospace}
-.command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:#e5dbc6}
+.command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:#c9dcf4}
 code{overflow-wrap:anywhere}
-input,textarea{width:100%;min-height:44px;padding:10px 11px;background:var(--inset);border:1px solid #4d5146;border-radius:8px;color:var(--fg);font-size:.9rem}
+input,textarea{width:100%;min-height:44px;padding:10px 11px;background:var(--inset);border:1px solid #3a5270;border-radius:8px;color:var(--fg);font-size:.9rem}
 textarea{resize:vertical}
 .wallet-form details,.wallet-bottom details{margin:0}
 .wallet-form details[open]>summary{margin-bottom:12px}
@@ -147,11 +147,71 @@ section{margin-bottom:40px}}
 .log-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:30px;align-items:start}.log-nav{position:sticky;top:20px;display:grid;gap:10px}.log-nav a{justify-self:start}.topic{margin-block:0 36px}.topic h2{font-size:clamp(1.9rem,3.5vw,2.8rem)}.entries,.commit-list{margin:0;padding:0;list-style:none}.entry{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:17px 0;border-top:1px solid var(--line)}time,.commit-list code{color:var(--muted);font:550 .77rem/1.5 ui-monospace,monospace}.entry p{color:var(--muted);margin-top:5px}.entry .links,.commit-list a{font-size:.88rem}.commit-list li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.commit-list a{overflow-wrap:anywhere}.entry:last-child{padding-bottom:0}
 @media(max-width:800px){.log-layout{grid-template-columns:minmax(0,1fr);gap:18px}.log-nav{position:static;display:flex;flex-wrap:wrap;column-gap:16px}.log-nav h2{flex-basis:100%}}
 @media(max-width:480px){.entry{grid-template-columns:1fr;gap:4px}.commit-list li{grid-template-columns:minmax(0,1fr) auto}.commit-list time{grid-column:1/-1}}
+
+body {
+  background: radial-gradient(ellipse at 72% 0, #173255 0, transparent 38rem), var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { width: min(1200px, calc(100% - 56px)); }
+header { background: #0a1423; }
+h1, h2 { font-weight: 720; }
+h3 { letter-spacing: -.015em; }
+em { font-style: normal; font-weight: inherit; }
+.brand:hover { color: var(--fg); }
+.seal {
+  width: 42px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #183751, #0a1c30);
+  letter-spacing: .04em;
+}
+.navitems a { border-color: transparent; background: transparent; }
+.navitems a:hover, .navitems a[aria-current="page"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+.navitems a.nav-cta {
+  border-color: #457873;
+  background: #122e37;
+  color: var(--mint);
+  font-weight: 700;
+}
+.navitems a.nav-cta:hover { background: var(--mint); color: #062722; }
+.lang-select {
+  max-width: 126px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--inset);
+  color: var(--fg);
+  font: inherit;
+  font-size: .79rem;
+}
+.button { gap: .55em; }
+button, .button { border-radius: 10px; }
+.panel, .metric { background: linear-gradient(145deg, #14243a, var(--surface)); }
+.hero.single { padding-block: clamp(36px, 6vw, 76px) 34px; }
+.hero.single h1 { font-size: clamp(2.55rem, 6vw, 5.35rem); }
+.hero.single p:not(.eyebrow) { max-width: 64ch; }
+.eyebrow { letter-spacing: .105em; }
+.foot .links { gap: 18px; }
+
+@media (max-width: 760px) {
+  nav { padding-block: 12px; }
+  .navitems { gap: 5px; }
+  .navitems a { padding: 7px 8px; }
+}
+@media (max-width: 600px) {
+  .wrap { width: calc(100% - 32px); }
+  nav { align-items: flex-start; }
+  .lang-select { max-width: 110px; }
+}
 </style>
 </head>
 <body>
 <a class="skip button" href="#contenido">Ir al contenido</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#seguridad">Seguridad</a><a href="wallet.html">Crear wallet</a><a href="mine.html">Minar</a><a href="actualizaciones.html" aria-current="page">Actualizaciones</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#seguridad">Seguridad</a><a href="wallet.html">Crear wallet</a><a class="nav-cta" href="mine.html">Minar</a><a href="actualizaciones.html" aria-current="page">Actualizaciones</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
 <main class="wrap" id="contenido">
   <div class="hero single"><h1>Actualizaciones</h1><p>Cambios publicados en el protocolo y las herramientas de SixC Coin. Cada entrada técnica enlaza al cambio en el repositorio.</p></div>
   <div class="log-layout">
