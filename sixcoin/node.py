@@ -270,7 +270,25 @@ class Node:
 
         with self.lock:
             self._sync_mempool_after_accept(old_chain, result)
-        self._persist_chain()
+        # Security audit finding #19 (2026-12-17): _persist_chain() used to be
+        # called unguarded here. A disk I/O error (full disk, revoked
+        # permissions, a flaky mount) would propagate out of this method,
+        # which is called from a per-peer receive thread (via _dispatch,
+        # itself wrapped in a catch-all that only logs and moves on) -- so
+        # the block's already-applied chain/mempool state would silently
+        # keep the persistence failure from ever reaching the broadcast and
+        # _resolve_orphans() calls below, every time, with no retry. An
+        # orphan waiting on exactly this block as its parent would then never
+        # get resolved until something else happened to call
+        # _resolve_orphans() for this same hash again, which nothing else
+        # does. Rust's equivalent (rust/node/src/node.rs::try_accept_block)
+        # already caught and logged this instead of propagating it; this
+        # brings Python to the same, more robust behavior. See
+        # tests/test_security_audit.py::test_finding19_... .
+        try:
+            self._persist_chain()
+        except OSError as e:
+            self._logmsg(f"failed to persist chain: {e}")
         self._logmsg(f"{result} block {bhash[:12]} height={block.height}")
         self.p2p.broadcast({"t": "inv_block", "hash": bhash, "height": block.height}, exclude=from_peer)
         self._resolve_orphans(bhash)
@@ -351,7 +369,16 @@ class Node:
                 except (ConsensusError, KeyError):
                     continue  # chain moved under us (another node/thread beat us); just retry next iteration
                 self._sync_mempool_after_accept(old_chain, result)
-            self._persist_chain()
+            # Security audit finding #19 (2026-12-17): see the identical fix
+            # and comment in _try_accept_block above -- unguarded here too,
+            # a persist I/O error would abort the whole mining loop (and
+            # whatever called it, e.g. an RPC /mine request) after this
+            # block's chain state was already applied, skipping the log,
+            # the broadcast, and every remaining block in `count`.
+            try:
+                self._persist_chain()
+            except OSError as e:
+                self._logmsg(f"failed to persist chain: {e}")
             bhash = found.block_hash()
             mined.append(bhash)
             self._logmsg(f"mined block {bhash[:12]} height={found.height}")

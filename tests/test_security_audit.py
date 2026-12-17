@@ -1164,3 +1164,78 @@ def test_finding18_a_silent_connection_is_evicted_after_the_handshake_timeout():
             assert len(node.peers) == 1, "a peer that already sent data must not be punished by the handshake timeout"
         finally:
             node.stop()
+
+
+def test_finding19_persist_failure_during_mining_does_not_abort_the_mining_loop(tmp_path):
+    """Finding #19 (2026-12-17): Node._persist_chain() used to be called
+    unguarded from mine_blocks(). A disk I/O error there (full disk, a
+    revoked permission, a flaky mount) propagated straight out of
+    mine_blocks(), aborting the whole mining loop -- and whatever called
+    it, e.g. an RPC /mine request -- after the block's chain/mempool state
+    had already been applied in memory. Every remaining block in `count`,
+    plus the log line and the P2P broadcast for the block that DID get
+    mined, were silently skipped. Rust's node.rs::mine_blocks already
+    caught and logged this instead of propagating it; this test proves
+    Python now does the same."""
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    store = str(tmp_path / "chain.json")
+    node = Node("127.0.0.1", _free_port(), genesis, chain_store=store)
+
+    def _broken_replace(self, target):
+        raise OSError("disk full (simulated)")
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(Path, "replace", _broken_replace)
+        mined = node.mine_blocks(3, kp.address)
+
+    assert len(mined) == 3, "a persist I/O failure must not abort the mining loop"
+    assert node.chain.tip_height == 3, "every block must still get mined and accepted despite the persist failure"
+
+
+def test_finding19_persist_failure_during_p2p_block_receipt_does_not_skip_orphan_resolution(tmp_path):
+    """Finding #19 (2026-12-17): the same unguarded _persist_chain() call
+    inside _try_accept_block() meant a persist I/O error would skip the
+    broadcast() and _resolve_orphans() calls that follow it in that
+    method, every single time a block came in over P2P while the error
+    persisted -- with no retry. Concretely: an orphan block waiting on
+    exactly this block as its parent would never get resolved, because
+    nothing else ever calls _resolve_orphans() for that specific hash
+    again. Reproduced here without any real network: a block at height 2
+    is submitted (and parked as an orphan, since height 1 is unknown to
+    this node yet) before the real height-1 block is submitted with
+    persist broken."""
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    store = str(tmp_path / "chain.json")
+    node = Node("127.0.0.1", _free_port(), genesis, chain_store=store)
+
+    # Build two real, validly-mined blocks (heights 1 and 2) using a
+    # throwaway chain/mempool built from the SAME genesis object -- never
+    # touching node.chain -- so node can later accept them as its own.
+    chain2 = Blockchain(genesis, require_hybrid_pq=False)
+    mempool2 = Mempool(chain2)
+    block1_hash, block2_hash = mine_n(chain2, mempool2, 2, kp.address)
+    block1 = chain2.get_block(block1_hash)
+    block2 = chain2.get_block(block2_hash)
+
+    # Submit the height-2 block first: node.chain doesn't know its parent
+    # yet, so it is parked as an orphan, not connected.
+    node._try_accept_block(block2, None)
+    assert node.chain.tip_height == 0
+    assert block2_hash in node.orphans
+
+    def _broken_replace(self, target):
+        raise OSError("disk full (simulated)")
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(Path, "replace", _broken_replace)
+        node._try_accept_block(block1, None)  # must not raise
+
+    assert node.chain.tip_height == 2, (
+        "the orphaned height-2 block must still be resolved onto the tip "
+        "even though persisting height 1 failed"
+    )
+    assert block2_hash not in node.orphans
