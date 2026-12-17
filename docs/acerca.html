@@ -151,6 +151,12 @@ button, .button { border-radius: 10px; }
   nav { align-items: flex-start; }
   .lang-select { max-width: 110px; }
 }
+
+html[dir="rtl"] :is(pre, code, .hash, .command, input, textarea, .metric b) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 </style><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿SixC Coin tiene valor monetario garantizado?","acceptedAnswer":{"@type":"Answer","text":"No. SixC Coin no tiene un valor monetario garantizado ni está listada en ningún exchange. Es software de código abierto en desarrollo."}},{"@type":"Question","name":"¿Hubo premine o asignación para fundadores?","acceptedAnswer":{"@type":"Answer","text":"No. Todo el suministro, incluida la recompensa del bloque génesis, sigue la misma fórmula de emisión por minería que cualquier otro bloque."}}]}</script></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
 <header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="#que-es">Qué es</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="#faq">Preguntas frecuentes</a><a href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a class="nav-cta" href="mine.html">Minar →</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
 <main class="wrap" id="contenido">
@@ -203,18 +209,188 @@ button, .button { border-radius: 10px; }
   </section>
 </main><footer class="wrap foot"><p>El panel corre en tu equipo. Las monedas minadas no tienen valor monetario garantizado.</p><div class="links"><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/LICENSE">Licencia MIT</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisión</a></div></footer>
 <script>
-function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
-(function(){
-  var sel=document.getElementById('lang-select');
-  if(!sel)return;
-  var m=document.cookie.match(/googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
-  if(m)sel.value=m[1];
-  sel.addEventListener('change',function(){
-    document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    if(sel.value&&sel.value!=='es'){document.cookie='googtrans=/es/'+sel.value+'; path=/';}
-    location.reload();
+const hebrewTitle = "אודות SixC Coin";
+const translations = Object.assign(Object.create(null), {
+  "Principal": "ניווט ראשי",
+  "Elegir idioma": "בחירת שפה",
+  "Sistema operativo": "מערכת הפעלה",
+  "Bloque génesis": "בלוק ג׳נסיס",
+  "Pegá tu dirección pública": "הדביקו את הכתובת הציבורית",
+  "Saldo y estado de la red": "יתרה ומצב הרשת",
+  "64 caracteres hexadecimales": "64 תווים הקסדצימליים",
+  "Temas del historial": "נושאי העדכונים",
+  "Copiado al portapapeles.": "הועתק ללוח.",
+  "El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.": "הדפדפן לא אפשר העתקה. הטקסט נבחר ואפשר להעתיק אותו ידנית.",
+  "Ir al contenido": "דילוג לתוכן",
+  "Qué es": "מה זה",
+  "Seguridad": "אבטחה",
+  "Preguntas frecuentes": "שאלות נפוצות",
+  "Actualizaciones": "עדכונים",
+  "Crear wallet": "יצירת ארנק",
+  "Minar →": "כרייה ←",
+  "SIXC / Código abierto": "SIXC / קוד פתוח",
+  "Acerca de SixC Coin": "אודות SixC Coin",
+  "SixC Coin (SIXC) es una criptomoneda de código abierto basada en prueba de trabajo, construida desde cero — no es un fork de Bitcoin ni de ninguna otra red. Tiene dos implementaciones de nodo totalmente compatibles entre sí, una en Python (referencia) y otra en Rust (mayor rendimiento), que siguen exactamente las mismas reglas de consenso. No hubo preventa, ICO, ni listado en ningún exchange: la única forma de obtener SIXC hoy es minándolo.": "SixC Coin (SIXC) הוא מטבע קריפטוגרפי בקוד פתוח המבוסס על הוכחת עבודה ונבנה מהיסוד. קיימים שני צמתים תואמים, ב־Python וב־Rust, שפועלים לפי אותם כללי קונצנזוס. לא התקיימה מכירה מוקדמת או הנפקת ICO, והמטבע לא נסחר בבורסה. כרייה היא הדרך להשיג SIXC כיום.",
+  "Crear mi wallet →": "יצירת הארנק שלי ←",
+  "Empezar a minar": "התחלת כרייה",
+  "Ver el código ↗": "צפייה בקוד ↗",
+  "Cómo funciona": "איך זה עובד",
+  "Los mismos principios que ya probó la primera generación de criptomonedas — prueba de trabajo y un modelo de transacciones no gastadas (UTXO) — implementados en dos lenguajes distintos que deben producir exactamente el mismo resultado.": "הוכחת עבודה ומודל פלטי עסקאות שטרם נוצלו (UTXO) מיושמים בשתי שפות תכנות שנדרשות להפיק אותה תוצאה.",
+  "Prueba de trabajo (PoW)": "הוכחת עבודה (PoW)",
+  "Cada bloque requiere resolver un acertijo computacional cuya dificultad se ajusta para mantener un ritmo objetivo de 10 minutos por bloque. La cadena válida es la que acumuló más trabajo, no la más larga en cantidad de bloques.": "כל בלוק דורש פתרון חישובי. הקושי מתעדכן כדי לשמור על יעד של 10 דקות לבלוק. השרשרת התקפה היא זו שצברה הכי הרבה עבודה.",
+  "Modelo UTXO": "מודל UTXO",
+  "El saldo de una dirección no es un número guardado en una cuenta: es la suma de salidas de transacciones anteriores que esa dirección todavía no gastó. Cada envío consume salidas existentes y crea salidas nuevas.": "יתרת כתובת היא הסכום של פלטי עסקאות קודמות שעדיין לא נוצלו. שליחה צורכת פלטים קיימים ויוצרת חדשים.",
+  "Dos implementaciones, un consenso": "שני מימושים, קונצנזוס אחד",
+  "El nodo de referencia está en Python; el nodo en Rust existe para minería de mayor rendimiento. Ambos deben aceptar y rechazar exactamente los mismos bloques y transacciones — es la garantía de que ningún cliente tiene una ventaja oculta sobre el otro.": "צומת הייחוס כתוב ב־Python וצומת Rust נועד לכרייה מהירה יותר. שניהם מקבלים ודוחים בדיוק את אותם בלוקים ועסקאות.",
+  "Red P2P propia": "רשת P2P עצמאית",
+  "Los nodos se descubren y sincronizan entre sí por una red peer-to-peer propia, sin depender de un servidor central. Cualquiera puede correr su propio nodo y conectarlo a la red.": "הצמתים מוצאים זה את זה ומסתנכרנים ברשת עמיתים עצמאית. כל אחד יכול להפעיל צומת ולהתחבר לרשת.",
+  "Parámetros de la red": "פרמטרים של הרשת",
+  "50 SIXC": "50 SIXC",
+  "Recompensa inicial": "תגמול התחלתי",
+  "Bloques por halving": "בלוקים בין חציות תגמול",
+  "10 min": "10 דקות",
+  "Objetivo por bloque": "זמן יעד לבלוק",
+  "Emisión máxima": "היצע מרבי",
+  "Bloques de madurez": "בלוקים להבשלה",
+  "El génesis público incluye una coinbase de 50 SIXC a la dirección que minó el primer bloque — esa recompensa cuenta dentro del límite de emisión, igual que cualquier otra. No hay premine, founder allocation ni ninguna otra reserva en el resto de la emisión. Los 10 minutos son un objetivo de ajuste de dificultad, no una garantía: el tiempo real por bloque varía según cuánto poder de cómputo esté minando en cada momento.": "בלוק הג׳נסיס מעניק 50 SIXC לכורה הראשון, כחלק ממגבלת ההיצע. בשאר ההנפקה אין כרייה מוקדמת או הקצאה למייסדים. עשר דקות הן יעד לקושי הכרייה, והזמן בפועל משתנה לפי כוח החישוב ברשת.",
+  "Emisión proyectada en el tiempo": "תחזית ההנפקה לאורך זמן",
+  "Estimación basada únicamente en que el objetivo de 10 minutos por bloque se cumpla en promedio. No es una garantía ni un compromiso: un ritmo de minado distinto al proyectado adelanta o atrasa estos porcentajes.": "התחזית מבוססת על ממוצע של 10 דקות לבלוק. שינוי בקצב הכרייה משנה את מועד ההגעה לשיעורים המוצגים.",
+  "Horizonte": "תקופה",
+  "Suministro acumulado estimado": "היצע מצטבר משוער",
+  "% del máximo": "אחוז מההיצע המרבי",
+  "Año 1": "שנה 1",
+  "≈2.628.050 SIXC": "≈2,628,050 SIXC",
+  "Año 5": "שנה 5",
+  "≈11.820.025 SIXC": "≈11,820,025 SIXC",
+  "Año 10": "שנה 10",
+  "≈17.070.012 SIXC": "≈17,070,012 SIXC",
+  "Año 20": "שנה 20",
+  "≈20.345.626 SIXC": "≈20,345,626 SIXC",
+  "Detalle completo de la fórmula de emisión y la demostración por pruebas automatizadas:": "נוסחת ההנפקה המלאה והבדיקות האוטומטיות:",
+  "docs/EMISSION.md ↗": "docs/EMISSION.md ↗",
+  "Seguridad y límites conocidos": "אבטחה ומגבלות ידועות",
+  "Documentamos acá lo que está probado y lo que todavía no, en vez de afirmar que la red es \"segura\" sin evidencia.": "כאן מתועד מה נבדק ומה עדיין דורש בדיקה.",
+  "Validación de bloques": "אימות בלוקים",
+  "Cada nodo verifica firmas, doble gasto, prueba de trabajo y límites de emisión de forma independiente antes de aceptar un bloque. El historial válido se elige por trabajo acumulado, no por quién lo anuncia primero.": "כל צומת בודק עצמאית חתימות, הוצאה כפולה, הוכחת עבודה ומגבלות היצע. השרשרת נבחרת לפי עבודה מצטברת.",
+  "Modelo de amenazas ↗": "מודל איומים ↗",
+  "Firmas poscuánticas opcionales": "חתימות פוסט־קוונטיות אופציונליות",
+  "La red admite una firma adicional ML-DSA-44 (FIPS 204) junto a la firma clásica, pensada como capa extra a futuro frente a computación cuántica. Es una característica en desarrollo activo, no una garantía cerrada ni auditada todavía.": "הרשת תומכת בחתימת ML-DSA-44 נוספת (FIPS 204) לצד החתימה הקלאסית. המימוש עדיין בפיתוח ועדיין דורש ביקורת.",
+  "Custodia de la wallet": "שמירת הארנק",
+  "La clave privada se genera en tu navegador o en tu propia terminal; el panel local solo recibe la dirección pública para consultar saldo o asignar una recompensa de minado. Vos sos responsable de respaldar tu clave: si la perdés, nadie puede recuperarla.": "המפתח הפרטי נוצר בדפדפן או במסוף שלכם. הלוח המקומי מקבל רק כתובת ציבורית לבדיקת יתרה או לשיוך תגמול. האחריות לגיבוי המפתח היא שלכם.",
+  "Ver instrucciones de respaldo →": "הוראות גיבוי ←",
+  "Auditoría externa: pendiente": "ביקורת חיצונית בהמתנה",
+  "El código es público y cualquiera puede revisarlo, pero todavía no pasó por una auditoría de seguridad externa independiente. No lo trates como \"ya auditado\" hasta que eso esté documentado acá.": "הקוד פתוח לבדיקה ציבורית. ביקורת אבטחה חיצונית ועצמאית עדיין לא בוצעה.",
+  "Comparación y evidencia ↗": "השוואה ותוצאות ↗",
+  "¿Para quién es esto hoy?": "למי זה מתאים כיום?",
+  "Para minar": "לכורים",
+  "Instalá el nodo (Python o Rust), creá una wallet y sumá tu computadora a la red. No hace falta hardware especializado para empezar.": "התקינו צומת ב־Python או ב־Rust, צרו ארנק וחברו את המחשב לרשת. אפשר להתחיל בלי חומרה ייעודית.",
+  "Empezar a minar →": "התחלת כרייה ←",
+  "Para programar": "למפתחים",
+  "Todo el código está en el repositorio, con su suite de tests. Los cambios de consenso se revisan contra ambas implementaciones antes de mergearse.": "הקוד והבדיקות נמצאים במאגר. שינויי קונצנזוס נבדקים מול שני המימושים לפני מיזוג.",
+  "Ver el repositorio ↗": "פתיחת המאגר ↗",
+  "Para revisar y reportar": "לבדיקה ולדיווח",
+  "Si encontrás un problema de seguridad o un desacuerdo entre los dos clientes, abrí un issue en GitHub con los pasos para reproducirlo.": "אם גיליתם בעיית אבטחה או אי־התאמה בין הצמתים, פתחו פנייה ב־GitHub וציינו את שלבי השחזור.",
+  "Reportar un problema ↗": "דיווח על בעיה ↗",
+  "¿SixC Coin tiene valor monetario garantizado?": "האם ל־SixC Coin יש ערך כספי מובטח?",
+  "No. No está listada en ningún exchange ni tiene un precio de mercado garantizado. Es software en desarrollo; las monedas minadas no tienen valor monetario asegurado.": "המטבע אינו נסחר בבורסה ומחיר השוק שלו אינו מובטח. התוכנה עדיין בפיתוח.",
+  "¿Hubo premine, ICO o asignación para fundadores?": "האם הייתה כרייה מוקדמת, ICO או הקצאה למייסדים?",
+  "No. Todo el suministro —incluida la recompensa del bloque génesis— sigue la misma fórmula de emisión por minería que cualquier otro bloque. No existe ninguna otra reserva en el resto de la emisión.": "כל ההיצע, כולל תגמול בלוק הג׳נסיס, כפוף לאותה נוסחת הנפקה בכרייה. בשאר ההנפקה אין הקצאה שמורה.",
+  "¿Quién mantiene el proyecto?": "מי מתחזק את הפרויקט?",
+  "Es un proyecto de código abierto. El código, su historial y sus decisiones de diseño están públicos en el repositorio para que cualquiera los revise; no depende de la identidad de una persona en particular.": "זהו פרויקט קוד פתוח. הקוד, היסטוריית השינויים והחלטות התכנון פתוחים לעיון במאגר.",
+  "¿Está auditado por un tercero independiente?": "האם בוצעה ביקורת חיצונית ועצמאית?",
+  "Todavía no. El código es público y revisable por cualquiera, pero una auditoría de seguridad externa formal sigue pendiente. Esto se va a reflejar acá en cuanto exista.": "ביקורת אבטחה חיצונית רשמית עדיין ממתינה. התוצאות יתועדו כאן כשיהיו זמינות.",
+  "¿Puedo correr mi propio nodo?": "האם אפשר להפעיל צומת עצמאי?",
+  "Sí. Tanto el nodo en Python como el nodo en Rust son parte del mismo repositorio público y se conectan a la misma red P2P. La guía de instalación está en la página de minería.": "כן. צומתי Python ו־Rust נמצאים באותו מאגר ומתחברים לאותה רשת P2P. מדריך ההתקנה מופיע בדף הכרייה.",
+  "¿Cómo reporto un bug o contribuyo con código?": "איך מדווחים על תקלה או תורמים קוד?",
+  "Abrí un issue o un pull request en el repositorio de GitHub. Si el problema afecta la seguridad de la red, describilo igual en un issue indicando que es sensible, para coordinar antes de hacer públicos los detalles de explotación.": "פתחו פנייה או בקשת מיזוג ב־GitHub. אם הבעיה רגישה, ציינו זאת כדי לתאם לפני פרסום הפרטים.",
+  "El panel corre en tu equipo. Las monedas minadas no tienen valor monetario garantizado.": "הלוח פועל במחשב שלכם. אין ערך כספי מובטח למטבעות שנכרו.",
+  "Repositorio": "מאגר הקוד",
+  "Licencia MIT": "רישיון MIT",
+  "Emisión": "הנפקה"
+});
+
+(function () {
+  const selector = document.getElementById('lang-select');
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  const preferred = new URLSearchParams(location.search).get('lang');
+  const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
+  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
+  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+
+  function saveHebrew(useHebrew) {
+    document.cookie = useHebrew
+      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
+      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
+  }
+
+  selector.value = hebrew ? 'he' : match?.[1] || 'es';
+  selector.addEventListener('change', () => {
+    document.cookie = 'googtrans=; max-age=0; path=/;';
+    saveHebrew(selector.value === 'he');
+    if (selector.value !== 'es' && selector.value !== 'he') {
+      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
   });
+
+  if (!hebrew) {
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'es',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+      }, 'google_translate_element');
+    };
+    const translate = document.createElement('script');
+    translate.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    translate.async = true;
+    document.head.append(translate);
+    return;
+  }
+
+  saveHebrew(true);
+  document.documentElement.lang = 'he';
+  document.documentElement.dir = 'rtl';
+  document.title = hebrewTitle;
+  const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
+  const normalize = value => value.trim().replace(/\s+/g, ' ');
+
+  function translateText(node) {
+    if (node.parentElement?.closest(skip)) return;
+    const translated = translations[normalize(node.data)];
+    if (typeof translated !== 'string') return;
+    const localized = node.data.replace(/\S[\s\S]*\S|\S/, translated);
+    if (localized !== node.data) node.data = localized;
+  }
+
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateText(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(skip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateText(walker.currentNode);
+  }
+
+  translateSubtree(document.body);
+  for (const element of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
+    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+      const value = element.getAttribute(attribute);
+      if (value && typeof translations[value] === 'string') {
+        element.setAttribute(attribute, translations[value]);
+      }
+    }
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateText(record.target);
+      else for (const node of record.addedNodes) translateSubtree(node);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true});
 })();
 </script>
-<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body></html>

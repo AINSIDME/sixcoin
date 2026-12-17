@@ -207,6 +207,12 @@ button, .button { border-radius: 10px; }
   nav { align-items: flex-start; }
   .lang-select { max-width: 110px; }
 }
+
+html[dir="rtl"] :is(pre, code, .hash, .command, input, textarea, .metric b) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 </style>
 </head>
 <body>
@@ -308,19 +314,184 @@ button, .button { border-radius: 10px; }
 </main>
 <footer class="wrap foot"><a href="index.html">SixC Coin</a><div class="links"><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/TEST_RESULTS.md">Resultados de pruebas</a><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas</a><a href="https://github.com/AINSIDME/sixcoin">Repositorio</a></div></footer>
 <script>
-function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
-(function(){
-  var sel=document.getElementById('lang-select');
-  if(!sel)return;
-  var m=document.cookie.match(/googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
-  if(m)sel.value=m[1];
-  sel.addEventListener('change',function(){
-    document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    if(sel.value&&sel.value!=='es'){document.cookie='googtrans=/es/'+sel.value+'; path=/';}
-    location.reload();
+const hebrewTitle = "SixC Coin · עדכונים";
+const translations = Object.assign(Object.create(null), {
+  "Principal": "ניווט ראשי",
+  "Elegir idioma": "בחירת שפה",
+  "Sistema operativo": "מערכת הפעלה",
+  "Bloque génesis": "בלוק ג׳נסיס",
+  "Pegá tu dirección pública": "הדביקו את הכתובת הציבורית",
+  "Saldo y estado de la red": "יתרה ומצב הרשת",
+  "64 caracteres hexadecimales": "64 תווים הקסדצימליים",
+  "Temas del historial": "נושאי העדכונים",
+  "Copiado al portapapeles.": "הועתק ללוח.",
+  "El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.": "הדפדפן לא אפשר העתקה. הטקסט נבחר ואפשר להעתיק אותו ידנית.",
+  "Ir al contenido": "דילוג לתוכן",
+  "Acerca de": "אודות",
+  "Seguridad": "אבטחה",
+  "Crear wallet": "יצירת ארנק",
+  "Minar": "כרייה",
+  "Actualizaciones": "עדכונים",
+  "Cambios publicados en el protocolo y las herramientas de SixC Coin. Cada entrada técnica enlaza al cambio en el repositorio.": "שינויים שפורסמו בפרוטוקול ובכלים של SixC Coin. כל עדכון טכני מקשר לשינוי במאגר.",
+  "Por tema": "לפי נושא",
+  "Seguridad y estabilidad": "אבטחה ויציבות",
+  "Red, consenso y minería": "רשת, קונצנזוס וכרייה",
+  "Implementación en Rust": "מימוש ב־Rust",
+  "Wallet web y herramientas": "ארנק בדפדפן וכלים",
+  "Registro de commits": "היסטוריית שינויים",
+  "15 dic 2026": "15 בדצמבר 2026",
+  "Pruebas generativas de consenso y análisis de mensajes": "בדיקות מבוססות תכונות לקונצנזוס ולפענוח הודעות",
+  "Se agregaron pruebas de reorganización y de lectura de bloques y transacciones en Rust. También se corrigió un problema de latencia en el RPC local.": "נוספו בדיקות ארגון מחדש וקריאת בלוקים ועסקאות ב־Rust. תוקנה גם השהיה ב־RPC המקומי.",
+  "Ver cambio": "צפייה בשינוי",
+  "Conservación de datos durante reorganizaciones en Rust": "שמירת נתונים בעת ארגון מחדש ב־Rust",
+  "Se corrigió la pérdida de datos necesarios para revertir bloques al evaluar ramas laterales. La corrección incluye una prueba de regresión.": "תוקן אובדן הנתונים שנדרשו לביטול בלוקים בבדיקת ענפים צדדיים. התיקון כולל בדיקת רגרסיה.",
+  "Conservación de transacciones en la cola": "שמירת עסקאות בתור",
+  "Una transacción vista en una rama lateral que pierde puede volver a ser candidata para inclusión en la cadena activa.": "עסקה מענף צדדי שלא נבחר יכולה שוב להיכלל בשרשרת הפעילה.",
+  "13 dic 2026": "13 בדצמבר 2026",
+  "Validación entre redes y conexión P2P": "אימות בין רשתות וחיבור P2P",
+  "El saludo verifica el identificador de red y la conexión inicial reintenta con espera progresiva. Se agregaron pruebas de resiliencia.": "לחיצת היד בודקת את מזהה הרשת, וחיבור ראשוני מנסה שוב עם השהיה הדרגתית. נוספו בדיקות עמידות.",
+  "16 dic 2026": "16 בדצמבר 2026",
+  "Un peer que se cae ahora se reconecta solo": "חיבור אוטומטי מחדש לצומת שהתנתק",
+  "Si la conexión saliente hacia otro nodo se caía (por ejemplo, tras reiniciar el nodo semilla público), antes nadie volvía a intentar reconectarse y ese nodo quedaba aislado para siempre, con su altura y su saldo congelados, hasta que alguien lo notaba y reiniciaba el proceso a mano. Ahora se reintenta solo, igual que ya pasaba al arrancar. Corregido en Python y en Rust.": "חיבור יוצא שהתנתק ניסה בעבר שוב רק לאחר הפעלה ידנית מחדש. כעת הצומת מנסה להתחבר מחדש באופן אוטומטי, גם ב־Python וגם ב־Rust.",
+  "Instalación corregida en Linux y macOS": "תיקון התקנה ב־Linux וב־macOS",
+  "Los hashes fijados de las dependencias en solo cubrían Windows; ahora la instalación también funciona en Linux y macOS.": "ערכי הגיבוב של התלויות כיסו רק את Windows. כעת ההתקנה נתמכת גם ב־Linux וב־macOS.",
+  "Firma poscuántica exigida por defecto en toda la red": "חתימה פוסט־קוונטית נדרשת כברירת מחדל ברשת",
+  "Los cuatro nodos de la red (semilla público, nodo de casa, nodo Rust y el panel local) ya exigen por defecto una firma ML-DSA además de la clásica para cualquier transacción de envío. La minería no se ve afectada: las recompensas de bloque no llevan firma. Se puede desactivar con .": "ארבעת הצמתים דורשים חתימת ML-DSA לצד החתימה הקלאסית בעסקאות שליחה. תגמולי הכרייה אינם מושפעים, משום שאינם כוללים חתימה.",
+  "Ver en vivo lo que está minando otra pestaña u otro proceso": "מעקב בזמן אמת אחר כרייה מתהליך אחר",
+  "La página de minería ahora muestra el progreso real (hashes probados, tiempo transcurrido, velocidad) aunque la minería la esté haciendo otra pestaña o un script de fondo, no solo la propia. También avisa en cuanto aparece un bloque nuevo minado por cualquiera, y deja de ofrecer el botón de minar cuando ya hay un intento en curso en otro lado, en vez de hacer esperar o mostrar un error.": "דף הכרייה מציג גיבובים שנבדקו, זמן ומהירות גם כשהכרייה מתבצעת בלשונית אחרת או ברקע. הוא מודיע על בלוק חדש ומסתיר את פקודת הכרייה כאשר כבר מתבצע ניסיון.",
+  "Cambio relacionado": "שינוי קשור",
+  "Minería protegida contra dos procesos compitiendo por el mismo nodo": "הגנה מפני שני תהליכים הכורים באותו צומת",
+  "Si dos mineros (por ejemplo, dos pestañas, o una pestaña y un script de fondo) intentaban minar al mismo tiempo contra el nodo Rust, competían por el mismo procesador y en casos extremos eso podía hacer que el panel pareciera \"dejar de responder\". Ahora el nodo rechaza el segundo intento con un aviso claro y la página espera y reintenta sola, sin mostrar un error.": "כאשר שני תהליכים מנסים לכרות בצומת Rust באותו זמן, הצומת דוחה את הניסיון השני והלוח ממתין ומנסה שוב.",
+  "Nodo semilla público y API de solo lectura": "צומת אתחול ציבורי ו־API לקריאה בלבד",
+  "Un nodo siempre encendido, con dirección pública conocida, para que cualquiera que arranque un nodo nuevo se conecte solo a la red sin pedir un peer manualmente. También se agregó una API de solo lectura (sin minería ni envío de transacciones) para consultar el saldo y el estado de la red desde la página pública, sin instalar nada.": "צומת קבוע בעל כתובת ציבורית מאפשר לצמתים חדשים להתחבר אוטומטית. API לקריאה בלבד מציג יתרה ומצב רשת בדף הציבורי.",
+  "Nodos nuevos se conectan solos al nodo semilla": "חיבור אוטומטי של צמתים חדשים לצומת האתחול",
+  "Al arrancar un nodo o el panel local sin indicar ningún peer, ahora se conectan automáticamente al nodo semilla público en vez de pedir que se configure uno a mano o remitir a abrir un issue en GitHub.": "צומת חדש או הלוח המקומי מתחברים לצומת האתחול הציבורי גם בלי להגדיר כתובת עמית ידנית.",
+  "Publicación del génesis de mainnet": "פרסום בלוק הג׳נסיס של הרשת הראשית",
+  "El repositorio incluye el bloque inicial oficial y una guía para quienes quieran operar un nodo de la misma red.": "המאגר כולל את הבלוק הראשון הרשמי ומדריך להפעלת צומת ברשת.",
+  "Medición de minería en Rust y Python": "מדידת כרייה ב־Rust וב־Python",
+  "Se compararon 300.000 intentos de prueba de trabajo en una sola máquina. El resultado documenta ese equipo y la configuración de la prueba.": "הושוו 300,000 ניסיונות הוכחת עבודה במחשב אחד. התוצאה מתעדת את הציוד ואת הגדרות הבדיקה.",
+  "14 dic 2026": "14 בדצמבר 2026",
+  "Sincronización desde dos redes distintas": "סנכרון משתי רשתות שונות",
+  "Una PC y un Android con datos móviles se sincronizaron en testnet. Se validó una transferencia y la recuperación del estado tras reiniciar.": "מחשב ומכשיר Android עם נתונים סלולריים הסתנכרנו ברשת הבדיקה. אומתו העברה ושחזור מצב לאחר הפעלה מחדש.",
+  "Parámetros de mainnet": "פרמטרים של הרשת הראשית",
+  "Se incorporó el perfil con las reglas de emisión, halving, maduración y ticker SIXC.": "נוסף פרופיל עם כללי הנפקה, חציית תגמול, הבשלה וסימול SIXC.",
+  "Testnet, persistencia y explorador local": "רשת בדיקה, אחסון וסייר מקומי",
+  "Se agregó el perfil testnet-v1, persistencia de la cadena, cifrado de wallet y un explorador de solo lectura.": "נוספו פרופיל testnet-v1, שמירת השרשרת, הצפנת ארנק וסייר לקריאה בלבד.",
+  "Firmas híbridas ML-DSA-44": "חתימות משולבות ML-DSA-44",
+  "El nodo y la wallet de Rust incorporaron la firma híbrida compatible con el formato de Python. La wallet web usa secp256k1 clásico.": "צומת Rust והארנק שלו תומכים בחתימה המשולבת שתואמת ל־Python. ארנק הדפדפן משתמש ב־secp256k1.",
+  "Nodo, P2P y RPC": "צומת, P2P ו־RPC",
+  "El puerto a Rust incorporó comunicación entre pares, sincronización, RPC y una interfaz de línea de comandos.": "מימוש Rust כולל תקשורת עמיתים, סנכרון, RPC וממשק שורת פקודה.",
+  "Wallet cifrada y motor de consenso": "ארנק מוצפן ומנוע קונצנזוס",
+  "Se incorporó el almacenamiento cifrado de claves y el flujo de envío. El motor incluye bloques, transacciones, selección de cadena, cola de transacciones y minería.": "נוספו אחסון מפתחות מוצפן ותהליך שליחה. המנוע כולל בלוקים, עסקאות, בחירת שרשרת, תור עסקאות וכרייה.",
+  "Opción de minar con el nodo Rust desde el panel": "בחירת צומת Rust מהלוח המקומי",
+  "El panel local permite elegir minar con el nodo Rust, más rápido, en lugar del motor en Python, con una llave simple en vez de un casillero con texto largo.": "הלוח המקומי מאפשר לבחור באמצעות מתג אם לכרות בצומת Rust או במנוע Python.",
+  "Consultar el saldo sin instalar nada": "בדיקת יתרה ללא התקנה",
+  "La página de minería puede mostrar el saldo usando la API de solo lectura del nodo semilla público, sin necesidad de tener el panel local corriendo. En ese modo se ocultan el botón y el aviso del panel local, que no aplican. La portada suma un botón \"Consultar saldo\" para ir directo a esa función con una wallet ya creada.": "דף הכרייה מציג יתרה באמצעות API לקריאה בלבד, ללא צורך בהפעלת הלוח המקומי. קישור מדף הבית מוביל ישירות לבדיקת היתרה.",
+  "Preparación para aparecer en buscadores": "הכנה לאינדוקס במנועי חיפוש",
+  "Se agregaron , un mapa del sitio, etiquetas de descripción para redes sociales y datos estructurados en la portada, para que Google y otros buscadores puedan indexar la web y encontrarla más fácil quien busque minar.": "נוספו מפת אתר, תיאורי שיתוף ונתונים מובנים לאינדוקס האתר.",
+  "Rediseño de la web y registro de cambios": "עיצוב האתר ויומן השינויים",
+  "La web presenta la marca SixC Coin y un flujo separado para crear una wallet, consultar saldo y abrir el panel de minería. El historial tiene su propia página.": "האתר מציג את המותג SixC Coin ומפריד בין יצירת ארנק, בדיקת יתרה ופתיחת לוח הכרייה.",
+  "Wallet web y panel local": "ארנק בדפדפן ולוח מקומי",
+  "La wallet genera la clave en el navegador. El panel local recibe la dirección pública para consultar el saldo y preparar la minería.": "המפתח נוצר בדפדפן. הלוח המקומי מקבל את הכתובת הציבורית לבדיקת יתרה ולהכנת כרייה.",
+  "Piloto de instalación corregido": "תיקון מדריך ההתקנה לפיילוט",
+  "Se revisaron los pasos de PowerShell, los comandos de wallet y la distinción entre saldo total y saldo gastable.": "נבדקו שלבי PowerShell, פקודות הארנק וההבחנה בין יתרה כוללת ליתרה זמינה לשימוש.",
+  "El registro de GitHub incluye los cambios posteriores a esta selección.": "היסטוריית GitHub כוללת שינויים נוספים שפורסמו לאחר העדכונים כאן.",
+  "Abrir historial en GitHub ↗": "פתיחת ההיסטוריה ב־GitHub ↗",
+  "Trabajo pendiente ↗": "עבודה שעדיין בתכנון ↗",
+  "Ver 37 commits anteriores a este rediseño": "הצגת 37 שינויים קודמים",
+  "Resultados de pruebas": "תוצאות בדיקות",
+  "Modelo de amenazas": "מודל איומים",
+  "Repositorio": "מאגר הקוד",
+  "Los hashes fijados de las dependencias en": "ערכי הגיבוב של התלויות בקובץ",
+  "solo cubrían Windows; ahora la instalación también funciona en Linux y macOS.": "כיסו רק את Windows. כעת אפשר להתקין גם ב־Linux וב־macOS.",
+  "Los cuatro nodos de la red (semilla público, nodo de casa, nodo Rust y el panel local) ya exigen por defecto una firma ML-DSA además de la clásica para cualquier transacción de envío. La minería no se ve afectada: las recompensas de bloque no llevan firma. Se puede desactivar con": "צומתי הרשת דורשים חתימת ML-DSA לצד החתימה הקלאסית לכל עסקת שליחה. תגמולי הכרייה אינם מושפעים. אפשר להשבית את הדרישה באמצעות",
+  "Se agregaron": "נוספו",
+  ", un mapa del sitio, etiquetas de descripción para redes sociales y datos estructurados en la portada, para que Google y otros buscadores puedan indexar la web y encontrarla más fácil quien busque minar.": ", מפת אתר, תיאורי שיתוף ונתונים מובנים לשיפור האינדוקס במנועי חיפוש."
+});
+
+(function () {
+  const selector = document.getElementById('lang-select');
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  const preferred = new URLSearchParams(location.search).get('lang');
+  const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
+  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
+  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+
+  function saveHebrew(useHebrew) {
+    document.cookie = useHebrew
+      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
+      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
+  }
+
+  selector.value = hebrew ? 'he' : match?.[1] || 'es';
+  selector.addEventListener('change', () => {
+    document.cookie = 'googtrans=; max-age=0; path=/;';
+    saveHebrew(selector.value === 'he');
+    if (selector.value !== 'es' && selector.value !== 'he') {
+      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
   });
+
+  if (!hebrew) {
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'es',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+      }, 'google_translate_element');
+    };
+    const translate = document.createElement('script');
+    translate.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    translate.async = true;
+    document.head.append(translate);
+    return;
+  }
+
+  saveHebrew(true);
+  document.documentElement.lang = 'he';
+  document.documentElement.dir = 'rtl';
+  document.title = hebrewTitle;
+  const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
+  const normalize = value => value.trim().replace(/\s+/g, ' ');
+
+  function translateText(node) {
+    if (node.parentElement?.closest(skip)) return;
+    const translated = translations[normalize(node.data)];
+    if (typeof translated !== 'string') return;
+    const localized = node.data.replace(/\S[\s\S]*\S|\S/, translated);
+    if (localized !== node.data) node.data = localized;
+  }
+
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateText(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(skip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateText(walker.currentNode);
+  }
+
+  translateSubtree(document.body);
+  for (const element of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
+    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+      const value = element.getAttribute(attribute);
+      if (value && typeof translations[value] === 'string') {
+        element.setAttribute(attribute, translations[value]);
+      }
+    }
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateText(record.target);
+      else for (const node of record.addedNodes) translateSubtree(node);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true});
 })();
 </script>
-<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body>
 </html>

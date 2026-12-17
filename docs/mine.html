@@ -200,13 +200,78 @@ button, .button { border-radius: 10px; }
   nav { align-items: flex-start; }
   .lang-select { max-width: 110px; }
 }
+
+.quick-start { display: grid; gap: 16px; margin-block: 0 42px; }
+.quick-start .between { margin-bottom: 0; }
+.quick-start .mining-steps { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.quick-start .mining-steps > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 15px; }
+.quick-start .step-number {
+  display: grid; place-items: center; align-self: start; width: 34px; height: 34px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--inset); color: var(--mint);
+  font-weight: 700;
+}
+.quick-start .step-content { display: grid; gap: 9px; min-width: 0; }
+.quick-start .step-content > a { justify-self: start; }
+.quick-start .step-content > details { margin-block: 0; }
+.quick-start .command { white-space: pre-wrap; }
+.quick-start #open-local-panel { justify-self: start; }
+.mining-advanced { margin-block: 24px; }
+@media (max-width: 600px) {
+  .quick-start .mining-steps > li { gap: 10px; }
+  .quick-start .copyline { flex-wrap: wrap; }
+  .quick-start .copyline > :first-child { flex-basis: 100%; }
+}
+
+html[dir="rtl"] :is(pre, code, .hash, .command, input, textarea, .metric b) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 </style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
 <header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a class="nav-cta" href="wallet.html">Crear wallet</a><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
-<main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Minería · Mainnet</p><h1>Conectar y <em>minar.</em></h1><p>Usá la dirección pública de tu wallet para consultar el saldo, conectar tu nodo local y elegir cuándo minar. No hace falta la clave privada.</p><div class="actions"><a class="button" href="wallet.html">Crear una wallet nueva →</a></div></div>
+<main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Minería · Mainnet</p><h1>Conectar y <em>minar.</em></h1><p id="mining-intro">Prepará tu nodo y usá tu dirección pública SIXC para recibir las recompensas cuando mines un bloque válido.</p><div class="actions" id="public-mining-actions" hidden><a class="button primary" href="#guia-mineria">Empezar a minar ↓</a><a class="button" href="#consultar">Consultar saldo</a></div></div>
+
+<section class="quick-start" id="guia-mineria" aria-labelledby="guia-titulo" hidden>
+  <div class="between">
+    <h2 id="guia-titulo">Tu primera sesión de minería</h2>
+    <div class="actions" role="group" aria-label="Sistema operativo">
+      <button type="button" id="quick-windows" aria-pressed="true">Windows</button>
+      <button type="button" id="quick-posix" aria-pressed="false">macOS / Linux</button>
+    </div>
+  </div>
+  <p class="muted">Necesitás una computadora con Git y Python 3.12 o posterior. El nodo usa la CPU de tu equipo.</p>
+  <ol class="mining-steps">
+    <li class="panel">
+      <span class="step-number" aria-hidden="true">1</span>
+      <div class="step-content"><h3>Prepará tu dirección pública</h3><p class="muted">Si ya tenés una dirección SIXC, podés usarla para recibir las recompensas. Si creás una wallet, guardá el respaldo en un lugar privado.</p><a href="wallet.html">Crear una wallet SIXC →</a></div>
+    </li>
+    <li class="panel">
+      <span class="step-number" aria-hidden="true">2</span>
+      <div class="step-content">
+        <h3>Instalá e iniciá el nodo</h3>
+        <p class="muted" id="mining-terminal-help">Pegá el bloque completo en PowerShell desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.</p>
+        <div class="copyline"><pre class="command" id="quick-install"></pre><button type="button" data-copy="quick-install">Copiar instalación</button></div>
+        <details><summary>Ya tengo el nodo instalado</summary>
+          <p>Desde la carpeta <code>sixcoin</code>, ejecutá solo este comando.</p>
+          <div class="copyline"><pre class="command" id="launcher"></pre><button type="button" data-copy="launcher">Copiar inicio</button></div>
+        </details>
+        <p id="copy-status" class="status" role="status"></p>
+      </div>
+    </li>
+    <li class="panel">
+      <span class="step-number" aria-hidden="true">3</span>
+      <div class="step-content">
+        <h3>Abrí el panel y empezá a minar</h3>
+        <p class="muted">En el panel local, pegá tu dirección pública y pulsá <strong>Consultar saldo</strong>. Esperá que el nodo se sincronice y muestre al menos un par activo. Luego pulsá <strong>Minar un bloque</strong>.</p>
+        <a class="button primary" id="open-local-panel" href="http://127.0.0.1:18091/mine.html" target="_blank" rel="noopener noreferrer">Abrir mi panel de minería ↗</a>
+        <p id="launch-status" class="status" role="status"></p>
+        <p class="muted small">Si el panel no abre, revisá que el comando del paso 2 siga ejecutándose en la terminal.</p>
+      </div>
+    </li>
+  </ol>
+</section>
 <article class="panel wallet-form connect-card" id="consultar" style="max-width:640px;margin-inline:auto"><h2>Consultar saldo</h2><p class="muted" id="node-help">Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.</p>
   <div class="fields"><label for="public-address">Dirección pública SIXC</label><input id="public-address" placeholder="Pegá tu dirección pública" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si llegaste desde <a href="wallet.html">Crear wallet</a>, ya completamos este campo.</small></div>
-  <div id="local-setup" class="mode-note"><strong>Necesitás un nodo local para consultar saldo y minar.</strong><span>Iniciá el panel en tu equipo antes de abrir la consulta.</span><a href="index.html#empezar">Ver cómo iniciar el panel →</a></div><p id="launch-status" class="status" role="status"></p>
-  <a class="button primary" id="open-local-panel" href="http://127.0.0.1:18091/mine.html" target="_blank" rel="noopener noreferrer">Consultar en el panel local ↗</a>
   <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>El panel ya intenta conectarse solo al nodo semilla público (<code>35.253.143.175:19901</code>). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>.</small></div>
   <button id="connect-wallet" type="button" hidden disabled>Consultar saldo</button>
   <p class="status" id="node-status" role="status"></p>
@@ -227,12 +292,12 @@ button, .button { border-radius: 10px; }
   </tbody></table>
   <p class="mono" id="mining-detail" style="font-size:.78rem;color:var(--muted)" role="status"></p><small>El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.</small></div>
 </article>
-<div class="wallet-bottom"><article class="panel"><h3>Preparar el panel local</h3><p class="muted small">Desde la raíz del repositorio, ejecutá el lanzador que vino con estas páginas. Abrí la dirección local que imprime. En macOS o Linux, usá el comando correspondiente de la guía. No hace falta abrir un puerto en el router para conectar tu nodo como cliente.</p><div class="copyline"><pre class="command" id="launcher">.\.venv\Scripts\python.exe ".\docs\sixcoin-web.py"</pre><button type="button" data-copy="launcher">Copiar</button></div><p><a href="index.html#empezar">Ver instalación en Windows, macOS y Linux →</a></p><p class="status" id="copy-status" role="status"></p></article><article class="panel"><h3>Alternativa desde la terminal</h3><p class="muted small">Para un nodo separado cuyo RPC ya esté disponible en <code>127.0.0.1:19902</code>. Este comando mina un bloque y usa tu dirección pública.</p><div class="copyline"><pre class="command" id="mine-command">.\.venv\Scripts\python.exe -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1</pre><button type="button" data-copy="mine-command">Copiar</button></div><details><summary>Cifrar el archivo de wallet en PowerShell</summary><p>Guardá el JSON como <code>mi_wallet.json</code>. El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.</p><div class="copyline"><pre class="command" id="encrypt">$env:SIXCOIN_WALLET_PASSPHRASE = Read-Host "Contraseña nueva" -MaskInput
+<details class="mining-advanced"><summary>Opciones avanzadas</summary><article class="panel"><h3>Minería desde la terminal</h3><p class="muted small">Para un nodo separado cuyo RPC ya esté disponible en <code>127.0.0.1:19902</code>. Este comando mina un bloque y usa tu dirección pública.</p><div class="copyline"><pre class="command" id="mine-command">.\.venv\Scripts\python.exe -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1</pre><button type="button" data-copy="mine-command">Copiar</button></div><details><summary>Cifrar el archivo de wallet en PowerShell</summary><p>Guardá el JSON como <code>mi_wallet.json</code>. El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.</p><div class="copyline"><pre class="command" id="encrypt">$env:SIXCOIN_WALLET_PASSPHRASE = Read-Host "Contraseña nueva" -MaskInput
 try {
     .\.venv\Scripts\python.exe -m sixcoin.cli wallet-encrypt --wallet mi_wallet.json --passphrase-env SIXCOIN_WALLET_PASSPHRASE --no-backup
 } finally {
     Remove-Item Env:SIXCOIN_WALLET_PASSPHRASE
-}</pre><button type="button" data-copy="encrypt">Copiar</button></div></details></article></div>
+}</pre><button type="button" data-copy="encrypt">Copiar</button></div></details></article></details>
 </main><footer class="wrap foot"><p>El panel local solo usa tu dirección pública. La clave privada se queda en la página donde la creaste.</p><div class="links"><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></footer>
 <script>const byId = (id) => document.getElementById(id);
 function say(id, message, error = false) {
@@ -278,14 +343,53 @@ document.addEventListener('click', async (event) => {
     say(button.dataset.status || 'copy-status', 'El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.', true);
   }
 });
-const windows = /windows/i.test(navigator.platform);
-if (!windows) {
-  for (const id of ['launcher','mine-command']) {
-    const command = byId(id);
-    command.textContent = command.textContent.replace(String.raw`.\.venv\Scripts\python.exe`, './.venv/bin/python')
-      .replace(String.raw`".\docs\sixcoin-web.py"`, '"./docs/sixcoin-web.py"');
+const platforms = {
+  windows: {
+    help: 'Pegá el bloque completo en PowerShell desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.',
+    install: [
+      '& {',
+      '  git clone https://github.com/AINSIDME/sixcoin.git',
+      '  if ($LASTEXITCODE -ne 0) { return }',
+      '  Set-Location sixcoin -ErrorAction Stop',
+      '  python -m venv .venv',
+      '  if ($LASTEXITCODE -ne 0) { return }',
+      '  .\\.venv\\Scripts\\python.exe -m pip install --require-hashes -r requirements.txt',
+      '  if ($LASTEXITCODE -ne 0) { return }',
+      '  .\\.venv\\Scripts\\python.exe .\\docs\\sixcoin-web.py --no-browser',
+      '}',
+    ],
+    launch: '.\\.venv\\Scripts\\python.exe .\\docs\\sixcoin-web.py --no-browser',
+    python: '.\\.venv\\Scripts\\python.exe',
+  },
+  posix: {
+    help: 'Pegá el bloque completo en Terminal desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.',
+    install: [
+      'git clone https://github.com/AINSIDME/sixcoin.git &&',
+      'cd sixcoin &&',
+      'python3 -m venv .venv &&',
+      './.venv/bin/python -m pip install --require-hashes -r requirements.txt &&',
+      './.venv/bin/python ./docs/sixcoin-web.py --no-browser',
+    ],
+    launch: './.venv/bin/python ./docs/sixcoin-web.py --no-browser',
+    python: './.venv/bin/python',
+  },
+};
+const defaultPlatform = /^win/i.test(navigator.platform) ? 'windows' : 'posix';
+function showMiningCommands(name) {
+  const platform = platforms[name];
+  byId('mining-terminal-help').textContent = platform.help;
+  byId('quick-install').textContent = platform.install.join('\n');
+  byId('launcher').textContent = platform.launch;
+  for (const key of Object.keys(platforms)) {
+    byId('quick-' + key).setAttribute('aria-pressed', String(key === name));
   }
 }
+for (const key of Object.keys(platforms)) {
+  byId('quick-' + key).addEventListener('click', () => showMiningCommands(key));
+}
+showMiningCommands(defaultPlatform);
+byId('mine-command').textContent = platforms[defaultPlatform].python +
+  ' -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1';
 </script>
 <script type="module">
 const baseMining = byId('mine-command').textContent;
@@ -415,7 +519,10 @@ byId('open-local-panel').addEventListener('click', (event) => {
     return;
   }
   say('launch-status','Abriendo el panel local. Si tu navegador dice que no pudo conectarse, iniciá el panel desde la guía.');
-  event.currentTarget.href = localPanel + (value ? '#address=' + encodeURIComponent(value) : '');
+  const url = new URL(localPanel);
+  if (document.documentElement.lang === 'he') url.searchParams.set('lang', 'he');
+  if (value) url.hash = 'address=' + encodeURIComponent(value);
+  event.currentTarget.href = url.href;
 });
 byId('connect-peer').addEventListener('click', async () => {
   const button = byId('connect-peer');
@@ -546,9 +653,8 @@ async function init() {
         config = received;
         byId('node-metrics').hidden = false;
         byId('mining-controls').hidden = false;
-        byId('open-local-panel').hidden = true;
-        byId('local-setup').hidden = true;
         byId('connect-wallet').hidden = false;
+        byId('mining-intro').textContent = 'Pegá tu dirección pública, consultá el saldo y usá los controles de minería del nodo local.';
         byId('network-label').textContent = config.demo ? 'Demo local' : 'Mainnet / Panel local';
         if (config.demo) say('mining-status','Consultá una dirección de prueba para activar la minería de demo.');
         byId('node-help').textContent = config.demo
@@ -563,10 +669,11 @@ async function init() {
       }
     } catch { say('node-status','No se detectó el lanzador. Podés abrir el panel local para conectar y minar.'); }
   } else {
-    byId('network-label').textContent = 'Mainnet / Wallet web';
+    byId('network-label').textContent = 'Minería · Mainnet';
     byId('node-metrics').hidden = false;
-    byId('open-local-panel').hidden = true;
-    byId('local-setup').hidden = true;
+    byId('public-mining-actions').hidden = false;
+    byId('guia-mineria').hidden = false;
+    if (location.hash === '#guia-mineria') byId('guia-mineria').scrollIntoView();
     byId('connect-wallet').hidden = false;
     byId('node-help').textContent = 'Pegá tu dirección pública para consultar el saldo. No hace falta nodo local para esto.';
     say('node-status','Estás en la página pública. Podés consultar tu saldo acá mismo; para minar, abrí el panel local.');
@@ -580,18 +687,202 @@ async function init() {
 init();
 </script>
 <script>
-function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
-(function(){
-  var sel=document.getElementById('lang-select');
-  if(!sel)return;
-  var m=document.cookie.match(/googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
-  if(m)sel.value=m[1];
-  sel.addEventListener('change',function(){
-    document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    if(sel.value&&sel.value!=='es'){document.cookie='googtrans=/es/'+sel.value+'; path=/';}
-    location.reload();
+const hebrewTitle = "SixC Coin · התחברות וכרייה";
+const translations = Object.assign(Object.create(null), {
+  "Nodo mainnet": "צומת ברשת הראשית",
+  "sin moneda oficial": "ללא מטבע רשמי",
+  "wallet conectada": "הארנק מחובר",
+  "Peer conectado. Verificá la altura antes de usar el saldo.": "הצומת מחובר לעמית. בדקו את גובה הרשת לפני השימוש ביתרה.",
+  "Sin peers activos. El saldo refleja solo la cadena local.": "אין חיבורים פעילים. היתרה משקפת רק את השרשרת המקומית.",
+  "No se pudo consultar el nodo local.": "לא ניתן לבדוק את הצומת המקומי.",
+  "en curso (otro origen)": "מתבצע מתהליך אחר",
+  "Minando con el nodo Rust ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py)…": "צומת Rust כורה בלשונית אחרת או דרך סקריפט ברקע…",
+  "Principal": "ניווט ראשי",
+  "Elegir idioma": "בחירת שפה",
+  "Sistema operativo": "מערכת הפעלה",
+  "Bloque génesis": "בלוק ג׳נסיס",
+  "Pegá tu dirección pública": "הדביקו את הכתובת הציבורית",
+  "Saldo y estado de la red": "יתרה ומצב הרשת",
+  "64 caracteres hexadecimales": "64 תווים הקסדצימליים",
+  "Temas del historial": "נושאי העדכונים",
+  "Copiado al portapapeles.": "הועתק ללוח.",
+  "El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.": "הדפדפן לא אפשר העתקה. הטקסט נבחר ואפשר להעתיק אותו ידנית.",
+  "Ir al contenido": "דילוג לתוכן",
+  "Acerca de": "אודות",
+  "Instalar el nodo": "התקנת צומת",
+  "Crear wallet": "יצירת ארנק",
+  "Seguridad": "אבטחה",
+  "Actualizaciones": "עדכונים",
+  "Minería · Mainnet": "כרייה · הרשת הראשית",
+  "Conectar y": "התחברות",
+  "minar.": "וכרייה",
+  "Prepará tu nodo y usá tu dirección pública SIXC para recibir las recompensas cuando mines un bloque válido.": "הכינו את הצומת שלכם והשתמשו בכתובת SIXC הציבורית כדי לקבל תגמול על כריית בלוק תקף.",
+  "Empezar a minar ↓": "התחלת כרייה ↓",
+  "Consultar saldo": "בדיקת יתרה",
+  "Tu primera sesión de minería": "סשן הכרייה הראשון שלכם",
+  "Necesitás una computadora con Git y Python 3.12 o posterior. El nodo usa la CPU de tu equipo.": "צריך מחשב עם Git ו־Python 3.12 ומעלה. הצומת משתמש במעבד של המחשב.",
+  "Prepará tu dirección pública": "הכינו כתובת ציבורית",
+  "Si ya tenés una dirección SIXC, podés usarla para recibir las recompensas. Si creás una wallet, guardá el respaldo en un lugar privado.": "אם כבר יש לכם כתובת SIXC, תוכלו לקבל אליה תגמולים. אם אתם יוצרים ארנק, שמרו את הגיבוי במקום פרטי.",
+  "Crear una wallet SIXC →": "יצירת ארנק SIXC ←",
+  "Instalá e iniciá el nodo": "התקינו והפעילו את הצומת",
+  "Pegá el bloque completo en PowerShell desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.": "הדביקו את כל הבלוק ב־PowerShell בתיקייה שבה תרצו להתקין את SIXC. השאירו את החלון פתוח לאחר שכתובת הלוח מופיעה.",
+  "Copiar instalación": "העתקת פקודת ההתקנה",
+  "Ya tengo el nodo instalado": "הצומת כבר מותקן אצלי",
+  "Desde la carpeta , ejecutá solo este comando.": "מתוך התיקייה, הפעילו את הפקודה הבאה.",
+  "Copiar inicio": "העתקת פקודת ההפעלה",
+  "Abrí el panel y empezá a minar": "פתחו את לוח הכרייה והתחילו לכרות",
+  "En el panel local, pegá tu dirección pública y pulsá": "בלוח המקומי, הדביקו את הכתובת הציבורית ולחצו על",
+  ". Esperá que el nodo se sincronice y muestre al menos un par activo. Luego pulsá": ". המתינו לסנכרון הצומת ולפחות לחיבור פעיל אחד. לאחר מכן לחצו על",
+  "Minar un bloque": "כריית בלוק אחד",
+  "Abrir mi panel de minería ↗": "פתיחת לוח הכרייה שלי ↗",
+  "Si el panel no abre, revisá que el comando del paso 2 siga ejecutándose en la terminal.": "אם הלוח לא נפתח, בדקו שהפקודה משלב 2 עדיין פועלת במסוף.",
+  "Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.": "השתמשו בכתובת ציבורית כדי לבדוק יתרה ולקבל תגמולים.",
+  "Dirección pública SIXC": "כתובת SIXC ציבורית",
+  "Si llegaste desde": "אם הגעתם דרך",
+  ", ya completamos este campo.": ", השדה הזה כבר מולא עבורכם.",
+  "Dirección de un nodo activo": "כתובת של צומת פעיל",
+  "Conectar peer": "חיבור לצומת",
+  "El panel ya intenta conectarse solo al nodo semilla público (). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los": "הלוח מנסה להתחבר אוטומטית לצומת האתחול.",
+  "issues del repositorio": "רשימת הבעיות במאגר",
+  "Saldo total": "יתרה כוללת",
+  "Disponible para gastar": "זמין להוצאה",
+  "Altura local": "גובה מקומי",
+  "Pares activos": "חיבורים פעילים",
+  "Minería": "כרייה",
+  "Minería continua": "כרייה רציפה",
+  "Parar al terminar el intento": "עצירה בסוף הניסיון",
+  "Primero conectá tu wallet y esperá al menos un peer en mainnet.": "תחילה חברו את הארנק והמתינו לפחות לחיבור פעיל אחד ברשת הראשית.",
+  "Actualizado": "עודכן",
+  "Intento": "ניסיון",
+  "Tiempo en este intento": "זמן בניסיון הנוכחי",
+  "Hashes probados (estimado)": "ערכי גיבוב שנבדקו (משוער)",
+  "Velocidad estimada": "מהירות משוערת",
+  "Tope por intento": "תקרה לניסיון",
+  "Tiempo total de sesión": "משך הסשן",
+  "Altura ganada desde que arrancaste": "בלוקים שנוספו מאז ההתחלה",
+  "El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.": "הצומת משתמש במעבד. התגמול נרשם כשהבלוק נכנס לשרשרת. היתרה הזמינה מתעדכנת לאחר תקופת ההבשלה.",
+  "Opciones avanzadas": "אפשרויות מתקדמות",
+  "Minería desde la terminal": "כרייה מהמסוף",
+  "Para un nodo separado cuyo RPC ya esté disponible en . Este comando mina un bloque y usa tu dirección pública.": "הפקודה מיועדת לצומת נפרד עם RPC והיא כורה בלוק לכתובת הציבורית שלכם.",
+  "Copiar": "העתקה",
+  "Cifrar el archivo de wallet en PowerShell": "הצפנת קובץ הארנק ב־PowerShell",
+  "Guardá el JSON como . El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.": "שמרו את קובץ ה־JSON. הפקודה מבקשת סיסמה מוסתרת ומצפינה את הקובץ. ודאו תחילה שהגיבוי ניתן לשחזור.",
+  "El panel local solo usa tu dirección pública. La clave privada se queda en la página donde la creaste.": "הלוח המקומי משתמש רק בכתובת הציבורית. המפתח הפרטי נשאר בדף שבו יצרתם אותו.",
+  "Desde la carpeta": "מתוך התיקייה",
+  ", ejecutá solo este comando.": ", הפעילו את הפקודה הבאה.",
+  "El panel ya intenta conectarse solo al nodo semilla público (": "הלוח מנסה להתחבר אוטומטית לצומת האתחול הציבורי (",
+  "). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los": "). אם החיבור נכשל, הזינו את כתובת הצומת באופן ידני או בקשו כתובת אחרת דרך",
+  "Para un nodo separado cuyo RPC ya esté disponible en": "לצומת נפרד עם RPC הזמין בכתובת",
+  ". Este comando mina un bloque y usa tu dirección pública.": ". הפקודה כורה בלוק אחד לכתובת הציבורית שלכם.",
+  "Guardá el JSON como": "שמרו את ה־JSON בשם",
+  ". El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.": ". הפקודה מבקשת סיסמה בלי להציג אותה, אינה שומרת עותק גיבוי בטקסט גלוי ומסירה את משתנה הסביבה בסיום. ודאו תחילה שאפשר לשחזר את הגיבוי.",
+  "Pegá el bloque completo en Terminal desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.": "הדביקו את כל הבלוק במסוף בתיקייה שבה תרצו להתקין את SIXC. השאירו את החלון פתוח לאחר שכתובת הלוח מופיעה.",
+  "Pegá tu dirección pública, consultá el saldo y usá los controles de minería del nodo local.": "הדביקו את הכתובת הציבורית, בדקו את היתרה והשתמשו בבקרי הכרייה של הצומת המקומי.",
+  "Demo local": "הדגמה מקומית",
+  "Mainnet / Panel local": "הרשת הראשית · לוח מקומי",
+  "Este nodo usa una cadena de demostración aislada.": "צומת זה משתמש בשרשרת הדגמה מבודדת.",
+  "Pegá tu dirección pública para consultar el saldo. No hace falta conectar un peer a mano: el panel ya intenta conectarse solo a la red.": "הדביקו את הכתובת הציבורית כדי לבדוק יתרה. הלוח מנסה להתחבר לרשת באופן אוטומטי.",
+  "Pegá tu dirección pública para consultar el saldo. No hace falta nodo local para esto.": "הדביקו את הכתובת הציבורית כדי לבדוק יתרה. אפשר לעשות זאת גם בלי צומת מקומי.",
+  "Estás en la página pública. Podés consultar tu saldo acá mismo; para minar, abrí el panel local.": "זהו הדף הציבורי לבדיקת יתרה. כדי לכרות, פתחו את הלוח המקומי.",
+  "No se detectó el lanzador. Podés abrir el panel local para conectar y minar.": "הלוח המקומי לא זוהה. הפעילו אותו כדי להתחבר ולכרות.",
+  "Ingresá una dirección pública de mainnet que empiece con D, o dejá el campo vacío para abrir el panel.": "הזינו כתובת ציבורית של הרשת הראשית שמתחילה ב־D, או השאירו את השדה ריק לפתיחת הלוח.",
+  "Abriendo el panel local. Si tu navegador dice que no pudo conectarse, iniciá el panel desde la guía.": "הלוח המקומי נפתח. אם החיבור נכשל, הפעילו את הפקודה משלב 2.",
+  "Ingresá una dirección pública válida para esta red.": "הזינו כתובת ציבורית תקפה לרשת זו.",
+  "Ingresá la dirección de un peer.": "הזינו כתובת של צומת.",
+  "Conectando al peer…": "מתחבר לצומת…",
+  "Consultá una dirección de prueba para activar la minería de demo.": "בדקו כתובת ניסיון כדי להפעיל כריית הדגמה.",
+  "La minería terminará después del intento que está en curso.": "הכרייה תיעצר בסיום הניסיון הנוכחי.",
+  "Minar con el nodo Rust (más rápido, ~6x; necesita tenerlo corriendo aparte en 127.0.0.1:19912)": "כרייה באמצעות צומת Rust. הצומת צריך לפעול בנפרד ב־127.0.0.1:19912.",
+  "No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.": "לא ניתן להתחבר לצומת האתחול הציבורי. נסו שוב בעוד רגע."
+});
+
+(function () {
+  const selector = document.getElementById('lang-select');
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  const preferred = new URLSearchParams(location.search).get('lang');
+  const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
+  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
+  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+
+  function saveHebrew(useHebrew) {
+    document.cookie = useHebrew
+      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
+      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
+  }
+
+  selector.value = hebrew ? 'he' : match?.[1] || 'es';
+  selector.addEventListener('change', () => {
+    document.cookie = 'googtrans=; max-age=0; path=/;';
+    saveHebrew(selector.value === 'he');
+    if (selector.value !== 'es' && selector.value !== 'he') {
+      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
   });
+
+  if (!hebrew) {
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'es',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+      }, 'google_translate_element');
+    };
+    const translate = document.createElement('script');
+    translate.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    translate.async = true;
+    document.head.append(translate);
+    return;
+  }
+
+  saveHebrew(true);
+  document.documentElement.lang = 'he';
+  document.documentElement.dir = 'rtl';
+  document.title = hebrewTitle;
+  const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
+  const normalize = value => value.trim().replace(/\s+/g, ' ');
+
+  function translateText(node) {
+    if (node.parentElement?.closest(skip)) return;
+    const text = normalize(node.data);
+    let translated = translations[text];
+    if (typeof translated !== 'string' && node.parentElement?.id === 'node-status' && text.includes(' · ')) {
+      translated = text.split(' · ').map(part => translations[part] ?? part).join(' · ');
+      if (translated === text) return;
+    }
+    if (typeof translated !== 'string') return;
+    const localized = node.data.replace(/\S[\s\S]*\S|\S/, translated);
+    if (localized !== node.data) node.data = localized;
+  }
+
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateText(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(skip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateText(walker.currentNode);
+  }
+
+  translateSubtree(document.body);
+  for (const element of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
+    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+      const value = element.getAttribute(attribute);
+      if (value && typeof translations[value] === 'string') {
+        element.setAttribute(attribute, translations[value]);
+      }
+    }
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateText(record.target);
+      else for (const node of record.addedNodes) translateSubtree(node);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true});
 })();
 </script>
-<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body></html>

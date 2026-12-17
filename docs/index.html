@@ -264,14 +264,20 @@ button, .button { border-radius: 10px; }
   .home-hero { grid-template-columns: 1fr; padding-block: 48px 42px; }
   .ledger { width: 100%; }
 }
+
+html[dir="rtl"] :is(pre, code, .hash, .command, input, textarea, .metric b) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 </style><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SixC Coin","applicationCategory":"FinanceApplication","operatingSystem":"Windows, Linux, macOS","description":"SixC Coin (SIXC) es una criptomoneda de código abierto, construida desde cero en Python y portada a Rust, con minería de prueba de trabajo y una red P2P propia.","url":"https://sixc.org/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a class="nav-cta" href="mine.html">Minar →</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a class="nav-cta" href="mine.html#guia-mineria">Minar →</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
 <main class="wrap" id="contenido">
-  <div class="hero home-hero"><div><p class="eyebrow">Prueba de trabajo · Código abierto</p><h1>SixC Coin<span>Una blockchain propia.</span></h1><p>Creá tu dirección SIXC, consultá tu saldo y miná desde tu propio nodo. Los nodos en Python y Rust siguen las mismas reglas de consenso.</p><div class="actions"><a class="button primary" href="wallet.html">Crear mi wallet →</a><a class="button" href="mine.html">Consultar saldo</a><a class="button" href="#empezar">Preparar mi nodo</a></div></div>
+  <div class="hero home-hero"><div><p class="eyebrow">Prueba de trabajo · Código abierto</p><h1>SixC Coin<span>Una blockchain propia.</span></h1><p>Creá tu dirección SIXC, consultá tu saldo y miná desde tu propio nodo. Los nodos en Python y Rust siguen las mismas reglas de consenso.</p><div class="actions"><a class="button primary" href="mine.html#guia-mineria">Empezar a minar →</a><a class="button" href="wallet.html">Crear mi wallet</a><a class="button" href="mine.html#consultar">Consultar saldo</a></div></div>
   <aside class="ledger" aria-label="Bloque génesis"><p class="eyebrow">Registro de la red</p><div class="network-art" aria-hidden="true"><span class="network-line"></span><span class="network-symbol"><span>S₆</span></span></div><div class="rule"><h3>Bloque 0 · Génesis</h3><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar hash</button></div></aside></div>
   <section id="red"><h2>Parámetros de mainnet</h2><div class="metrics"><div class="metric"><b>50 SIXC</b><span>Recompensa inicial</span></div><div class="metric"><b>210.000</b><span>Bloques por halving</span></div><div class="metric"><b>10 min</b><span>Objetivo por bloque</span></div><div class="metric"><b>≈21 M</b><span>Emisión máxima</span></div><div class="metric"><b>100</b><span>Bloques de madurez</span></div></div><p class="muted small">El génesis público incluye una coinbase de 50 SIXC a la dirección que minó el primer bloque, documentada en la guía de mainnet. No hay premine, founder allocation ni otra reserva en el resto de la emisión. La recompensa cuenta dentro del límite de emisión. Los 10 minutos son un objetivo, y el tiempo real por bloque varía.</p></section>
   <section id="seguridad"><h2>Seguridad y límites</h2><div class="grid"><article class="panel"><h3>Validación de bloques</h3><p class="muted">El nodo verifica firmas, doble gasto, prueba de trabajo y límites de emisión. El historial válido se elige por trabajo acumulado.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas ↗</a></article><article class="panel"><h3>Custodia de la wallet</h3><p class="muted">La clave se genera en el navegador. El panel local recibe solo la dirección pública para consultar saldo o asignar la recompensa. La wallet web usa secp256k1 clásico y el JSON exportado queda en texto plano.</p><a href="wallet.html">Ver instrucciones de respaldo →</a></article><article class="panel"><h3>Red y auditoría</h3><p class="muted">La sincronización y el reinicio entre redes distintas se demostraron en testnet. La resistencia económica de mainnet requiere datos de la red en producción. La auditoría externa está pendiente.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/SECURITY_COMPARISON.md">Comparación y evidencia ↗</a></article><article class="panel"><h3>Saldo total y gastable</h3><p class="muted">El total incluye recompensas inmaduras. El saldo gastable refleja las salidas que el nodo considera disponibles. Los bloques encontrados pueden quedar fuera de la cadena aceptada tras una reorganización.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisión y madurez ↗</a></article></div></section>
-  <section id="empezar"><div class="between"><h2>Empezá a minar</h2><div class="actions" aria-label="Sistema operativo"><button type="button" id="windows" aria-pressed="true">Windows</button><button type="button" id="posix" aria-pressed="false">macOS / Linux</button></div></div>
+  <section id="empezar"><div class="between"><h2>Instalación detallada</h2><div class="actions" aria-label="Sistema operativo"><button type="button" id="windows" aria-pressed="true">Windows</button><button type="button" id="posix" aria-pressed="false">macOS / Linux</button></div></div>
   <div class="steps">
     <article class="panel"><span class="ordinal">01</span><div><h3>Instalá el nodo</h3><p class="muted small">Necesitás Git y Python 3.12 o posterior. Elegí tu sistema operativo y ejecutá estos comandos en PowerShell o en tu terminal.</p><div class="copyline"><pre class="command" id="install"></pre><button data-copy="install" type="button">Copiar</button></div></div></article>
     <article class="panel"><span class="ordinal">02</span><div><h3>Creá tu wallet</h3><p class="muted small">Abrí <a href="wallet.html">Generador de wallet</a> para crearla sin terminal. Si preferís crearla desde la CLI, usá este comando.</p><div class="copyline"><pre class="command" id="create-wallet"></pre><button data-copy="create-wallet" type="button">Copiar</button></div></div></article>
@@ -325,22 +331,170 @@ function setPlatform(name) {
   for (const id of Object.keys(commands)) byId(id).setAttribute('aria-pressed',String(id===name));
 }
 for(const id of Object.keys(commands)) byId(id).addEventListener('click',()=>setPlatform(id));
-setPlatform(/windows/i.test(navigator.platform) ? 'windows' : 'posix');
+setPlatform(/^win/i.test(navigator.platform) ? 'windows' : 'posix');
 </script>
 <script>
-function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
-(function(){
-  var sel=document.getElementById('lang-select');
-  if(!sel)return;
-  var m=document.cookie.match(/googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
-  if(m)sel.value=m[1];
-  sel.addEventListener('change',function(){
-    document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    if(sel.value&&sel.value!=='es'){document.cookie='googtrans=/es/'+sel.value+'; path=/';}
-    location.reload();
+const hebrewTitle = "SixC Coin · כרייה ורשת";
+const translations = Object.assign(Object.create(null), {
+  "Principal": "ניווט ראשי",
+  "Elegir idioma": "בחירת שפה",
+  "Sistema operativo": "מערכת הפעלה",
+  "Bloque génesis": "בלוק ג׳נסיס",
+  "Pegá tu dirección pública": "הדביקו את הכתובת הציבורית",
+  "Saldo y estado de la red": "יתרה ומצב הרשת",
+  "64 caracteres hexadecimales": "64 תווים הקסדצימליים",
+  "Temas del historial": "נושאי העדכונים",
+  "Copiado al portapapeles.": "הועתק ללוח.",
+  "El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.": "הדפדפן לא אפשר העתקה. הטקסט נבחר ואפשר להעתיק אותו ידנית.",
+  "Ir al contenido": "דילוג לתוכן",
+  "Acerca de": "אודות",
+  "La red": "הרשת",
+  "Seguridad": "אבטחה",
+  "Actualizaciones": "עדכונים",
+  "Crear wallet": "יצירת ארנק",
+  "Minar →": "כרייה ←",
+  "Prueba de trabajo · Código abierto": "הוכחת עבודה · קוד פתוח",
+  "Una blockchain propia.": "בלוקצ׳יין עצמאי.",
+  "Creá tu dirección SIXC, consultá tu saldo y miná desde tu propio nodo. Los nodos en Python y Rust siguen las mismas reglas de consenso.": "צרו כתובת SIXC, בדקו את היתרה וכרו דרך הצומת שלכם. הצמתים ב־Python וב־Rust פועלים לפי אותם כללי קונצנזוס.",
+  "Empezar a minar →": "התחלת כרייה ←",
+  "Crear mi wallet": "יצירת הארנק שלי",
+  "Consultar saldo": "בדיקת יתרה",
+  "Registro de la red": "רישום הרשת",
+  "Bloque 0 · Génesis": "בלוק 0 · ג׳נסיס",
+  "Copiar hash": "העתקת גיבוב",
+  "Parámetros de mainnet": "פרמטרים של הרשת הראשית",
+  "50 SIXC": "50 SIXC",
+  "Recompensa inicial": "תגמול התחלתי",
+  "Bloques por halving": "בלוקים בין חציות תגמול",
+  "10 min": "10 דקות",
+  "Objetivo por bloque": "זמן יעד לבלוק",
+  "Emisión máxima": "היצע מרבי",
+  "Bloques de madurez": "בלוקים להבשלה",
+  "El génesis público incluye una coinbase de 50 SIXC a la dirección que minó el primer bloque, documentada en la guía de mainnet. No hay premine, founder allocation ni otra reserva en el resto de la emisión. La recompensa cuenta dentro del límite de emisión. Los 10 minutos son un objetivo, y el tiempo real por bloque varía.": "בלוק הג׳נסיס מעניק 50 SIXC לכתובת שכרתה את הבלוק הראשון. התגמול נספר במגבלת ההיצע. בשאר ההנפקה אין כרייה מוקדמת או הקצאה למייסדים. עשר דקות הן זמן היעד לבלוק, והזמן בפועל משתנה.",
+  "Seguridad y límites": "אבטחה ומגבלות",
+  "Validación de bloques": "אימות בלוקים",
+  "El nodo verifica firmas, doble gasto, prueba de trabajo y límites de emisión. El historial válido se elige por trabajo acumulado.": "הצומת בודק חתימות, הוצאה כפולה, הוכחת עבודה ומגבלות היצע. השרשרת התקפה נבחרת לפי העבודה המצטברת.",
+  "Modelo de amenazas ↗": "מודל איומים ↗",
+  "Custodia de la wallet": "שמירת הארנק",
+  "La clave se genera en el navegador. El panel local recibe solo la dirección pública para consultar saldo o asignar la recompensa. La wallet web usa secp256k1 clásico y el JSON exportado queda en texto plano.": "המפתח נוצר בדפדפן. הלוח המקומי מקבל רק את הכתובת הציבורית לבדיקת יתרה או לשיוך תגמול. ארנק הדפדפן משתמש ב־secp256k1 וה־JSON המיוצא נשמר בטקסט גלוי.",
+  "Ver instrucciones de respaldo →": "הוראות גיבוי ←",
+  "Red y auditoría": "הרשת וביקורת אבטחה",
+  "La sincronización y el reinicio entre redes distintas se demostraron en testnet. La resistencia económica de mainnet requiere datos de la red en producción. La auditoría externa está pendiente.": "סנכרון והפעלה מחדש בין רשתות נבדקו ברשת בדיקה. עמידות כלכלית של הרשת הראשית דורשת נתוני אמת. ביקורת חיצונית עדיין ממתינה.",
+  "Comparación y evidencia ↗": "השוואה ותוצאות ↗",
+  "Saldo total y gastable": "יתרה כוללת וזמינה",
+  "El total incluye recompensas inmaduras. El saldo gastable refleja las salidas que el nodo considera disponibles. Los bloques encontrados pueden quedar fuera de la cadena aceptada tras una reorganización.": "היתרה הכוללת כוללת תגמולים שטרם הבשילו. היתרה הזמינה כוללת פלטים שהצומת מחשיב לזמינים. בלוקים שנמצאו עלולים לצאת מהשרשרת לאחר ארגון מחדש.",
+  "Emisión y madurez ↗": "הנפקה והבשלה ↗",
+  "Instalación detallada": "התקנה מפורטת",
+  "Instalá el nodo": "התקנת הצומת",
+  "Necesitás Git y Python 3.12 o posterior. Elegí tu sistema operativo y ejecutá estos comandos en PowerShell o en tu terminal.": "צריך Git ו־Python 3.12 ומעלה. בחרו מערכת הפעלה והריצו את הפקודות ב־PowerShell או במסוף.",
+  "Copiar": "העתקה",
+  "Creá tu wallet": "יצירת ארנק",
+  "Abrí": "פתחו את",
+  "Generador de wallet": "מחולל הארנק",
+  "para crearla sin terminal. Si preferís crearla desde la CLI, usá este comando.": "כדי ליצור ארנק בלי מסוף. ליצירה משורת הפקודה, השתמשו בפקודה הבאה.",
+  "Arrancá el panel local": "הפעלת הלוח המקומי",
+  "Con la terminal en la raíz del repositorio, pegá el comando para iniciar el lanzador incluido en el repositorio. El panel ya viene configurado para conectarse solo al nodo semilla público de la red (), así que no hace falta pedirle una dirección a nadie. Si ya tenés tu propio nodo mainnet escuchando en esa PC, podés conectarte a . El panel se abre en .": "הפעילו את הלוח משורש המאגר.",
+  "Conectá la wallet y miná": "חיבור הארנק וכרייה",
+  "Abrí el panel local, esperá que el nodo se sincronice y elegí": "פתחו את הלוח המקומי, המתינו לסנכרון הצומת ובחרו",
+  "Minar un bloque": "כריית בלוק אחד",
+  ". En": ". בדף",
+  "Conectar y minar": "התחברות וכרייה",
+  "podés consultar el saldo con tu dirección pública. La recompensa va a tu dirección. Si ya tenés un nodo separado con RPC local, también podés minar un bloque con la CLI:": "אפשר לבדוק את היתרה באמצעות הכתובת הציבורית. התגמול מועבר לכתובת שלכם. אם כבר יש צומת נפרד עם RPC מקומי, אפשר לכרות גם באמצעות הפקודה:",
+  "Actualizaciones de SixC Coin": "עדכוני SixC Coin",
+  "Consultá los cambios del protocolo, las correcciones de seguridad, el nodo en Rust y las mejoras de wallet y minería.": "עיינו בשינויי הפרוטוקול, תיקוני האבטחה, הצומת ב־Rust והשיפורים בארנק ובכרייה.",
+  "Ver historial de actualizaciones →": "היסטוריית עדכונים ←",
+  "El panel corre en tu equipo. Las monedas minadas no tienen valor monetario garantizado.": "הלוח פועל במחשב שלכם. אין ערך כספי מובטח למטבעות שנכרו.",
+  "Repositorio": "מאגר הקוד",
+  "Licencia MIT": "רישיון MIT",
+  "Emisión": "הנפקה",
+  "Con la terminal en la raíz del repositorio, pegá el comando para iniciar el lanzador incluido en el repositorio. El panel ya viene configurado para conectarse solo al nodo semilla público de la red (": "במסוף, משורש המאגר, הדביקו את הפקודה להפעלת הלוח. הלוח יתחבר אוטומטית לצומת האתחול הציבורי (",
+  "), así que no hace falta pedirle una dirección a nadie. Si ya tenés tu propio nodo mainnet escuchando en esa PC, podés conectarte a": "). אם במחשב כבר פועל צומת ברשת הראשית, אפשר להתחבר אל",
+  ". El panel se abre en": ". הלוח ייפתח בכתובת"
+});
+
+(function () {
+  const selector = document.getElementById('lang-select');
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  const preferred = new URLSearchParams(location.search).get('lang');
+  const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
+  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
+  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+
+  function saveHebrew(useHebrew) {
+    document.cookie = useHebrew
+      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
+      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
+  }
+
+  selector.value = hebrew ? 'he' : match?.[1] || 'es';
+  selector.addEventListener('change', () => {
+    document.cookie = 'googtrans=; max-age=0; path=/;';
+    saveHebrew(selector.value === 'he');
+    if (selector.value !== 'es' && selector.value !== 'he') {
+      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
   });
+
+  if (!hebrew) {
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'es',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+      }, 'google_translate_element');
+    };
+    const translate = document.createElement('script');
+    translate.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    translate.async = true;
+    document.head.append(translate);
+    return;
+  }
+
+  saveHebrew(true);
+  document.documentElement.lang = 'he';
+  document.documentElement.dir = 'rtl';
+  document.title = hebrewTitle;
+  const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
+  const normalize = value => value.trim().replace(/\s+/g, ' ');
+
+  function translateText(node) {
+    if (node.parentElement?.closest(skip)) return;
+    const translated = translations[normalize(node.data)];
+    if (typeof translated !== 'string') return;
+    const localized = node.data.replace(/\S[\s\S]*\S|\S/, translated);
+    if (localized !== node.data) node.data = localized;
+  }
+
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateText(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(skip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateText(walker.currentNode);
+  }
+
+  translateSubtree(document.body);
+  for (const element of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
+    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+      const value = element.getAttribute(attribute);
+      if (value && typeof translations[value] === 'string') {
+        element.setAttribute(attribute, translations[value]);
+      }
+    }
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateText(record.target);
+      else for (const node of record.addedNodes) translateSubtree(node);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true});
 })();
 </script>
-<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body></html>
 

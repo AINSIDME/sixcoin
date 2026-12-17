@@ -186,6 +186,12 @@ button, .button { border-radius: 10px; }
   nav { align-items: flex-start; }
   .lang-select { max-width: 110px; }
 }
+
+html[dir="rtl"] :is(pre, code, .hash, .command, input, textarea, .metric b) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 </style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
 <header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="index.html#seguridad">Seguridad</a><a class="nav-cta" href="mine.html">Conectar y minar</a><a href="actualizaciones.html">Actualizaciones</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
 <main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Wallet · Mainnet</p><h1>Tu wallet.</h1><p>Generá una dirección SIXC o recuperá una que ya tengas. La clave privada se crea en tu navegador y nunca se envía a ningún servidor.</p><div class="actions"><a class="button" href="mine.html">Ya tengo una dirección →</a></div></div>
@@ -198,7 +204,7 @@ button, .button { border-radius: 10px; }
     <details id="backup-details"><summary>Ver respaldo privado</summary><label for="secret">Clave privada</label><div class="copyline"><input id="secret" type="password" readonly spellcheck="false" autocomplete="off"><button type="button" data-copy="secret" data-status="wallet-copy-status">Copiar</button></div>
     <label for="wallet-json">Contenido de <code>mi_wallet.json</code></label><div class="copyline"><textarea id="wallet-json" rows="7" readonly spellcheck="false" autocomplete="off"></textarea><button type="button" data-copy="wallet-json" data-status="wallet-copy-status">Copiar</button></div>
     <div class="notice"><p><strong>Guardá el respaldo antes de cerrar o recargar.</strong> La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con <code>wallet-encrypt</code> antes de conservarlo en disco.</p></div></details>
-    <a class="button primary" id="go-mine" href="mine.html">Ir a consultar saldo y minar →</a>
+    <a class="button primary" id="go-mine" href="mine.html">Continuar a minería →</a>
     <button type="button" id="clear">Limpiar esta pantalla</button><p id="wallet-copy-status" class="status" role="status"></p>
   </div>
 </article>
@@ -319,18 +325,139 @@ async function init() {
 init();
 </script>
 <script>
-function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'es',autoDisplay:false,layout:google.translate.TranslateElement.InlineLayout.SIMPLE},'google_translate_element');}
-(function(){
-  var sel=document.getElementById('lang-select');
-  if(!sel)return;
-  var m=document.cookie.match(/googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
-  if(m)sel.value=m[1];
-  sel.addEventListener('change',function(){
-    document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    if(sel.value&&sel.value!=='es'){document.cookie='googtrans=/es/'+sel.value+'; path=/';}
-    location.reload();
+const hebrewTitle = "SixC Coin · יצירת ארנק";
+const translations = Object.assign(Object.create(null), {
+  "Principal": "ניווט ראשי",
+  "Elegir idioma": "בחירת שפה",
+  "Sistema operativo": "מערכת הפעלה",
+  "Bloque génesis": "בלוק ג׳נסיס",
+  "Pegá tu dirección pública": "הדביקו את הכתובת הציבורית",
+  "Saldo y estado de la red": "יתרה ומצב הרשת",
+  "64 caracteres hexadecimales": "64 תווים הקסדצימליים",
+  "Temas del historial": "נושאי העדכונים",
+  "Copiado al portapapeles.": "הועתק ללוח.",
+  "El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.": "הדפדפן לא אפשר העתקה. הטקסט נבחר ואפשר להעתיק אותו ידנית.",
+  "Ir al contenido": "דילוג לתוכן",
+  "Acerca de": "אודות",
+  "Instalar el nodo": "התקנת צומת",
+  "Seguridad": "אבטחה",
+  "Conectar y minar": "התחברות וכרייה",
+  "Actualizaciones": "עדכונים",
+  "Wallet · Mainnet": "ארנק · הרשת הראשית",
+  "Tu wallet.": "הארנק שלכם",
+  "Generá una dirección SIXC o recuperá una que ya tengas. La clave privada se crea en tu navegador y nunca se envía a ningún servidor.": "צרו כתובת SIXC או שחזרו כתובת קיימת. המפתח הפרטי נוצר בדפדפן שלכם ואינו נשלח לשרת.",
+  "Ya tengo una dirección →": "כבר יש לי כתובת ←",
+  "Tu wallet": "הארנק שלכם",
+  "Generá una dirección SIXC y guardá su respaldo antes de cerrar esta página.": "צרו כתובת SIXC ושמרו גיבוי לפני סגירת הדף.",
+  "Generar wallet nueva": "יצירת ארנק חדש",
+  "Recuperar una wallet": "שחזור ארנק",
+  "Importar una clave privada existente": "ייבוא מפתח פרטי קיים",
+  "Usá esta opción para recuperar una wallet SixC Coin con su clave privada.": "השתמשו באפשרות זו כדי לשחזר ארנק SixC Coin באמצעות המפתח הפרטי שלו.",
+  "Importar clave": "ייבוא מפתח",
+  "Cargando criptografía y comprobando el vector de referencia…": "טוען את ספריות ההצפנה ובודק את וקטור הייחוס…",
+  "Dirección pública": "כתובת ציבורית",
+  "Copiar": "העתקה",
+  "Ver respaldo privado": "הצגת גיבוי פרטי",
+  "Clave privada": "מפתח פרטי",
+  "Contenido de": "תוכן",
+  "Guardá el respaldo antes de cerrar o recargar.": "שמרו את הגיבוי לפני סגירה או רענון.",
+  "La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con antes de conservarlo en disco.": "המפתח והקובץ נשמרים בטקסט גלוי. שמרו אותם במקום פרטי והצפינו את הקובץ לפני שמירתו.",
+  "Continuar a minería →": "המשך לכרייה ←",
+  "Limpiar esta pantalla": "ניקוי המסך",
+  "Esta página no se comunica con ningún servidor. La clave y el respaldo se quedan en tu navegador.": "המפתח והגיבוי נשארים בדפדפן. הדף אינו שולח אותם לשרת.",
+  "La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con": "המפתח והקובץ מוצגים בטקסט גלוי. שמרו אותם במקום פרטי, נקו את הלוח לאחר ההעתקה והצפינו את הקובץ בעזרת",
+  "antes de conservarlo en disco.": "לפני שמירתו בדיסק.",
+  "Guardá el respaldo de la wallet.": "שמרו את גיבוי הארנק.",
+  "Wallet generada. Guardá tu respaldo.": "הארנק נוצר. שמרו את הגיבוי.",
+  "Ingresá exactamente 64 caracteres hexadecimales.": "הזינו בדיוק 64 תווים הקסדצימליים.",
+  "Wallet importada.": "הארנק יובא.",
+  "La clave no es válida para secp256k1.": "המפתח אינו תקף עבור secp256k1.",
+  "Podés generar o recuperar tu wallet en este navegador.": "אפשר ליצור או לשחזר ארנק בדפדפן הזה.",
+  "No se pudieron cargar o verificar las librerías criptográficas. La wallet quedó deshabilitada.": "לא היה אפשר לטעון או לאמת את ספריות ההצפנה. הארנק הושבת."
+});
+
+(function () {
+  const selector = document.getElementById('lang-select');
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  const preferred = new URLSearchParams(location.search).get('lang');
+  const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
+  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
+  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+
+  function saveHebrew(useHebrew) {
+    document.cookie = useHebrew
+      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
+      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
+  }
+
+  selector.value = hebrew ? 'he' : match?.[1] || 'es';
+  selector.addEventListener('change', () => {
+    document.cookie = 'googtrans=; max-age=0; path=/;';
+    saveHebrew(selector.value === 'he');
+    if (selector.value !== 'es' && selector.value !== 'he') {
+      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
   });
+
+  if (!hebrew) {
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'es',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+      }, 'google_translate_element');
+    };
+    const translate = document.createElement('script');
+    translate.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    translate.async = true;
+    document.head.append(translate);
+    return;
+  }
+
+  saveHebrew(true);
+  document.documentElement.lang = 'he';
+  document.documentElement.dir = 'rtl';
+  document.title = hebrewTitle;
+  const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
+  const normalize = value => value.trim().replace(/\s+/g, ' ');
+
+  function translateText(node) {
+    if (node.parentElement?.closest(skip)) return;
+    const translated = translations[normalize(node.data)];
+    if (typeof translated !== 'string') return;
+    const localized = node.data.replace(/\S[\s\S]*\S|\S/, translated);
+    if (localized !== node.data) node.data = localized;
+  }
+
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateText(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(skip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateText(walker.currentNode);
+  }
+
+  translateSubtree(document.body);
+  for (const element of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
+    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+      const value = element.getAttribute(attribute);
+      if (value && typeof translations[value] === 'string') {
+        element.setAttribute(attribute, translations[value]);
+      }
+    }
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateText(record.target);
+      else for (const node of record.addedNodes) translateSubtree(node);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true});
 })();
 </script>
-<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </body></html>
