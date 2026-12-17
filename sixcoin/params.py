@@ -95,6 +95,30 @@ HYBRID_PQ_REQUIRED_DEFAULT = False
 # P2P / DoS resilience limits (see docs/THREAT_MODEL.md section 3).
 MAX_MESSAGE_BYTES = 4_000_000
 MAX_PEER_CONNECTIONS = 16
+# Security audit finding #18 (2026-12-17): MAX_PEER_CONNECTIONS used to be
+# the only cap, applied identically to inbound and outbound connections --
+# P2PNode.connect()'s own outbound attempts were refused by the exact same
+# "len(self.peers) >= MAX_PEER_CONNECTIONS" check that _accept_loop uses to
+# reject excess inbound ones. A cheap flood of inbound connections (no
+# handshake, no message, not even a valid one -- just held open) could fill
+# every slot and leave this node permanently unable to make ANY outbound
+# connection of its own, including to its configured seed node, for as
+# long as the attacker keeps those connections open: a textbook eclipse-
+# attack precursor, not merely an inbound-capacity exhaustion. Reserving
+# MAX_PEER_CONNECTIONS - MAX_INBOUND_PEER_CONNECTIONS slots exclusively for
+# outbound use (enforced in P2PNode._accept_loop, which now checks this
+# separately-tracked inbound count in addition to the unchanged total cap)
+# guarantees this node can always still reach out on its own, regardless of
+# how many inbound connections an attacker holds open.
+MAX_INBOUND_PEER_CONNECTIONS = 10
+# How long a newly accepted or newly opened connection is given to send its
+# very first byte of data before being dropped (see Peer._recv_loop and
+# P2PNode._accept_loop/connect). Without this, a connection that never
+# sends anything at all -- the cheapest possible way to occupy a peer slot,
+# since it costs the far side nothing beyond the initial TCP handshake --
+# held its slot forever. Generous on purpose: a slow but genuine peer
+# should never be punished for taking a few seconds to say hello.
+PEER_HANDSHAKE_TIMEOUT_SECONDS = 20.0
 PEER_RATE_LIMIT_MSGS_PER_SEC = 50
 PEER_RATE_LIMIT_BURST = 100
 MEMPOOL_MAX_TXS = 10_000

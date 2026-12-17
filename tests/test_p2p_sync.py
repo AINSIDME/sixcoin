@@ -52,11 +52,29 @@ def _two_connected_nodes():
 
 def test_connect_resets_socket_timeout_to_blocking():
     """Pins the bug directly: the connecting side's socket must not keep
-    the connect-phase timeout once connected, or an idle peer link dies on
-    its own after that many seconds."""
+    the connect-phase timeout forever once connected, or an idle peer link
+    dies on its own after that many seconds.
+
+    Security audit finding #18 (2026-12-17) changed exactly what the
+    socket's timeout is immediately after connect() returns: it used to be
+    cleared to blocking (None) right away; now it is deliberately set to
+    params.PEER_HANDSHAKE_TIMEOUT_SECONDS instead, so a peer that connects
+    and then never sends anything at all doesn't hold its slot forever for
+    free (see params.py's comment on PEER_HANDSHAKE_TIMEOUT_SECONDS).
+    Peer._recv_loop clears it back to None the moment the first real chunk
+    of data arrives -- which, since both sides send "hello" synchronously
+    right at connect time (finding #11), happens within the same fraction
+    of a second as the TCP handshake itself in practice. This test polls
+    for that instead of asserting it synchronously right after connect(),
+    since the clearing happens in the recv-loop thread, not in connect()
+    itself -- but the underlying property this test exists to pin (no
+    stale connect-phase timeout lingers forever) is unchanged."""
     node_a, node_b, _ = _two_connected_nodes()
     try:
         peer = node_b.p2p.peers[0]
+        deadline = time.time() + 5.0
+        while time.time() < deadline and peer.sock.gettimeout() is not None:
+            time.sleep(0.02)
         assert peer.sock.gettimeout() is None
     finally:
         node_a.stop()

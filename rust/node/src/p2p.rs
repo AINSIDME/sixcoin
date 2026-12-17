@@ -13,7 +13,22 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_MESSAGE_BYTES: usize = 4_000_000;
-const MAX_PEER_CONNECTIONS: usize = 16;
+pub const MAX_PEER_CONNECTIONS: usize = 16;
+/// Security audit finding #18 (2026-12-17) / Rust parity with
+/// `sixcoin/p2p.py`'s identical constant: a stricter sub-cap on inbound
+/// connections alone, so at least `MAX_PEER_CONNECTIONS -
+/// MAX_INBOUND_PEER_CONNECTIONS` slots stay reserved for this node's own
+/// outbound connections. Before this, `accept_loop` and `connect` shared
+/// the exact same `peers.len() >= MAX_PEER_CONNECTIONS` check -- a cheap
+/// flood of inbound connections that never even completed a handshake
+/// could fill every slot and leave this node permanently unable to make
+/// any outbound connection, including to its configured seed node, for as
+/// long as the attacker kept those connections open.
+pub const MAX_INBOUND_PEER_CONNECTIONS: usize = 10;
+/// See `sixcoin/p2p.py`'s `PEER_HANDSHAKE_TIMEOUT_SECONDS`: a connection
+/// that never sends a single byte is dropped after this many seconds
+/// instead of occupying a peer slot forever for free.
+pub const PEER_HANDSHAKE_TIMEOUT_SECONDS: u64 = 20;
 const PEER_RATE_LIMIT_MSGS_PER_SEC: f64 = 50.0;
 const PEER_RATE_LIMIT_BURST: f64 = 100.0;
 
@@ -181,7 +196,11 @@ impl P2PNode {
             let Ok(stream) = stream else { continue };
             let addr = stream.peer_addr().map(|a| a.to_string()).unwrap_or_default();
             let mut peers = self.peers.lock().unwrap();
-            if peers.len() >= MAX_PEER_CONNECTIONS {
+            let inbound_count = peers.iter().filter(|p| !p.outbound).count();
+            if inbound_count >= MAX_INBOUND_PEER_CONNECTIONS || peers.len() >= MAX_PEER_CONNECTIONS {
+                continue;
+            }
+            if stream.set_read_timeout(Some(Duration::from_secs(PEER_HANDSHAKE_TIMEOUT_SECONDS))).is_err() {
                 continue;
             }
             let Ok(writer) = stream.try_clone() else { continue };
@@ -215,8 +234,10 @@ impl P2PNode {
 
     /// See `sixcoin/p2p.py::P2PNode.connect`'s comment: a socket from
     /// `connect_timeout` leaves its read timeout set to the connect-phase
-    /// value unless explicitly cleared, which would otherwise make the recv
-    /// loop spuriously time out and disconnect an idle-but-healthy peer.
+    /// value unless explicitly overridden, which would otherwise make the
+    /// recv loop spuriously time out and disconnect an idle-but-healthy
+    /// peer -- see the finding #18 comment just below for what it's set to
+    /// instead now, and why that's still safe.
     pub fn connect(self: &Arc<Self>, host: &str, port: u16) -> Option<Arc<Peer>> {
         let stream = TcpStream::connect_timeout(
             &format!("{host}:{port}").parse().ok().or_else(|| {
@@ -226,7 +247,15 @@ impl P2PNode {
             Duration::from_secs(5),
         )
         .ok()?;
-        stream.set_read_timeout(None).ok()?;
+        // Security audit finding #18 (2026-12-17): deliberately NOT `None`
+        // here anymore -- a bounded handshake timeout is set instead, and
+        // `spawn_recv_loop` clears it back to `None` the moment this
+        // socket's first real chunk of data arrives, so the bug the
+        // paragraph above describes (an infinite leftover connect-phase
+        // timeout) stays exactly as fixed as before, while a peer we
+        // outbound-connected to that then never sends anything at all no
+        // longer ties up one of our scarce reserved outbound slots forever.
+        stream.set_read_timeout(Some(Duration::from_secs(PEER_HANDSHAKE_TIMEOUT_SECONDS))).ok()?;
         let mut peers = self.peers.lock().unwrap();
         if peers.len() >= MAX_PEER_CONNECTIONS {
             return None;
@@ -293,6 +322,15 @@ impl P2PNode {
                     Ok(0) | Err(_) => break,
                     Ok(n) => n,
                 };
+                // Security audit finding #18 (2026-12-17): the handshake
+                // timeout `accept_loop`/`connect` set only ever needs to
+                // bound the wait for the FIRST byte -- once real data has
+                // actually arrived, go back to blocking indefinitely, or a
+                // slow-but-legitimate peer that simply has nothing new to
+                // say for a while would get punished the same way a dead
+                // connection is. Matches `sixcoin/p2p.py::Peer._recv_loop`'s
+                // identical fix exactly.
+                let _ = stream.set_read_timeout(None);
                 buf.extend(&chunk[..n]);
                 if buf.len() > MAX_MESSAGE_BYTES {
                     peer.close("message too large");

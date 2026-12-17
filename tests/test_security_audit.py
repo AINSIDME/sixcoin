@@ -22,9 +22,11 @@ root cause, different mechanism, fixed separately in Rust).
 from __future__ import annotations
 
 import http.client
+import json
 import os
 import re
 import socket
+import time
 import stat
 import sys
 from pathlib import Path
@@ -36,6 +38,7 @@ from sixcoin.block import genesis_block
 from sixcoin.chainstate import Blockchain, ConsensusError
 from sixcoin.mempool import Mempool, MempoolRejectError
 from sixcoin.node import Node
+from sixcoin.p2p import P2PNode
 from sixcoin.rpc import run_rpc_server
 from sixcoin.transaction import (
     COINBASE_PREV_INDEX,
@@ -1066,3 +1069,98 @@ def test_finding17_coinbase_output_script_with_extra_field_is_rejected():
     assert found is not None
     with pytest.raises(ConsensusError):
         chain.accept_block(found)
+
+
+def test_finding18_inbound_flood_cannot_starve_this_nodes_own_outbound_connections():
+    """Finding #18 (2026-12-17): before this fix, P2PNode._accept_loop and
+    P2PNode.connect shared the exact same "len(self.peers) >=
+    MAX_PEER_CONNECTIONS" check -- a cheap flood of inbound connections
+    (not even a handshake, just held open) could fill every slot and
+    leave a node permanently unable to make ANY outbound connection of its
+    own, including to its configured seed node: a textbook eclipse-attack
+    precursor. MAX_INBOUND_PEER_CONNECTIONS reserves outbound headroom
+    that inbound connections can never consume. See params.py's comment
+    on MAX_INBOUND_PEER_CONNECTIONS for the full mechanism."""
+    import sixcoin.params as params_module
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(params_module, "MAX_PEER_CONNECTIONS", 4)
+        mp.setattr(params_module, "MAX_INBOUND_PEER_CONNECTIONS", 2)
+
+        port_a = _free_port()
+        node_a = P2PNode("127.0.0.1", port_a)
+        node_a.start()
+        port_b = _free_port()
+        node_b = P2PNode("127.0.0.1", port_b)
+        node_b.start()
+        raw_sockets = []
+        try:
+            # Fill node_a's inbound sub-cap with connections that never
+            # send anything at all -- the cheapest possible flood.
+            for _ in range(2):
+                raw_sockets.append(socket.create_connection(("127.0.0.1", port_a), timeout=5))
+            time.sleep(0.3)
+            assert len(node_a.peers) == 2, "inbound sub-cap should be exactly full"
+
+            # A third inbound connection must now be refused -- the
+            # stricter sub-cap, not the (still headroom-having) total cap.
+            extra = socket.create_connection(("127.0.0.1", port_a), timeout=5)
+            raw_sockets.append(extra)
+            time.sleep(0.3)
+            extra.settimeout(1)
+            assert extra.recv(16) == b"", "a 3rd inbound connection must be refused once the inbound sub-cap is full"
+            assert len(node_a.peers) == 2
+
+            # But node_a's OWN outbound connection attempt (e.g. to its
+            # seed node) must still succeed: total peers (2) is still
+            # under MAX_PEER_CONNECTIONS (4), and the inbound flood above
+            # must never be able to block this.
+            peer = node_a.connect("127.0.0.1", port_b)
+            assert peer is not None, "an inbound flood must never starve this node's own outbound connections"
+            assert len(node_a.peers) == 3
+        finally:
+            for s in raw_sockets:
+                try:
+                    s.close()
+                except OSError:
+                    pass
+            node_a.stop()
+            node_b.stop()
+
+
+def test_finding18_a_silent_connection_is_evicted_after_the_handshake_timeout():
+    """Finding #18 (2026-12-17): a connection that is accepted but never
+    sends a single byte used to occupy a peer slot forever, for free --
+    the cheapest possible way to hold a slot open. PEER_HANDSHAKE_TIMEOUT_SECONDS
+    bounds that. Uses a tiny timeout (monkeypatched) so the test runs fast;
+    production's default (20s) is generous on purpose, see params.py."""
+    import sixcoin.params as params_module
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(params_module, "PEER_HANDSHAKE_TIMEOUT_SECONDS", 0.3)
+
+        port = _free_port()
+        node = P2PNode("127.0.0.1", port)
+        node.start()
+        try:
+            silent = socket.create_connection(("127.0.0.1", port), timeout=5)
+            time.sleep(0.1)
+            assert len(node.peers) == 1, "the connection should be accepted initially"
+
+            time.sleep(0.6)  # past the 0.3s handshake timeout
+            assert len(node.peers) == 0, "a connection that never sent anything must be evicted after the timeout"
+            silent.settimeout(1)
+            assert silent.recv(16) == b"", "the node should have closed its end"
+
+            # A peer that DOES send something before the timeout must be
+            # unaffected by it afterwards, even well past the same window.
+            received = []
+            node.on("tx", lambda peer, msg: received.append(msg))
+            talkative = socket.create_connection(("127.0.0.1", port), timeout=5)
+            talkative.sendall((json.dumps({"t": "tx", "payload": "legit"}) + "\n").encode())
+            time.sleep(0.1)
+            assert len(received) == 1
+            time.sleep(0.6)  # well past the handshake timeout -- must not matter now
+            assert len(node.peers) == 1, "a peer that already sent data must not be punished by the handshake timeout"
+        finally:
+            node.stop()

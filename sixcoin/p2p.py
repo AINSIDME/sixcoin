@@ -10,6 +10,16 @@ contents:
     has excess messages dropped; sustained abuse disconnects it.
   - MAX_PEER_CONNECTIONS: new inbound connections beyond this are refused
     immediately at accept() time, before a thread or buffer is allocated.
+  - MAX_INBOUND_PEER_CONNECTIONS (security audit finding #18, 2026-12-17):
+    a stricter sub-cap on inbound connections alone, leaving at least
+    MAX_PEER_CONNECTIONS - MAX_INBOUND_PEER_CONNECTIONS slots reserved so
+    this node can always still make its own outbound connections -- an
+    inbound flood that filled the single old shared cap could otherwise
+    starve this node of any outbound connectivity at all, including to its
+    own configured seed node.
+  - PEER_HANDSHAKE_TIMEOUT_SECONDS (finding #18): a connection -- inbound
+    or outbound -- that never sends a single byte is dropped after this
+    many seconds instead of occupying a peer slot forever for free.
 """
 from __future__ import annotations
 
@@ -131,6 +141,18 @@ class Peer:
                 chunk = self.sock.recv(65536)
                 if not chunk:
                     break
+                # Security audit finding #18 (2026-12-17): the very first
+                # recv() on this socket is given a bounded timeout (see
+                # P2PNode._accept_loop/connect) so a connection that never
+                # sends anything at all gets evicted instead of occupying a
+                # peer slot forever for free -- socket.timeout is a plain
+                # OSError subclass, caught below like any other I/O error,
+                # which already correctly removes this peer and frees its
+                # slot. Once real data has actually arrived, go back to
+                # blocking indefinitely: a slow-but-legitimate peer that
+                # just has nothing new to say for a while must not be
+                # punished the same way.
+                self.sock.settimeout(None)
                 buf += chunk
                 if len(buf) > params.MAX_MESSAGE_BYTES:
                     self.close("message too large")
@@ -222,12 +244,19 @@ class P2PNode:
             except OSError:
                 return
             with self._peers_lock:
-                if len(self.peers) >= params.MAX_PEER_CONNECTIONS:
+                inbound_count = sum(1 for p in self.peers if not p.outbound)
+                # Security audit finding #18 (2026-12-17): the inbound-only
+                # sub-cap is checked in addition to, not instead of, the
+                # unchanged total cap -- see MAX_INBOUND_PEER_CONNECTIONS's
+                # docstring in params.py for why reserving outbound headroom
+                # matters even when overall capacity is still available.
+                if inbound_count >= params.MAX_INBOUND_PEER_CONNECTIONS or len(self.peers) >= params.MAX_PEER_CONNECTIONS:
                     try:
                         sock.close()
                     except OSError:
                         pass
                     continue
+                sock.settimeout(params.PEER_HANDSHAKE_TIMEOUT_SECONDS)
                 peer = Peer(sock, addr, self, outbound=False)
                 self.peers.append(peer)
             # Security audit finding #11 (2026-12-17): on_peer_connected
@@ -268,10 +297,19 @@ class P2PNode:
         # side too, once it sees EOF. A real two-node sync hit this: both peers
         # looked connected for a few seconds, then both silently dropped to
         # peers=0 with no error anywhere, simply because neither side had sent
-        # anything since the initial "hello" handshake. Accepted (inbound)
-        # sockets from _accept_loop never had this problem -- only the
-        # connecting side's socket carries this leftover timeout.
-        sock.settimeout(None)
+        # anything since the initial "hello" handshake. Fixed (originally) by
+        # clearing the timeout outright; now superseded by the next line, which
+        # sets a *deliberate*, much longer one instead -- see finding #18 below.
+        #
+        # Security audit finding #18 (2026-12-17): deliberately NOT cleared to
+        # None here. A bounded handshake timeout, not an infinite one, is set
+        # instead -- Peer._recv_loop clears it back to None the moment this
+        # socket's first real chunk of data arrives, so this changes nothing
+        # about the bug the paragraph above describes (still fixed, same as
+        # before) while also making sure a peer we outbound-connected to, who
+        # then never sends anything at all, doesn't tie up one of our scarce
+        # reserved outbound slots (MAX_INBOUND_PEER_CONNECTIONS) forever.
+        sock.settimeout(params.PEER_HANDSHAKE_TIMEOUT_SECONDS)
         with self._peers_lock:
             if len(self.peers) >= params.MAX_PEER_CONNECTIONS:
                 sock.close()
