@@ -15,6 +15,30 @@ pub enum Script {
     /// only JSON *object keys* get sorted at hash time, never list elements,
     /// so re-sorting here would silently change already-published hashes.
     P2ms { m: u32, pubkeys: Vec<String> },
+    /// Security audit finding #2 (2026-12-16) / cross-client parity gap
+    /// (2026-12-17): ported from `sixcoin/transaction.py`'s
+    /// `_p2pkh_hybrid_script`. Like `P2pkh`, but also commits to a specific
+    /// ML-DSA public key's sha256 at output-creation time, closing the gap
+    /// where plain "p2pkh" + require_hybrid_pq only requires *some* valid
+    /// ML-DSA signature, never the address owner's specific one. Before
+    /// this variant existed, a block containing such an output (which
+    /// every real Python node accepts) was rejected outright by every Rust
+    /// node as `TxError::UnknownScriptType("p2pkh_hybrid")` -- a genuine
+    /// Python/Rust consensus split, not merely a missing convenience.
+    P2pkhHybrid { hash160: String, pq_hash: String },
+    /// Security audit finding #4 (2026-12-17) / cross-client parity gap:
+    /// ported from `sixcoin/transaction.py`'s `_p2ms_hybrid_script`. Like
+    /// `P2ms`, but each classical pubkey has its own committed ML-DSA
+    /// pubkey hash, so a signer only counts toward `m` if they reveal the
+    /// exact PQ key their own slot committed to. `pq_hashes` pairs are kept
+    /// in sorted-pubkey order (matching `pubkeys`); which order they're
+    /// serialized in doesn't affect the hash, since they're nested in a
+    /// JSON object that gets key-sorted at hash time same as everything else.
+    P2msHybrid {
+        m: u32,
+        pubkeys: Vec<String>,
+        pq_hashes: Vec<(String, String)>,
+    },
 }
 
 impl Script {
@@ -34,10 +58,38 @@ impl Script {
         Ok(Script::P2ms { m, pubkeys })
     }
 
+    /// `pq_pubkey` is the raw ML-DSA public key, not its hex encoding --
+    /// matches `TxOut.to_hybrid_address`'s Python signature.
+    pub fn p2pkh_hybrid_for_address(address: &str, version_byte: u8, pq_pubkey: &[u8]) -> Result<Self, TxError> {
+        let hash160 = crypto::address_to_hash160(address, version_byte)
+            .map_err(|_| TxError::InvalidAddress(address.to_string()))?;
+        Ok(Script::P2pkhHybrid {
+            hash160: hex::encode(hash160),
+            pq_hash: hex::encode(crypto::sha256(pq_pubkey)),
+        })
+    }
+
+    /// `pairs` is (classical_pubkey_hex, raw_pq_pubkey_bytes) per signer --
+    /// matches `TxOut.to_hybrid_multisig`'s Python signature.
+    pub fn p2ms_hybrid(m: u32, mut pairs: Vec<(String, Vec<u8>)>) -> Result<Self, TxError> {
+        if m < 1 || (m as usize) > pairs.len() {
+            return Err(TxError::InvalidMultisig);
+        }
+        pairs.sort_by(|a, b| a.0.cmp(&b.0));
+        let pubkeys: Vec<String> = pairs.iter().map(|(pk, _)| pk.clone()).collect();
+        let pq_hashes: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(pk, pq_pub)| (pk.clone(), hex::encode(crypto::sha256(pq_pub))))
+            .collect();
+        Ok(Script::P2msHybrid { m, pubkeys, pq_hashes })
+    }
+
     pub fn script_type(&self) -> &'static str {
         match self {
             Script::P2pkh { .. } => "p2pkh",
             Script::P2ms { .. } => "p2ms",
+            Script::P2pkhHybrid { .. } => "p2pkh_hybrid",
+            Script::P2msHybrid { .. } => "p2ms_hybrid",
         }
     }
 
@@ -53,6 +105,28 @@ impl Script {
                 (
                     "pubkeys",
                     Canonical::Arr(pubkeys.iter().cloned().map(Canonical::Str).collect()),
+                ),
+            ]),
+            Script::P2pkhHybrid { hash160, pq_hash } => Canonical::obj(vec![
+                ("type", Canonical::str("p2pkh_hybrid")),
+                ("hash160", Canonical::str(hash160.clone())),
+                ("pq_hash", Canonical::str(pq_hash.clone())),
+            ]),
+            Script::P2msHybrid { m, pubkeys, pq_hashes } => Canonical::obj(vec![
+                ("type", Canonical::str("p2ms_hybrid")),
+                ("m", Canonical::Int(*m as i128)),
+                (
+                    "pubkeys",
+                    Canonical::Arr(pubkeys.iter().cloned().map(Canonical::Str).collect()),
+                ),
+                (
+                    "pq_hashes",
+                    Canonical::Obj(
+                        pq_hashes
+                            .iter()
+                            .map(|(pk, h)| (pk.clone(), Canonical::Str(h.clone())))
+                            .collect(),
+                    ),
                 ),
             ]),
         }
@@ -79,6 +153,43 @@ impl Script {
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(Script::P2ms { m, pubkeys })
             }
+            "p2pkh_hybrid" => Ok(Script::P2pkhHybrid {
+                hash160: v
+                    .get("hash160")
+                    .and_then(|h| h.as_str())
+                    .ok_or(TxError::Malformed)?
+                    .to_string(),
+                pq_hash: v
+                    .get("pq_hash")
+                    .and_then(|h| h.as_str())
+                    .ok_or(TxError::Malformed)?
+                    .to_string(),
+            }),
+            "p2ms_hybrid" => {
+                let m = v.get("m").and_then(|m| m.as_u64()).ok_or(TxError::Malformed)? as u32;
+                let pubkeys = v
+                    .get("pubkeys")
+                    .and_then(|p| p.as_array())
+                    .ok_or(TxError::Malformed)?
+                    .iter()
+                    .map(|p| p.as_str().map(str::to_string).ok_or(TxError::Malformed))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let pq_hashes_obj = v
+                    .get("pq_hashes")
+                    .and_then(|p| p.as_object())
+                    .ok_or(TxError::Malformed)?;
+                let pq_hashes = pubkeys
+                    .iter()
+                    .map(|pk| {
+                        pq_hashes_obj
+                            .get(pk)
+                            .and_then(|h| h.as_str())
+                            .map(|h| (pk.clone(), h.to_string()))
+                            .ok_or(TxError::Malformed)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(Script::P2msHybrid { m, pubkeys, pq_hashes })
+            }
             other => Err(TxError::UnknownScriptType(other.to_string())),
         }
     }
@@ -96,6 +207,21 @@ impl TxOut {
             value,
             script: Script::p2pkh_for_address(address, version_byte)?,
         })
+    }
+
+    pub fn to_multisig(value: u64, m: u32, pubkeys: Vec<String>) -> Result<Self, TxError> {
+        Ok(Self { value, script: Script::p2ms(m, pubkeys)? })
+    }
+
+    pub fn to_hybrid_address(value: u64, address: &str, version_byte: u8, pq_pubkey: &[u8]) -> Result<Self, TxError> {
+        Ok(Self {
+            value,
+            script: Script::p2pkh_hybrid_for_address(address, version_byte, pq_pubkey)?,
+        })
+    }
+
+    pub fn to_hybrid_multisig(value: u64, m: u32, pairs: Vec<(String, Vec<u8>)>) -> Result<Self, TxError> {
+        Ok(Self { value, script: Script::p2ms_hybrid(m, pairs)? })
     }
 
     pub fn to_canonical(&self) -> Canonical {
@@ -268,6 +394,10 @@ pub enum TxValidationError {
     BadPqSignature(usize),
     #[error("input {0}: multisig requires {1} valid distinct signatures, got {2}")]
     InsufficientMultisig(usize, u32, usize),
+    #[error("input {0}: the revealed PQ public key does not match the one this output committed to")]
+    PqKeyMismatch(usize),
+    #[error("input {0}: hybrid multisig requires {1} valid bound signatures, got {2}")]
+    InsufficientHybridMultisig(usize, u32, usize),
     #[error("outputs exceed inputs (would create money)")]
     NegativeFee,
 }
@@ -373,6 +503,51 @@ impl Transaction {
         witness.set("pq_pubkey", Canonical::str(hex::encode(pq_pub)));
         witness.set("pq_sig", Canonical::str(pq_sig));
         Ok(())
+    }
+
+    /// Appends one more signer's entry to the input's "sigs" array. Matches
+    /// `sixcoin/transaction.py`'s `sign_input_multisig`.
+    pub fn sign_input_multisig(&mut self, index: usize, keypair: &crypto::KeyPair) {
+        let digest = self.sighash();
+        let sig = hex::encode(keypair.sign_digest(&digest));
+        let entry = Canonical::obj(vec![
+            ("pubkey", Canonical::str(keypair.pubkey_hex())),
+            ("sig", Canonical::str(sig)),
+        ]);
+        self.push_multisig_sig(index, entry);
+    }
+
+    /// Like [`Self::sign_input_multisig`], but also attaches this signer's
+    /// ML-DSA signature, as a "p2ms_hybrid" output requires. Matches
+    /// `sixcoin/transaction.py`'s `sign_input_multisig_hybrid`.
+    pub fn sign_input_multisig_hybrid(
+        &mut self,
+        index: usize,
+        keypair: &crypto::KeyPair,
+        pq_keypair: (&[u8], &[u8]),
+    ) -> Result<(), TxError> {
+        let digest = self.sighash();
+        let sig = hex::encode(keypair.sign_digest(&digest));
+        let (pq_pub, pq_sec) = pq_keypair;
+        let pq_sig = hex::encode(crypto::pq_sign(pq_sec, &digest).map_err(|_| TxError::Malformed)?);
+        let entry = Canonical::obj(vec![
+            ("pubkey", Canonical::str(keypair.pubkey_hex())),
+            ("sig", Canonical::str(sig)),
+            ("pq_pubkey", Canonical::str(hex::encode(pq_pub))),
+            ("pq_sig", Canonical::str(pq_sig)),
+        ]);
+        self.push_multisig_sig(index, entry);
+        Ok(())
+    }
+
+    fn push_multisig_sig(&mut self, index: usize, entry: Canonical) {
+        let witness = &mut self.inputs[index].witness;
+        let mut sigs = match witness.get("sigs") {
+            Some(Canonical::Arr(items)) => items.clone(),
+            _ => Vec::new(),
+        };
+        sigs.push(entry);
+        witness.set("sigs", Canonical::Arr(sigs));
     }
 
     pub fn to_canonical(&self) -> Canonical {
@@ -514,6 +689,100 @@ impl Transaction {
                 }
                 if (valid_used.len() as u32) < *m {
                     return Err(TxValidationError::InsufficientMultisig(index, *m, valid_used.len()));
+                }
+                Ok(())
+            }
+            Script::P2pkhHybrid { hash160, pq_hash } => {
+                // Security audit finding #2 fix / cross-client parity: same
+                // as P2pkh, but the PQ pubkey revealed here MUST be the one
+                // this output committed to at creation time. Matches
+                // `sixcoin/transaction.py`'s "p2pkh_hybrid" branch exactly.
+                let pubkey_hex = txin
+                    .witness
+                    .get_str("pubkey")
+                    .ok_or(TxValidationError::MissingWitness(index))?;
+                let sig_hex = txin
+                    .witness
+                    .get_str("sig")
+                    .ok_or(TxValidationError::MissingWitness(index))?;
+                let pubkey = hex::decode(pubkey_hex).map_err(|_| TxValidationError::MissingWitness(index))?;
+                if &hex::encode(crypto::hash160(&pubkey)) != hash160 {
+                    return Err(TxValidationError::PubkeyMismatch(index));
+                }
+                let sig = hex::decode(sig_hex).map_err(|_| TxValidationError::BadSignature(index))?;
+                if !crypto::ecdsa_verify(&pubkey, &digest, &sig) {
+                    return Err(TxValidationError::BadSignature(index));
+                }
+                let pq_pub_hex = txin.witness.get_str("pq_pubkey");
+                let pq_sig_hex = txin.witness.get_str("pq_sig");
+                let (Some(pq_pub_hex), Some(pq_sig_hex)) = (pq_pub_hex, pq_sig_hex) else {
+                    return Err(TxValidationError::MissingPqSignature(index));
+                };
+                let pq_pub = hex::decode(pq_pub_hex).map_err(|_| TxValidationError::MissingPqSignature(index))?;
+                if &hex::encode(crypto::sha256(&pq_pub)) != pq_hash {
+                    return Err(TxValidationError::PqKeyMismatch(index));
+                }
+                let pq_sig = hex::decode(pq_sig_hex).map_err(|_| TxValidationError::BadPqSignature(index))?;
+                if !crypto::pq_verify(&pq_pub, &digest, &pq_sig) {
+                    return Err(TxValidationError::BadPqSignature(index));
+                }
+                Ok(())
+            }
+            Script::P2msHybrid { m, pubkeys, pq_hashes } => {
+                // Security audit finding #4 fix / cross-client parity: every
+                // signer counted toward `m` must reveal the exact PQ key
+                // their own slot committed to, not merely attach *some*
+                // valid ML-DSA signature. Matches `sixcoin/transaction.py`'s
+                // "p2ms_hybrid" branch exactly.
+                let sigs = txin
+                    .witness
+                    .get("sigs")
+                    .and_then(|v| match v {
+                        Canonical::Arr(items) => Some(items),
+                        _ => None,
+                    })
+                    .cloned()
+                    .unwrap_or_default();
+                let allowed: std::collections::HashSet<&str> = pubkeys.iter().map(String::as_str).collect();
+                let pq_hash_for: std::collections::HashMap<&str, &str> =
+                    pq_hashes.iter().map(|(pk, h)| (pk.as_str(), h.as_str())).collect();
+                let mut valid_used: std::collections::HashSet<String> = std::collections::HashSet::new();
+                for entry in &sigs {
+                    let (Some(pk_hex), Some(sig_hex), Some(pq_pub_hex), Some(pq_sig_hex)) = (
+                        entry.get("pubkey").and_then(Canonical::as_str),
+                        entry.get("sig").and_then(Canonical::as_str),
+                        entry.get("pq_pubkey").and_then(Canonical::as_str),
+                        entry.get("pq_sig").and_then(Canonical::as_str),
+                    ) else {
+                        continue;
+                    };
+                    if !allowed.contains(pk_hex) {
+                        continue;
+                    }
+                    let Some(expected_pq_hash) = pq_hash_for.get(pk_hex) else {
+                        continue;
+                    };
+                    let (Ok(pk), Ok(sig), Ok(pq_pub), Ok(pq_sig)) = (
+                        hex::decode(pk_hex),
+                        hex::decode(sig_hex),
+                        hex::decode(pq_pub_hex),
+                        hex::decode(pq_sig_hex),
+                    ) else {
+                        continue;
+                    };
+                    if &hex::encode(crypto::sha256(&pq_pub)) != *expected_pq_hash {
+                        continue; // revealed PQ key doesn't match this signer's commitment
+                    }
+                    if !crypto::ecdsa_verify(&pk, &digest, &sig) {
+                        continue;
+                    }
+                    if !crypto::pq_verify(&pq_pub, &digest, &pq_sig) {
+                        continue;
+                    }
+                    valid_used.insert(pk_hex.to_string());
+                }
+                if (valid_used.len() as u32) < *m {
+                    return Err(TxValidationError::InsufficientHybridMultisig(index, *m, valid_used.len()));
                 }
                 Ok(())
             }

@@ -382,6 +382,119 @@ def test_finding5_web_wallet_address_cannot_send_against_a_hybrid_enforcing_node
     verify_transaction(fixed_tx, _lookup, require_hybrid_pq=True)  # must not raise
 
 
+def test_finding6_non_coinbase_output_value_rejects_bool_and_float_like_rust_already_does():
+    """Finding #6 (CONFIRMED, fixed): verify_transaction's non-coinbase
+    output-value check used to be just "o.value <= 0", unlike finding #1's
+    fix to the COINBASE path, which explicitly excludes bool (a subclass of
+    int in Python) and non-int types. Rust's TxOut::from_json already
+    rejects a bool/float "value" field at parse time (serde_json's
+    as_u64() returns None for anything that isn't a non-negative integer
+    literal) -- so this was a genuine Python/Rust acceptance asymmetry: a
+    Python node could accept an output whose value is a float, permanently
+    breaking the "every amount is a plain integer" invariant the rest of
+    the codebase assumes.
+    """
+    from sixcoin.transaction import TxValidationError, verify_transaction
+
+    owner = crypto.KeyPair.generate()
+    hash160_hex = crypto.address_to_hash160(owner.address).hex()
+    spent_out = TxOut.to_address(100, owner.address)
+
+    def _lookup(txid, idx):
+        return spent_out if (txid, idx) == ("aa" * 32, 0) else None
+
+    for bad_value in (True, 5.5, 0, -1, "10"):
+        tx = Transaction(
+            inputs=[TxIn(prev_txid="aa" * 32, prev_index=0, witness={})],
+            outputs=[TxOut(value=bad_value, script={"type": "p2pkh", "hash160": hash160_hex})],
+        )
+        tx.sign_input_p2pkh(0, owner)
+        try:
+            verify_transaction(tx, _lookup, require_hybrid_pq=False)
+            raised = False
+        except TxValidationError:
+            raised = True
+        assert raised, f"output value {bad_value!r} ({type(bad_value).__name__}) must be rejected"
+
+    # Sanity: a plain positive int of the same magnitude as True (1) is
+    # legitimately accepted -- this isn't banning small amounts.
+    legit = Transaction(
+        inputs=[TxIn(prev_txid="aa" * 32, prev_index=0, witness={})],
+        outputs=[TxOut(value=1, script={"type": "p2pkh", "hash160": hash160_hex})],
+    )
+    legit.sign_input_p2pkh(0, owner)
+    verify_transaction(legit, _lookup, require_hybrid_pq=False)  # must not raise
+
+
+def test_finding7_persist_chain_holds_the_lock_for_the_full_write_not_just_the_snapshot():
+    """Finding #7 (CONFIRMED, fixed): Node._persist_chain() used to snapshot
+    the active chain under self.lock, then release the lock BEFORE doing
+    the actual write+rename to disk. _persist_chain() is called from
+    multiple threads that can legitimately race each other in real
+    operation -- a P2P-received block via _try_accept_block, and the local
+    miner's own accepted block via mine_blocks. Two concurrent calls both
+    write to the exact same fixed ".tmp" path with no lock held during that
+    write, so one call's write could be clobbered mid-flight by the other's,
+    or -- even without byte-level corruption -- whichever call's
+    os.replace() happens to run last wins, with no guarantee that's the
+    call holding the newer chain state. Either way, a crash/restart could
+    load a chain store that silently regressed to an earlier height than
+    what this node had actually already accepted (and likely already
+    broadcast to peers).
+
+    Proven structurally rather than by racing real timing: while one call
+    is inside its write phase (mocked to pause there), a second thread's
+    non-blocking attempt to acquire the SAME node's lock must fail --
+    i.e. the full snapshot+write+rename is one atomic critical section now,
+    not two separate ones with a gap between them.
+    """
+    import tempfile
+    import threading
+    from pathlib import Path as _Path
+    from unittest import mock
+
+    from sixcoin.block import genesis_block
+    from sixcoin.node import Node
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    g = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+
+    with tempfile.TemporaryDirectory() as d:
+        store = str(_Path(d) / "chain.json")
+        node = Node("127.0.0.1", 0, g, chain_store=store)  # P2P socket is never bound: start() is never called
+
+        entered_write = threading.Event()
+        release_write = threading.Event()
+        real_write_text = _Path.write_text
+
+        def slow_write_text(self_path, *a, **kw):
+            if self_path.name.endswith(".tmp"):
+                entered_write.set()
+                release_write.wait(timeout=5)
+            return real_write_text(self_path, *a, **kw)
+
+        with mock.patch.object(_Path, "write_text", slow_write_text):
+            t = threading.Thread(target=node._persist_chain)
+            t.start()
+            try:
+                assert entered_write.wait(timeout=5), "the write phase must actually start"
+                acquired = node.lock.acquire(blocking=False)
+                try:
+                    assert not acquired, (
+                        "the lock must still be held during the write+rename, not just the snapshot -- "
+                        "otherwise a second concurrent _persist_chain() call could race this one"
+                    )
+                finally:
+                    if acquired:
+                        node.lock.release()
+            finally:
+                release_write.set()
+                t.join(timeout=5)
+
+        assert _Path(store).exists(), "the write must still complete normally once unblocked"
+
+
 def test_legitimate_zero_value_coinbase_still_accepted():
     """Guards against an overcorrection: a coinbase may always legitimately
     claim less than the maximum allowed, including exactly 0 -- which is

@@ -103,14 +103,30 @@ class Node:
         return loaded
 
     def _persist_chain(self) -> None:
+        """Security audit finding #7 (2026-12-17): this used to snapshot the
+        chain under self.lock, then release it BEFORE doing the actual
+        write+rename to disk. _persist_chain() is called from multiple
+        threads that can race each other (a P2P-received block via
+        _try_accept_block, and the local miner's own accepted block via
+        mine_blocks, can each trigger a persist at nearly the same moment).
+        Since both write to the exact same fixed ".tmp" path, two concurrent
+        calls could interleave their writes to that shared temp file, or --
+        even without corrupting the temp file's bytes -- whichever call's
+        os.replace() happens to run last wins, with no guarantee that call
+        is the one holding the newer chain state. Either way, the file that
+        ends up on disk after a crash/restart is not reliably the latest one
+        this node had actually accepted, which could force extra P2P resync
+        on restart (self.lock is an RLock, so holding it across the full
+        snapshot+write+rename here is safe to call from anywhere this method
+        was already called from, with or without the lock already held)."""
         if not self.chain_store:
             return
         with self.lock:
             blocks = [self.chain.get_block(h).to_dict() for h in self.chain.active_chain]
-        path = Path(self.chain_store)
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps({"blocks": blocks}))
-        tmp.replace(path)
+            path = Path(self.chain_store)
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(json.dumps({"blocks": blocks}))
+            tmp.replace(path)
 
     # -- P2P handlers -----------------------------------------------------
     def _on_peer_connected(self, peer: Peer) -> None:

@@ -380,8 +380,21 @@ def verify_transaction(
         raise TxValidationError("wrong network magic")
     if tx.serialized_size() > params.MAX_TX_SIZE_BYTES:
         raise TxValidationError("transaction too large")
-    if any(o.value <= 0 for o in tx.outputs):
-        raise TxValidationError("output value must be positive")
+    # Security audit finding #6 (2026-12-17): the original check here was
+    # just "o.value <= 0", which happily accepts a bool (True passes as a
+    # harmless 1, but the type confusion is still real) or a float -- unlike
+    # the coinbase-output check finding #1 added, which explicitly excludes
+    # both. Rust's TxOut::from_json already rejects these at parse time
+    # (serde_json's as_u64() returns None for anything that isn't a
+    # non-negative integer literal), so this was a real Python/Rust
+    # acceptance asymmetry, not merely cosmetic: a Python node could accept
+    # into its UTXO set an output whose value is a float, which then
+    # permanently breaks the "every amount is a plain integer" invariant the
+    # rest of the codebase (balances, change calculation, display) assumes.
+    # See tests/test_security_audit.py for the regression test.
+    for o in tx.outputs:
+        if isinstance(o.value, bool) or not isinstance(o.value, int) or o.value <= 0:
+            raise TxValidationError("output value must be a positive, non-bool integer")
 
     seen_outpoints = set()
     total_in = 0

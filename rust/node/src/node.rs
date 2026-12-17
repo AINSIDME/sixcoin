@@ -236,17 +236,31 @@ impl Node {
         Ok(loaded)
     }
 
+    /// Security audit finding #7 (2026-12-17) / Rust parity: this used to
+    /// take the snapshot under `self.state`'s lock, then drop the guard
+    /// BEFORE doing the actual write+rename to disk. `persist_chain` is
+    /// called from multiple threads that can legitimately race each other
+    /// (a P2P-received block via `try_accept_block`, and the local miner's
+    /// own accepted block via `mine_blocks`). Two concurrent calls both
+    /// write to the exact same fixed ".tmp" path with no lock held during
+    /// that write, so one call's write could be clobbered mid-flight by the
+    /// other's, or an older snapshot's `fs::rename` could simply run after
+    /// a newer one's, silently regressing the on-disk chain store. Fixed by
+    /// holding the lock across the full snapshot+write+rename -- both call
+    /// sites already release `state`'s guard before calling this, so
+    /// there's no re-entrant-deadlock risk (`std::sync::Mutex` isn't
+    /// reentrant). See `sixcoin/node.py`'s identical fix and
+    /// `tests/test_security_audit.py::test_finding7_...` for the Python
+    /// regression test this mirrors.
     fn persist_chain(&self) -> std::io::Result<()> {
         let Some(path) = &self.chain_store else { return Ok(()) };
-        let blocks_json: Vec<serde_json::Value> = {
-            let state = self.state.lock().unwrap();
-            state
-                .chain
-                .active_chain
-                .iter()
-                .map(|h| block_to_json(state.chain.get_block(h).expect("active chain hash always resolves")))
-                .collect()
-        };
+        let state = self.state.lock().unwrap();
+        let blocks_json: Vec<serde_json::Value> = state
+            .chain
+            .active_chain
+            .iter()
+            .map(|h| block_to_json(state.chain.get_block(h).expect("active chain hash always resolves")))
+            .collect();
         let payload = serde_json::json!({ "blocks": blocks_json });
         let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
         tmp_name.push(".tmp");
