@@ -227,9 +227,52 @@ html[dir="rtl"] :is(pre, code, .hash, .command, input, textarea, .metric b) {
   unicode-bidi: isolate;
 }
 html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
+
+.connect-card { max-width: 640px; margin-inline: auto; }
+.local-dashboard .hero { padding-block: 40px 26px; position: relative; }
+.local-dashboard .hero h1 { font-size: clamp(2.35rem, 6.1vw, 5rem); }
+.local-dashboard .hero p:not(.eyebrow) { font-size: 1rem; }
+.local-dashboard .dashboard-caption {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+}
+.local-dashboard .node-badge {
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 12px; background: #102033; color: var(--fg); font-size: .8rem;
+}
+.local-dashboard .node-badge::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: #f0c483;
+}
+.local-dashboard .node-badge[data-state="connected"]::before,
+.local-dashboard .node-badge[data-state="ready"]::before { background: var(--mint); }
+.local-dashboard .node-badge[data-state="mining"]::before { background: #9dbdff; }
+.local-dashboard .node-badge[data-state="error"]::before { background: var(--danger); }
+.local-dashboard #node-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 18px; }
+.local-dashboard #node-metrics .metric {
+  display: flex; flex-direction: column-reverse; justify-content: start; gap: 7px;
+  padding: 16px 18px; border-block-start: 2px solid #43778c;
+}
+.local-dashboard #node-metrics .metric span { margin: 0; }
+.local-dashboard .dashboard-grid {
+  display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 18px;
+  align-items: start;
+}
+.local-dashboard .connect-card { width: 100%; max-width: none; margin: 0; }
+.local-dashboard .connect-card, .local-dashboard #mining-controls { min-height: 0; }
+.local-dashboard .connect-card #connect-wallet { justify-self: start; }
+.local-dashboard .mine-card { border-block-start: 1px solid var(--line); }
+.local-dashboard .mine-card .actions { gap: 8px; }
+.local-dashboard .mine-card table { width: 100%; table-layout: fixed; }
+.local-dashboard .mine-card :is(td, th) { overflow-wrap: anywhere; }
+.local-dashboard .mine-card .rust-toggle { justify-self: start; }
+.local-dashboard #mining-status, .local-dashboard #node-status { margin: 0; }
+.local-dashboard .mining-advanced { margin-top: 20px; }
+@media (max-width: 850px) {
+  .local-dashboard .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .local-dashboard #node-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
 <header><nav class="wrap" aria-label="Principal"><a class="brand" href="index.html"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a class="nav-cta" href="wallet.html">Crear wallet</a><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
-<main class="wrap" id="contenido"><div class="hero single"><p class="eyebrow" id="network-label">Minería · Mainnet</p><h1>Conectar y <em>minar.</em></h1><p id="mining-intro">Prepará tu nodo y usá tu dirección pública SIXC para recibir las recompensas cuando mines un bloque válido.</p><div class="actions" id="public-mining-actions" hidden><a class="button primary" href="#guia-mineria">Empezar a minar ↓</a><a class="button" href="#consultar">Consultar saldo</a></div></div>
+<main class="wrap" id="contenido"><div class="hero single"><div class="dashboard-caption"><p class="eyebrow" id="network-label">Minería · Mainnet</p><span class="node-badge" id="node-badge" role="status" hidden>Conectando con el nodo…</span></div><h1 id="mining-title">Conectar y <em>minar.</em></h1><p id="mining-intro">Prepará tu nodo y usá tu dirección pública SIXC para recibir las recompensas cuando mines un bloque válido.</p><div class="actions" id="public-mining-actions" hidden><a class="button primary" href="#guia-mineria">Empezar a minar ↓</a><a class="button" href="#consultar">Consultar saldo</a></div></div>
 
 <section class="quick-start" id="guia-mineria" aria-labelledby="guia-titulo" hidden>
   <div class="between">
@@ -270,14 +313,16 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
     </li>
   </ol>
 </section>
-<article class="panel wallet-form connect-card" id="consultar" style="max-width:640px;margin-inline:auto"><h2>Consultar saldo</h2><p class="muted" id="node-help">Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.</p>
+<div class="dashboard-grid" id="dashboard-grid">
+<article class="panel wallet-form connect-card" id="consultar"><h2 id="connection-title">Consultar saldo</h2><p class="muted" id="node-help">Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.</p>
   <div class="fields"><label for="public-address">Dirección pública SIXC</label><input id="public-address" placeholder="Pegá tu dirección pública" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="45"><small>Si llegaste desde <a href="wallet.html">Crear wallet</a>, ya completamos este campo.</small></div>
   <div id="peer-form" class="wallet-form" hidden><div class="fields"><label for="peer">Dirección de un nodo activo</label><input id="peer" placeholder="host:19901" autocomplete="off" spellcheck="false"></div><button id="connect-peer" type="button">Conectar peer</button><small>El panel ya intenta conectarse solo al nodo semilla público (<code>35.253.143.175:19901</code>). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los <a href="https://github.com/AINSIDME/sixcoin/issues">issues del repositorio</a>.</small></div>
   <button id="connect-wallet" type="button" hidden disabled>Consultar saldo</button>
   <p class="status" id="node-status" role="status"></p>
   <div class="numbers" id="node-metrics" aria-label="Saldo y estado de la red" hidden><div class="metric"><b id="balance">—</b><span>Saldo total</span></div><div class="metric"><b id="spendable">—</b><span>Disponible para gastar</span></div><div class="metric"><b id="height">—</b><span>Altura local</span></div><div class="metric"><b id="peers">—</b><span>Pares activos</span></div></div>
   <p class="status" id="block-feed" role="status"></p>
-  <div class="mine-card" id="mining-controls" hidden><h2>Minería</h2><label class="rust-toggle" title="Minar con el nodo Rust (más rápido, ~6x; necesita tenerlo corriendo aparte en 127.0.0.1:19912)"><input type="checkbox" id="use-rust"><span class="track"><span class="knob"></span></span><span class="lbl">Rust</span></label><div class="actions left"><button id="mine" class="primary" type="button" disabled>Minar un bloque</button><button id="continuous" type="button" disabled>Minería continua</button><button id="stop" type="button" disabled>Parar al terminar el intento</button></div>
+  </article>
+<section class="panel mine-card" id="mining-controls" hidden><h2>Minería</h2><label class="rust-toggle" title="Minar con el nodo Rust (más rápido, ~6x; necesita tenerlo corriendo aparte en 127.0.0.1:19912)"><input type="checkbox" id="use-rust"><span class="track"><span class="knob"></span></span><span class="lbl">Rust</span></label><div class="actions left"><button id="mine" class="primary" type="button" disabled>Minar un bloque</button><button id="continuous" type="button" disabled>Minería continua</button><button id="stop" type="button" disabled>Parar al terminar el intento</button></div>
   <p class="status" id="mining-status" role="status">Primero conectá tu wallet y esperá al menos un peer en mainnet.</p>
   <table class="mining-table" id="mining-table" hidden><tbody>
     <tr><th>Actualizado</th><td id="md-tick">—</td></tr>
@@ -290,8 +335,8 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
     <tr><th>Altura ganada desde que arrancaste</th><td id="md-grown">—</td></tr>
     <tr><th>Pares activos</th><td id="md-peers">—</td></tr>
   </tbody></table>
-  <p class="mono" id="mining-detail" style="font-size:.78rem;color:var(--muted)" role="status"></p><small>El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.</small></div>
-</article>
+  <p class="mono" id="mining-detail" style="font-size:.78rem;color:var(--muted)" role="status"></p><small>El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.</small></section>
+</div>
 <details class="mining-advanced"><summary>Opciones avanzadas</summary><article class="panel"><h3>Minería desde la terminal</h3><p class="muted small">Para un nodo separado cuyo RPC ya esté disponible en <code>127.0.0.1:19902</code>. Este comando mina un bloque y usa tu dirección pública.</p><div class="copyline"><pre class="command" id="mine-command">.\.venv\Scripts\python.exe -m sixcoin.cli wallet-mine --rpc http://127.0.0.1:19902 --address TU_DIRECCION --blocks 1</pre><button type="button" data-copy="mine-command">Copiar</button></div><details><summary>Cifrar el archivo de wallet en PowerShell</summary><p>Guardá el JSON como <code>mi_wallet.json</code>. El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.</p><div class="copyline"><pre class="command" id="encrypt">$env:SIXCOIN_WALLET_PASSPHRASE = Read-Host "Contraseña nueva" -MaskInput
 try {
     .\.venv\Scripts\python.exe -m sixcoin.cli wallet-encrypt --wallet mi_wallet.json --passphrase-env SIXCOIN_WALLET_PASSPHRASE --no-backup
@@ -394,7 +439,9 @@ byId('mine-command').textContent = platforms[defaultPlatform].python +
 <script type="module">
 const baseMining = byId('mine-command').textContent;
 const isLocal = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+const inEnglish = () => document.documentElement.lang === 'en';
 let config, address = '', linked = false, snapshot, mining = false, stopRequested = false;
+let miningResult = null;
 const endpoint = (path) => new URL('api/' + path, location.href);
 const localPanel = 'http://127.0.0.1:18091/mine.html';
 const PUBLIC_API = 'https://35-253-143-175.sslip.io';
@@ -437,8 +484,10 @@ function noteHeight(newHeight) {
 function renderNode() {
   byId('height').textContent = snapshot?.tip_height ?? '—';
   if (lastHeightAt !== undefined) {
-    byId('block-feed').textContent = 'Último bloque nuevo visto: altura '+lastHeight+', hace '+formatElapsed(Date.now()-lastHeightAt)
-      +' (de cualquier minero: tu click, otra pestaña, o un script de fondo como continuous_mine.py).';
+    const age = formatElapsed(Date.now() - lastHeightAt);
+    byId('block-feed').textContent = inEnglish()
+      ? 'Latest block seen: height ' + lastHeight + ', ' + age + ' ago.'
+      : 'Último bloque nuevo visto: altura ' + lastHeight + ', hace ' + age + '.';
   }
   byId('peers').textContent = snapshot?.peers ?? '—';
   byId('balance').textContent = linked ? units(snapshot?.balance) : '—';
@@ -451,6 +500,19 @@ function renderNode() {
   byId('continuous').disabled = !ready;
   byId('stop').disabled = !mining || stopRequested;
   byId('public-address').disabled = mining;
+  if (config) {
+    const badge = byId('node-badge');
+    const state = mining || alreadyMiningElsewhere ? 'mining' : ready ? 'ready'
+      : config.demo ? 'demo' : snapshot?.peers ? 'connected' : snapshot ? 'offline' : 'error';
+    const labels = {
+      mining: 'Minería en curso', ready: 'Listo para minar', demo: 'Demostración local',
+      connected: 'Nodo conectado', offline: 'Sin pares activos', error: 'Nodo no disponible',
+    };
+    if (badge.dataset.state !== state) {
+      badge.dataset.state = state;
+      badge.textContent = labels[state];
+    }
+  }
   if (snapshot) {
     const node = snapshot.demo ? 'Demo local' : 'Nodo mainnet';
     const connection = snapshot.demo ? 'sin moneda oficial' : snapshot.peers ? 'Peer conectado. Verificá la altura antes de usar el saldo.' : 'Sin peers activos. El saldo refleja solo la cadena local.';
@@ -462,15 +524,18 @@ function renderNode() {
       showDetailTable();
       const elapsedMs = snapshot.mining_elapsed_ms ?? 0;
       const rate = elapsedMs > 0 ? snapshot.mining_hashes / (elapsedMs / 1000) : 0;
-      byId('md-tick').textContent = new Date().toLocaleTimeString('es');
+      byId('md-tick').textContent = new Date().toLocaleTimeString(document.documentElement.lang);
       byId('md-round').textContent = 'en curso (otro origen)';
       byId('md-elapsed').textContent = formatElapsed(elapsedMs);
       byId('md-hashes').textContent = formatHashes(snapshot.mining_hashes);
-      byId('md-rate').textContent = '~'+formatHashes(rate)+'/s (nodo Rust)';
+      byId('md-rate').textContent = '~' + formatHashes(rate) + '/s (' + (inEnglish() ? 'Rust node' : 'nodo Rust') + ')';
       byId('md-cap').textContent = formatHashes(RUST_ATTEMPT_CAP);
       byId('md-session').textContent = '—';
       byId('md-grown').textContent = '—';
       byId('md-peers').textContent = String(snapshot?.peers ?? 0);
+    } else if (miningResult && !snapshot?.mining_active) {
+      showDetailText(miningResult.detail);
+      say('mining-status', miningResult.summary, miningResult.error);
     } else {
       showDetailText('');
       say('mining-status', snapshot?.mining_active
@@ -505,6 +570,7 @@ async function refresh() {
 }
 byId('public-address').addEventListener('input', () => {
   linked = false;
+  miningResult = null;
   say('launch-status','');
   const value = enteredAddress();
   byId('mine-command').textContent = looksLikeAddress(value) ? baseMining.replace('TU_DIRECCION', value) : baseMining;
@@ -520,7 +586,7 @@ byId('open-local-panel').addEventListener('click', (event) => {
   }
   say('launch-status','Abriendo el panel local. Si tu navegador dice que no pudo conectarse, iniciá el panel desde la guía.');
   const url = new URL(localPanel);
-  if (document.documentElement.lang === 'he') url.searchParams.set('lang', 'he');
+  url.searchParams.set('lang', document.documentElement.lang === 'he' ? 'he' : 'en');
   if (value) url.hash = 'address=' + encodeURIComponent(value);
   event.currentTarget.href = url.href;
 });
@@ -567,6 +633,7 @@ function showDetailText(text) {
 async function mine(continuous) {
   if (!linked || !snapshot?.can_mine || mining) return;
   stopRequested = false;
+  miningResult = null;
   mining = true;
   renderNode();
   let mined = 0;
@@ -584,7 +651,10 @@ async function mine(continuous) {
     do {
       round += 1;
       const roundStart = Date.now();
-      say('mining-status','Minando con el nodo '+(useRust ? 'Rust' : 'local')+'… Bloques encontrados en esta sesión: '+ mined);
+      const engineName = useRust ? 'Rust' : 'Python';
+      say('mining-status', inEnglish()
+        ? 'Mining with ' + engineName + '… Blocks found this session: ' + mined
+        : 'Minando con ' + engineName + '… Bloques encontrados en esta sesión: ' + mined);
       clearInterval(ticker);
       showDetailTable();
       ticker = setInterval(() => {
@@ -593,14 +663,14 @@ async function mine(continuous) {
         const estHashes = (elapsedMs/1000) * hashrateEstimate;
         const grown = snapshot?.tip_height !== undefined && heightAtStart !== undefined
           ? snapshot.tip_height - heightAtStart : 0;
-        byId('md-tick').textContent = new Date().toLocaleTimeString('es');
+        byId('md-tick').textContent = new Date().toLocaleTimeString(document.documentElement.lang);
         byId('md-round').textContent = String(round);
         byId('md-elapsed').textContent = formatElapsed(elapsedMs);
         byId('md-hashes').textContent = '~'+formatHashes(estHashes);
-        byId('md-rate').textContent = '~'+formatHashes(hashrateEstimate)+'/s (~'+perMinuteEstimate+'/min, '+(useRust ? 'nodo Rust' : 'nodo Python')+')';
+        byId('md-rate').textContent = '~' + formatHashes(hashrateEstimate) + '/s (~' + perMinuteEstimate + '/min, ' + engineName + ')';
         byId('md-cap').textContent = formatHashes(attemptCap);
         byId('md-session').textContent = formatElapsed(sessionMs);
-        byId('md-grown').textContent = '+'+grown+' (de otros mineros o el tuyo)';
+        byId('md-grown').textContent = '+' + grown;
         byId('md-peers').textContent = String(snapshot?.peers ?? 0);
       }, 300);
       let result;
@@ -621,11 +691,25 @@ async function mine(continuous) {
       mined += result.mined.length;
       await refresh();
     } while (!stopRequested && snapshot.can_mine && (continuous || mined === 0));
-    say('mining-status','Bloques encontrados: '+mined+'. Altura local: '+snapshot.tip_height+'.');
-    showDetailText(mined > 0
-      ? ('Último bloque encontrado en el intento '+round+', tras '+formatElapsed(Date.now()-sessionStart)+' de minería en esta sesión.')
-      : ('Sin bloques encontrados tras '+round+' intento(s) y '+formatElapsed(Date.now()-sessionStart)+'.'));
-  } catch (error) { say('mining-status',error.message,true); }
+    const duration = formatElapsed(Date.now() - sessionStart);
+    if (inEnglish()) {
+      miningResult = {
+        summary: 'Blocks found: ' + mined + '. Local height: ' + snapshot.tip_height + '.',
+        detail: mined > 0
+          ? 'Latest block found on attempt ' + round + ' after ' + duration + ' of mining.'
+          : 'No block found after ' + round + ' attempt(s) and ' + duration + '.',
+      };
+    } else {
+      miningResult = {
+        summary: 'Bloques encontrados: ' + mined + '. Altura local: ' + snapshot.tip_height + '.',
+        detail: mined > 0
+          ? 'Último bloque encontrado en el intento ' + round + ', tras ' + duration + ' de minería.'
+          : 'Sin bloques encontrados tras ' + round + ' intento(s) y ' + duration + '.',
+      };
+    }
+  } catch (error) {
+    miningResult = {summary: error.message, detail: '', error: true};
+  }
   finally { clearInterval(ticker); clearInterval(statusPoller); byId('use-rust').disabled = false; mining = false; renderNode(); }
 }
 byId('mine').addEventListener('click', () => mine(false));
@@ -651,11 +735,19 @@ async function init() {
       const received = await api('config');
       if (received.app === 'sixcoin-web' && Number.isInteger(received.version)) {
         config = received;
-        byId('node-metrics').hidden = false;
+        document.body.classList.add('local-dashboard');
+        byId('mining-title').textContent = 'Panel de minería';
+        byId('connection-title').textContent = 'Wallet y conexión';
+        const metrics = byId('node-metrics');
+        byId('dashboard-grid').before(metrics);
+        metrics.hidden = false;
+        byId('node-badge').hidden = false;
         byId('mining-controls').hidden = false;
         byId('connect-wallet').hidden = false;
         byId('mining-intro').textContent = 'Pegá tu dirección pública, consultá el saldo y usá los controles de minería del nodo local.';
         byId('network-label').textContent = config.demo ? 'Demo local' : 'Mainnet / Panel local';
+        const about = document.querySelector('nav a[href="acerca.html"]');
+        if (about) about.href = 'https://sixc.org/acerca.html';
         if (config.demo) say('mining-status','Consultá una dirección de prueba para activar la minería de demo.');
         byId('node-help').textContent = config.demo
           ? 'Este nodo usa una cadena de demostración aislada.'
@@ -688,7 +780,16 @@ init();
 </script>
 <script>
 const hebrewTitle = "SixC Coin · התחברות וכרייה";
-const translations = Object.assign(Object.create(null), {
+const hebrewTranslations = Object.assign(Object.create(null), {
+  "Panel de minería": "לוח כרייה",
+  "Wallet y conexión": "ארנק וחיבור",
+  "Conectando con el nodo…": "מתחבר לצומת…",
+  "Nodo conectado": "הצומת מחובר",
+  "Sin pares activos": "אין חיבורי עמיתים",
+  "Listo para minar": "מוכן לכרייה",
+  "Minería en curso": "כרייה מתבצעת",
+  "Demostración local": "הדגמה מקומית",
+  "Nodo no disponible": "הצומת אינו זמין",
   "Nodo mainnet": "צומת ברשת הראשית",
   "sin moneda oficial": "ללא מטבע רשמי",
   "wallet conectada": "הארנק מחובר",
@@ -796,34 +897,165 @@ const translations = Object.assign(Object.create(null), {
   "No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.": "לא ניתן להתחבר לצומת האתחול הציבורי. נסו שוב בעוד רגע."
 });
 
+const englishTranslations = Object.assign(Object.create(null), {
+  "Wallet conectada. Lista para minar.": "Wallet connected. Ready to mine.",
+  "Wallet conectada, pero todavía no hay peers para minar.": "Wallet connected. Waiting for peers before mining.",
+  "Esperando a que termine un intento anterior (de esta misma pestaña, otra, u otro minero como continuous_mine.py) antes de seguir…": "Waiting for the current mining attempt to finish…",
+  "El nodo semilla no respondió correctamente.": "The seed node returned an unexpected response.",
+  "Ir al contenido": "Skip to content",
+  "Principal": "Main navigation",
+  "Acerca de": "About",
+  "Instalar el nodo": "Install the node",
+  "Crear wallet": "Create wallet",
+  "Seguridad": "Security",
+  "Actualizaciones": "Updates",
+  "Elegir idioma": "Language",
+  "Sistema operativo": "Operating system",
+  "Minería · Mainnet": "Mining · Mainnet",
+  "Conectar y": "Connect and",
+  "minar.": "mine.",
+  "Panel de minería": "Mining dashboard",
+  "Panel local SIXC": "SIXC local node",
+  "Conectando con el nodo…": "Connecting to node…",
+  "Nodo conectado": "Node connected",
+  "Sin pares activos": "No active peers",
+  "Listo para minar": "Ready to mine",
+  "Minería en curso": "Mining in progress",
+  "Demostración local": "Local demo",
+  "Nodo no disponible": "Node unavailable",
+  "Prepará tu nodo y usá tu dirección pública SIXC para recibir las recompensas cuando mines un bloque válido.": "Set up your node and use your public SIXC address to receive rewards when you mine a valid block.",
+  "Empezar a minar ↓": "Start mining ↓",
+  "Consultar saldo": "Check balance",
+  "Tu primera sesión de minería": "Your first mining session",
+  "Necesitás una computadora con Git y Python 3.12 o posterior. El nodo usa la CPU de tu equipo.": "Use a computer with Git and Python 3.12 or later. The node uses your computer’s CPU.",
+  "Prepará tu dirección pública": "Get your public address",
+  "Si ya tenés una dirección SIXC, podés usarla para recibir las recompensas. Si creás una wallet, guardá el respaldo en un lugar privado.": "If you already have a SIXC address, use it for rewards. If you create a wallet, keep its backup private.",
+  "Crear una wallet SIXC →": "Create a SIXC wallet →",
+  "Instalá e iniciá el nodo": "Install and start the node",
+  "Copiar instalación": "Copy setup command",
+  "Ya tengo el nodo instalado": "My node is already installed",
+  "Desde la carpeta": "From the",
+  ", ejecutá solo este comando.": " folder, run only this command.",
+  "Copiar inicio": "Copy start command",
+  "Abrí el panel y empezá a minar": "Open the dashboard and start mining",
+  "En el panel local, pegá tu dirección pública y pulsá": "In the local dashboard, paste your public address and choose",
+  ". Esperá que el nodo se sincronice y muestre al menos un par activo. Luego pulsá": ". Wait for the node to sync and show at least one active peer. Then choose",
+  "Abrir mi panel de minería ↗": "Open my mining dashboard ↗",
+  "Si el panel no abre, revisá que el comando del paso 2 siga ejecutándose en la terminal.": "If the dashboard doesn’t open, check that the command in step 2 is still running.",
+  "Wallet y conexión": "Wallet and connection",
+  "Usá una dirección pública para consultar el saldo y recibir recompensas. Para consultar el saldo alcanza con la dirección pública.": "Use a public address to check the balance and receive rewards.",
+  "Dirección pública SIXC": "Public SIXC address",
+  "Pegá tu dirección pública": "Paste your public address",
+  "Si llegaste desde": "If you came from",
+  ", ya completamos este campo.": ", this field is already filled in.",
+  "Dirección de un nodo activo": "Address of an active peer",
+  "Conectar peer": "Connect peer",
+  "El panel ya intenta conectarse solo al nodo semilla público (": "The dashboard automatically tries the public seed node (",
+  " ). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los": "). If that fails, enter it manually or request another peer in",
+  "). Si por algún motivo no lo logró, podés pegarlo acá manualmente, o pedir la dirección de otro nodo por los": "). If that fails, enter it manually or request another peer in",
+  "issues del repositorio": "the project’s issue tracker",
+  "Saldo y estado de la red": "Wallet and network metrics",
+  "Saldo total": "Total balance",
+  "Disponible para gastar": "Spendable balance",
+  "Altura local": "Local block height",
+  "Pares activos": "Active peers",
+  "Minería": "Mining controls",
+  "Minar un bloque": "Mine one block",
+  "Minería continua": "Continuous mining",
+  "Parar al terminar el intento": "Stop after current attempt",
+  "Primero conectá tu wallet y esperá al menos un peer en mainnet.": "Connect your wallet and wait for at least one mainnet peer.",
+  "Actualizado": "Updated",
+  "Intento": "Attempt",
+  "Tiempo en este intento": "Time on this attempt",
+  "Hashes probados (estimado)": "Hashes tried (estimated)",
+  "Velocidad estimada": "Estimated hash rate",
+  "Tope por intento": "Attempt limit",
+  "Tiempo total de sesión": "Total session time",
+  "Altura ganada desde que arrancaste": "Chain height gained this session",
+  "El nodo usa CPU. La recompensa se registra cuando el bloque entra en la cadena. El saldo gastable puede tardar en actualizarse por madurez.": "The node uses your CPU. Rewards count when a block joins the chain and become spendable after maturity.",
+  "Minar con el nodo Rust (más rápido, ~6x; necesita tenerlo corriendo aparte en 127.0.0.1:19912)": "Use the Rust miner running separately at 127.0.0.1:19912.",
+  "Opciones avanzadas": "Advanced options",
+  "Minería desde la terminal": "Command-line mining",
+  "Para un nodo separado cuyo RPC ya esté disponible en": "For a separate node with RPC available at",
+  ". Este comando mina un bloque y usa tu dirección pública.": ". This command mines one block to your public address.",
+  "Copiar": "Copy",
+  "Cifrar el archivo de wallet en PowerShell": "Encrypt your wallet file in PowerShell",
+  "Guardá el JSON como": "Save the JSON as",
+  ". El comando siguiente pide la contraseña sin mostrarla, evita crear una copia de respaldo en texto plano y retira la variable de entorno al terminar. Comprobá antes que tu respaldo sea recuperable.": ". The command prompts for a hidden passphrase, skips the plaintext backup, and clears the environment variable when done. Verify that you can restore your backup first.",
+  "El panel local solo usa tu dirección pública. La clave privada se queda en la página donde la creaste.": "The local dashboard only uses your public address. Your private key stays where you created it.",
+  "Copiado al portapapeles.": "Copied to clipboard.",
+  "El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.": "The browser blocked clipboard access. The text is selected so you can copy it manually.",
+  "Pegá el bloque completo en PowerShell desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.": "Paste the whole block into PowerShell from the folder where you want to install SIXC. Keep PowerShell open after the dashboard address appears.",
+  "Pegá el bloque completo en Terminal desde la carpeta donde querés instalar SIXC. Cuando aparezca la dirección del panel, dejá la ventana abierta.": "Paste the whole block into a terminal from the folder where you want to install SIXC. Keep it open after the dashboard address appears.",
+  "Pegá tu dirección pública, consultá el saldo y usá los controles de minería del nodo local.": "Connect your public SIXC address, check your balance and control mining on your own node.",
+  "Demo local": "Local demo",
+  "Mainnet / Panel local": "Mainnet · Local node",
+  "Este nodo usa una cadena de demostración aislada.": "This node uses an isolated demonstration chain.",
+  "Pegá tu dirección pública para consultar el saldo. No hace falta conectar un peer a mano: el panel ya intenta conectarse solo a la red.": "Paste your public address to see your balance. The node connects to the network automatically.",
+  "Pegá tu dirección pública para consultar el saldo. No hace falta nodo local para esto.": "Paste your public address to check your balance. A local node is optional for balance checks.",
+  "Estás en la página pública. Podés consultar tu saldo acá mismo; para minar, abrí el panel local.": "Check your balance here. To start mining, open your local dashboard.",
+  "No se detectó el lanzador. Podés abrir el panel local para conectar y minar.": "The local node did not respond. Start the dashboard launcher and reload this page.",
+  "Ingresá una dirección pública de mainnet que empiece con D, o dejá el campo vacío para abrir el panel.": "Enter a mainnet public address starting with D, or leave the field blank to open the dashboard.",
+  "Abriendo el panel local. Si tu navegador dice que no pudo conectarse, iniciá el panel desde la guía.": "Opening your local dashboard. If it doesn’t connect, start the node using the setup guide.",
+  "Ingresá una dirección pública válida para esta red.": "Enter a valid public address for this network.",
+  "Ingresá la dirección de un peer.": "Enter a peer address.",
+  "Conectando al peer…": "Connecting to peer…",
+  "Consultá una dirección de prueba para activar la minería de demo.": "Connect a demo address to enable demo mining.",
+  "La minería terminará después del intento que está en curso.": "Mining will stop after the current attempt.",
+  "No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.": "The public seed node could not be reached. Try again in a moment.",
+  "Nodo mainnet": "Mainnet node",
+  "sin moneda oficial": "no mainnet coins",
+  "wallet conectada": "wallet connected",
+  "Peer conectado. Verificá la altura antes de usar el saldo.": "Peer connected. Verify the local height before using the balance.",
+  "Sin peers activos. El saldo refleja solo la cadena local.": "No active peers. This balance reflects only the local chain.",
+  "No se pudo consultar el nodo local.": "Unable to reach the local node.",
+  "en curso (otro origen)": "in progress (another session)",
+  "Minando con el nodo Rust ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py)…": "The Rust miner is active in another tab or background process…",
+  "Hay un intento de minería en curso en este nodo ahora mismo (en otra pestaña o un script de fondo como continuous_mine.py).": "This node is mining in another tab or background process.",
+  "Nadie está minando en este nodo ahora mismo.": "This node is idle."
+});
 (function () {
   const selector = document.getElementById('lang-select');
-  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
-  const preferred = new URLSearchParams(location.search).get('lang');
+  const url = new URL(location.href);
+  const local = url.protocol === 'http:' && url.hostname === '127.0.0.1';
+  const preferred = url.searchParams.get('lang');
+  const legacy = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/)?.[1];
+  const saved = document.cookie.match(/(?:^|;\s*)sixc_mine_language=(es|en|he)(?:;|$)/)?.[1];
   const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
-  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
-  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+  const native = ['es', 'en', 'he'];
+  const language = native.includes(preferred) ? preferred
+    : local ? saved || 'en'
+    : savedHebrew || legacy === 'he' || legacy === 'iw' ? 'he'
+    : saved || legacy || 'es';
 
-  function saveHebrew(useHebrew) {
-    document.cookie = useHebrew
-      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
-      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
-  }
+  const remember = (name, value) => {
+    document.cookie = name + '=' + value + '; path=/; SameSite=Lax; max-age=' + (value ? 31536000 : 0);
+  };
 
-  selector.value = hebrew ? 'he' : match?.[1] || 'es';
-  selector.addEventListener('change', () => {
-    document.cookie = 'googtrans=; max-age=0; path=/;';
-    saveHebrew(selector.value === 'he');
-    if (selector.value !== 'es' && selector.value !== 'he') {
-      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+  if (local) {
+    for (const option of selector.options) {
+      option.hidden = !native.includes(option.value);
+      option.disabled = option.hidden;
     }
-    const url = new URL(location.href);
+  }
+  selector.value = language;
+  if (native.includes(preferred)) {
+    remember('sixc_mine_language', preferred);
+    if (!local) remember('sixc_hebrew', preferred === 'he' ? '1' : '');
+  }
+  selector.addEventListener('change', () => {
+    const choice = selector.value;
+    remember('googtrans', '');
+    remember('sixc_mine_language', native.includes(choice) ? choice : '');
+    if (!local) remember('sixc_hebrew', choice === 'he' ? '1' : '');
+    if (!native.includes(choice)) remember('googtrans', '/es/' + choice);
     url.searchParams.delete('lang');
     if (url.href === location.href) location.reload();
     else location.replace(url.href);
   });
 
-  if (!hebrew) {
+  if (language !== 'he' && language !== 'en') {
+    if (local || language === 'es') return;
     window.googleTranslateElementInit = function () {
       new google.translate.TranslateElement({
         pageLanguage: 'es',
@@ -838,10 +1070,10 @@ const translations = Object.assign(Object.create(null), {
     return;
   }
 
-  saveHebrew(true);
-  document.documentElement.lang = 'he';
-  document.documentElement.dir = 'rtl';
-  document.title = hebrewTitle;
+  const translations = language === 'he' ? hebrewTranslations : englishTranslations;
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === 'he' ? 'rtl' : 'ltr';
+  document.title = language === 'he' ? hebrewTitle : local ? 'SixC Coin · Mining dashboard' : 'SixC Coin · Connect and mine';
   const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
   const normalize = value => value.trim().replace(/\s+/g, ' ');
 
