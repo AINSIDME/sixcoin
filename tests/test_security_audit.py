@@ -22,7 +22,9 @@ root cause, different mechanism, fixed separately in Rust).
 from __future__ import annotations
 
 import http.client
+import re
 import socket
+from pathlib import Path
 
 from sixcoin import crypto, miner, params
 from sixcoin.block import genesis_block
@@ -849,6 +851,78 @@ def test_finding14_rpc_rejects_requests_with_an_unexpected_host_header():
             conn.close()
     finally:
         node.p2p.stop()
+
+
+def test_finding15_wallet_html_no_longer_loads_its_crypto_libraries_from_a_third_party_cdn():
+    """Finding #15 (CONFIRMED, fixed): docs/wallet.html -- the page that
+    generates or imports a real secp256k1 private key entirely client-side
+    ("La clave nunca sale de esta página") -- dynamically imported its
+    @noble/curves and @noble/hashes dependencies live from
+    https://cdn.jsdelivr.net on every page load. Subresource Integrity
+    cannot pin a dynamic `import()` (browsers don't support `integrity` on
+    import() at all, only on <script> tags), so there was no way to detect
+    if jsdelivr ever served different bytes for that exact URL -- a
+    compromise of jsdelivr's edge infrastructure, or of the
+    @noble/curves or @noble/hashes npm packages themselves, could have
+    tampered with the exact code that handles a visitor's private key.
+
+    The page's own known-answer self-test (a fixed key -> expected address
+    comparison before enabling any input) substantially mitigates *wrong*
+    output from tampered libraries (it fails safe, disabling the wallet
+    with a clear error), but not a subtler attack that keeps output
+    correct while exfiltrating the key through a side channel -- and the
+    existing strict CSP (connect-src/img-src pinned to a short allowlist)
+    already blocks the most obvious exfiltration channels (fetch/XHR/image
+    beacons to an attacker origin), but a compromised library could still
+    attempt a top-level navigation, a channel CSP has no directive for.
+
+    Fixed by vendoring the exact pinned versions (@noble/curves@1.9.7,
+    @noble/hashes@1.8.0) as static files under docs/vendor/, rewriting
+    their internal cross-imports to local relative paths, and removing
+    https://cdn.jsdelivr.net from the page's CSP script-src entirely (and
+    from docs/index.html's CSP too, where it was present but never
+    actually used). Verified via a real headless-browser run: the
+    known-answer self-test still passes, generating and importing a
+    wallet both work, and the resulting address for a fixed test key
+    matches the address sixcoin.crypto computes for the same key on the
+    mainnet profile -- confirmed independently of the page's own
+    self-check, with zero console errors and zero failed network
+    requests. This test only re-checks the static, file-based part (no
+    browser available in this suite): that the CDN is gone from both
+    pages' CSPs and HTML, and that every vendored file's own imports stay
+    local -- not a substitute for that browser verification, which isn't
+    automated here.
+    """
+    docs_dir = Path(__file__).resolve().parent.parent / "docs"
+    wallet_html = (docs_dir / "wallet.html").read_text(encoding="utf-8")
+    index_html = (docs_dir / "index.html").read_text(encoding="utf-8")
+
+    assert "cdn.jsdelivr.net" not in wallet_html, "wallet.html must not reference the CDN anywhere"
+    assert "cdn.jsdelivr.net" not in index_html, "index.html must not reference the CDN anywhere (it never used it)"
+    assert not re.search(r"import\(['\"]https?://", wallet_html), "wallet.html must not dynamically import from any remote URL"
+
+    vendor_dir = docs_dir / "vendor"
+    expected_files = [
+        "noble-secp256k1.js",
+        "noble-hashes-sha256.js",
+        "noble-hashes-ripemd160.js",
+        "noble-hashes-sha2.js",
+        "noble-hashes-hmac.js",
+        "noble-hashes-utils.js",
+        "noble-hashes-crypto.js",
+    ]
+    for name in expected_files:
+        path = vendor_dir / name
+        assert path.is_file(), f"expected vendored file {name} to exist"
+        content = path.read_text(encoding="utf-8")
+        # Only the harmless "Original file: /npm/..." comment line may
+        # mention the CDN's path layout; no executable import may.
+        for line in content.splitlines():
+            if line.strip().startswith("*") or line.strip().startswith("/**"):
+                continue
+            assert "jsdelivr" not in line and "/npm/" not in line, (
+                f"{name} must not import from the CDN's path layout outside of comments: {line[:120]!r}"
+            )
 
 
 def test_legitimate_zero_value_coinbase_still_accepted():
