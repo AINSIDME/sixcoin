@@ -74,7 +74,20 @@ def make_handler(node: Node):
                         h = node.chain.hash_at_height(int(height))
                     block = node.chain.get_block(h) if h else None
                 if block:
-                    self._json(200, {"block": block.to_dict(), "hash": h})
+                    block_dict = block.to_dict()
+                    # Added for the public explorer page (docs/explorer.html):
+                    # block.to_dict()/tx.to_dict() never include a tx's own
+                    # txid (it's derived from the other fields, not stored),
+                    # but a UI linking from a block's tx list to that tx's
+                    # own detail page needs it without having to carry a
+                    # hashing library of its own. This only touches the
+                    # throwaway dict built for this one HTTP response, never
+                    # the dict _persist_chain() separately builds and
+                    # serializes to chain_store -- the on-disk/consensus
+                    # format is unchanged.
+                    for tx_obj, tx_dict in zip(block.txs, block_dict["txs"]):
+                        tx_dict["txid"] = tx_obj.txid()
+                    self._json(200, {"block": block_dict, "hash": h})
                 else:
                     self._json(404, {"error": "not found"})
             elif parsed.path == "/tx":
