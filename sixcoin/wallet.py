@@ -74,6 +74,34 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from . import crypto, params
 from .transaction import Transaction, TxIn, TxOut
 
+
+def _write_owner_only(path: Path, text: str) -> None:
+    """Writes `text` to `path`, readable/writable by its owner only.
+
+    Security audit finding #16 (2026-12-17): Wallet.save() and
+    migrate_to_encrypted()'s cleartext backup both used to write with
+    whatever the process's default umask left the file at -- commonly
+    world-readable (0644) on a POSIX system. On a shared or multi-user
+    host, any other local user could then simply read a cleartext
+    wallet.json's plaintext secret_hex/sec_hex values directly, or an
+    encrypted one's ciphertext for offline passphrase brute-forcing --
+    with no filesystem-level barrier at all, regardless of how strong the
+    scrypt/AES-GCM encryption itself is. This is exactly the gap Bitcoin
+    Core and essentially every serious wallet explicitly guards against by
+    setting the wallet file's permissions to owner-only on creation.
+    Opens with O_CREAT|O_EXCL-less low-level `os.open` passing the mode
+    directly, so the file is created already owner-only -- no window
+    where a default-permission file briefly exists before being
+    tightened. `os.chmod` is a no-op for an existing file's owner/group/
+    other bits on Windows (no POSIX permission model), so this is a
+    real hardening only on POSIX hosts -- which is where a node (and so
+    this wallet file) is actually deployed multi-user, e.g. the public
+    seed node. See tests/test_security_audit.py::test_finding16_....
+    """
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+
 WALLET_FORMAT_VERSION = 2
 # scrypt cost parameters at RFC 7914's "interactive login" strength
 # (N=2**14, r=8, p=1): deliberately not the memory-hardest setting
@@ -171,7 +199,7 @@ class Wallet:
         self.is_encrypted = self._passphrase is not None
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, indent=2))
+        _write_owner_only(tmp, json.dumps(payload, indent=2))
         os.replace(tmp, self.path)
 
     def new_address(self, label: str = "", with_pq: bool = False) -> str:
@@ -239,7 +267,7 @@ def migrate_to_encrypted(path: str, passphrase: str, keep_cleartext_backup: bool
     backup_path: Optional[Path] = None
     if keep_cleartext_backup:
         backup_path = p.with_name(p.name + ".cleartext.bak")
-        backup_path.write_text(p.read_text())
+        _write_owner_only(backup_path, p.read_text())
 
     w = Wallet(path, passphrase=passphrase)  # loads the still-cleartext file normally
     w.save()  # now encrypts, because self._passphrase is set

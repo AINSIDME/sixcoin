@@ -22,9 +22,14 @@ root cause, different mechanism, fixed separately in Rust).
 from __future__ import annotations
 
 import http.client
+import os
 import re
 import socket
+import stat
+import sys
 from pathlib import Path
+
+import pytest
 
 from sixcoin import crypto, miner, params
 from sixcoin.block import genesis_block
@@ -34,7 +39,7 @@ from sixcoin.node import Node
 from sixcoin.rpc import run_rpc_server
 from sixcoin.transaction import COINBASE_PREV_INDEX, COINBASE_PREV_TXID, Transaction, TxIn, TxOut
 
-from sixcoin.wallet import SpendableUTXO, StoredKey, Wallet, approve_and_sign, prepare_send
+from sixcoin.wallet import SpendableUTXO, StoredKey, Wallet, approve_and_sign, migrate_to_encrypted, prepare_send
 
 from .helpers import TEST_DIFFICULTY_BITS, fresh_chain, mature_utxos, mine_n
 
@@ -923,6 +928,47 @@ def test_finding15_wallet_html_no_longer_loads_its_crypto_libraries_from_a_third
             assert "jsdelivr" not in line and "/npm/" not in line, (
                 f"{name} must not import from the CDN's path layout outside of comments: {line[:120]!r}"
             )
+
+
+def _tmp_wallet_path() -> Path:
+    import tempfile
+    d = Path(tempfile.mkdtemp(prefix="sixcoin-finding16-"))
+    return d / "wallet.json"
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="POSIX permission bits don't apply on Windows")
+def test_finding16_wallet_files_are_written_owner_only_not_default_permissions():
+    """Finding #16 (CONFIRMED, fixed): Wallet.save() wrote its tmp file
+    (then atomically renamed over the real wallet.json) with whatever the
+    process's default umask left it at -- commonly 0644 (world-readable)
+    on a POSIX system. migrate_to_encrypted()'s cleartext backup had the
+    exact same gap, which is worse: it's an *always-cleartext* copy of the
+    private keys, written at the exact moment a user is trying to harden
+    their wallet's security. On a shared or multi-user host, any other
+    local user could read a cleartext wallet's plaintext secret_hex/
+    sec_hex values directly, or an encrypted one's ciphertext for offline
+    passphrase brute-forcing, with no filesystem-level barrier at all --
+    regardless of how strong the scrypt/AES-GCM encryption itself is. This
+    is exactly the gap Bitcoin Core and essentially every serious wallet
+    explicitly guards against by restricting the wallet file to its owner.
+    """
+    wallet_path = _tmp_wallet_path()
+    w = Wallet(path=str(wallet_path))
+    w.new_address(label="owner-only-test")
+
+    mode = stat.S_IMODE(os.stat(wallet_path).st_mode)
+    assert mode == 0o600, f"wallet.json must be owner-only (0600), got {oct(mode)}"
+
+    encrypted_path = wallet_path.with_name(wallet_path.name + ".enc")
+    w2 = Wallet(path=str(encrypted_path), passphrase="correct horse battery staple")
+    w2.new_address(label="owner-only-encrypted-test")
+    mode = stat.S_IMODE(os.stat(encrypted_path).st_mode)
+    assert mode == 0o600, f"encrypted wallet file must be owner-only (0600), got {oct(mode)}"
+
+    backup = migrate_to_encrypted(str(wallet_path), "another passphrase", keep_cleartext_backup=True)
+    assert backup is not None and backup.exists(), "migration should have written a cleartext backup"
+    mode = stat.S_IMODE(os.stat(backup).st_mode)
+    assert mode == 0o600, f"the cleartext migration backup must be owner-only (0600), got {oct(mode)}"
 
 
 def test_legitimate_zero_value_coinbase_still_accepted():

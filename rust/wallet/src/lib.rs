@@ -18,6 +18,32 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use sixcoin_core::tx::{Script, Transaction, TxIn, TxOut, Witness};
+
+/// Security audit finding #16 (2026-12-17) / Rust parity: `Wallet::save`'s
+/// tmp file (then renamed over the real wallet file) and
+/// `migrate_to_encrypted`'s cleartext backup both used to be written with
+/// whatever the process's default umask left them at -- commonly 0644
+/// (world-readable) on a POSIX system. On a shared or multi-user host,
+/// any other local user could then read a cleartext wallet's plaintext
+/// keys directly, or an encrypted one's ciphertext for offline passphrase
+/// brute-forcing, with no filesystem-level barrier at all. See
+/// `sixcoin/wallet.py`'s identical fix and
+/// `tests/test_security_audit.py::test_finding16_...`. Opens with an
+/// explicit mode via `OpenOptionsExt` on Unix, so the file is created
+/// already owner-only -- no window where a default-permission file
+/// briefly exists before being tightened. A no-op restriction on Windows
+/// (no POSIX permission model there), same caveat as the Python port.
+#[cfg(unix)]
+fn write_owner_only(path: &Path, contents: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
+    f.write_all(contents.as_bytes())
+}
+#[cfg(not(unix))]
+fn write_owner_only(path: &Path, contents: &str) -> std::io::Result<()> {
+    fs::write(path, contents)
+}
 use sixcoin_crypto::KeyPair;
 
 const WALLET_FORMAT_VERSION: u32 = 2;
@@ -204,7 +230,7 @@ impl Wallet {
             fs::create_dir_all(parent)?;
         }
         let tmp = self.path.with_extension("tmp");
-        fs::write(&tmp, text)?;
+        write_owner_only(&tmp, &text)?;
         fs::rename(&tmp, &self.path)?;
         Ok(())
     }
@@ -261,7 +287,8 @@ pub fn migrate_to_encrypted(
     if !path.exists() {
         return Err(WalletError::NoFileToMigrate(path.display().to_string()));
     }
-    let raw: serde_json::Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+    let raw_text = fs::read_to_string(path)?;
+    let raw: serde_json::Value = serde_json::from_str(&raw_text)?;
     if raw.get("encrypted").and_then(|v| v.as_bool()).unwrap_or(false) {
         return Err(WalletError::AlreadyEncrypted(path.display().to_string()));
     }
@@ -270,7 +297,9 @@ pub fn migrate_to_encrypted(
         let mut name = path.file_name().unwrap().to_os_string();
         name.push(".cleartext.bak");
         let backup = path.with_file_name(name);
-        fs::copy(path, &backup)?;
+        // write_owner_only, not fs::copy: copy would carry over whatever
+        // (possibly wide) permissions the source file already had.
+        write_owner_only(&backup, &raw_text)?;
         Some(backup)
     } else {
         None
@@ -446,6 +475,32 @@ mod tests {
 
         let no_passphrase = Wallet::open(&path, None);
         assert!(matches!(no_passphrase, Err(WalletError::PassphraseRequired(_))));
+    }
+
+    /// Security audit finding #16 (2026-12-17): see `write_owner_only`'s
+    /// doc comment. POSIX-only -- Windows has no equivalent permission
+    /// model for `std::os::unix::fs::PermissionsExt` to check.
+    #[test]
+    #[cfg(unix)]
+    fn wallet_files_are_written_owner_only_not_default_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        let mut w = Wallet::open(&path, None).unwrap();
+        w.new_address("test", 0x1E, false).unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "wallet.json must be owner-only (0600), got {mode:o}");
+
+        let enc_path = dir.path().join("wallet.enc.json");
+        let mut w2 = Wallet::open(&enc_path, Some("correct horse battery staple".to_string())).unwrap();
+        w2.new_address("test", 0x1E, false).unwrap();
+        let mode = fs::metadata(&enc_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "encrypted wallet file must be owner-only (0600), got {mode:o}");
+
+        let backup = migrate_to_encrypted(&path, "another pass", true).unwrap().unwrap();
+        let mode = fs::metadata(&backup).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "the cleartext migration backup must be owner-only (0600), got {mode:o}");
     }
 
     #[test]
