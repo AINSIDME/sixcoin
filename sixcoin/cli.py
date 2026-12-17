@@ -115,6 +115,17 @@ def cmd_wallet_newaddress(args: argparse.Namespace) -> None:
               "See 'wallet-encrypt' to protect it with a passphrase.", file=sys.stderr)
 
 
+def cmd_wallet_addpq(args: argparse.Namespace) -> None:
+    params.apply_network_profile(args.network_profile)
+    passphrase = _wallet_passphrase_for_open(args.passphrase_env, args.wallet)
+    w = Wallet(args.wallet, passphrase=passphrase)
+    w.add_pq_key(args.address, label=args.label or "")
+    print(f"attached a new ML-DSA keypair to {args.address}", file=sys.stderr)
+    print("note: this only lets the address sign hybrid transactions at all -- for genuine "
+          "post-quantum binding, send funds to a p2pkh_hybrid address instead of a plain one.",
+          file=sys.stderr)
+
+
 def cmd_wallet_balance(args: argparse.Namespace) -> None:
     params.apply_network_profile(args.network_profile)
     hash160 = crypto.address_to_hash160(args.address).hex()
@@ -202,6 +213,15 @@ def build_parser() -> argparse.ArgumentParser:
     wa.add_argument("--passphrase-env", default=None,
                      help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
     wa.set_defaults(func=cmd_wallet_newaddress)
+
+    wp = sub.add_parser("wallet-addpq")
+    wp.add_argument("--wallet", required=True)
+    wp.add_argument("--address", required=True)
+    wp.add_argument("--label", default="")
+    wp.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
+    wp.add_argument("--passphrase-env", default=None,
+                     help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
+    wp.set_defaults(func=cmd_wallet_addpq)
 
     wb = sub.add_parser("wallet-balance")
     wb.add_argument("--rpc", required=True)

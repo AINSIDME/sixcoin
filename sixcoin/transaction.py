@@ -21,6 +21,19 @@ Output script types supported:
     stored PQ key to an old one. See docs/SECURITY_COMPARISON.md and
     docs/THREAT_MODEL.md section 7 for the user-facing explanation, and
     tests/test_security_audit.py for the PoC this was designed against.
+  - "p2ms_hybrid": like "p2ms", but each of the n classical pubkeys has its
+    own committed ML-DSA pubkey hash. Security audit finding #4
+    (2026-12-17): plain "p2ms" doesn't check require_hybrid_pq AT ALL --
+    not weakly, not unbound, just not at all -- so the script type meant
+    for "high-value accounts" had zero post-quantum protection regardless
+    of node configuration. A spend counts a signer toward the m threshold
+    only if their classical signature verifies AND they reveal the exact
+    PQ key that signer's slot committed to AND that key's ML-DSA signature
+    verifies -- so, like p2pkh_hybrid, it cannot be satisfied by minting an
+    unrelated throwaway PQ keypair. Plain "p2ms" is left as-is (undocumented
+    protection would be worse than documented absence of it); existing
+    multisig outputs have no post-quantum protection and moving to
+    "p2ms_hybrid" requires new outputs, the same constraint p2pkh_hybrid has.
 
 Known, documented simplification vs Bitcoin: txid is the hash of the *entire*
 serialized transaction, including witness/signature data (no segwit-style
@@ -67,6 +80,21 @@ def _p2ms_script(m: int, pubkeys: list[str]) -> dict:
     return {"type": "p2ms", "m": m, "pubkeys": sorted(pubkeys)}
 
 
+def _p2ms_hybrid_script(m: int, pairs: list[tuple[str, bytes]]) -> dict:
+    """Like _p2ms_script, but each classical pubkey has its own committed
+    ML-DSA pubkey hash -- see the module docstring's "p2ms_hybrid" entry.
+    `pairs` is (classical_pubkey_hex, pq_pubkey_bytes) for every signer."""
+    if not (1 <= m <= len(pairs)):
+        raise ValueError("invalid m-of-n multisig parameters")
+    sorted_pairs = sorted(pairs, key=lambda p: p[0])
+    return {
+        "type": "p2ms_hybrid",
+        "m": m,
+        "pubkeys": [p[0] for p in sorted_pairs],
+        "pq_hashes": {p[0]: crypto.sha256(p[1]).hex() for p in sorted_pairs},
+    }
+
+
 @dataclass
 class TxOut:
     value: int
@@ -85,6 +113,12 @@ class TxOut:
         """A genuinely post-quantum-bound output: see _p2pkh_hybrid_script
         and the module docstring's "p2pkh_hybrid" entry."""
         return cls(value=value, script=_p2pkh_hybrid_script(address, pq_pubkey))
+
+    @classmethod
+    def to_hybrid_multisig(cls, value: int, m: int, pairs: list[tuple[str, bytes]]) -> "TxOut":
+        """A post-quantum-bound multisig output: see _p2ms_hybrid_script
+        and the module docstring's "p2ms_hybrid" entry."""
+        return cls(value=value, script=_p2ms_hybrid_script(m, pairs))
 
     def to_dict(self) -> dict:
         return {"value": self.value, "script": self.script}
@@ -172,6 +206,23 @@ class Transaction:
     def sign_input_multisig(self, index: int, keypair: crypto.KeyPair) -> None:
         digest = self.sighash()
         sig_entry = {"pubkey": keypair.pubkey_hex, "sig": keypair.sign_digest(digest).hex()}
+        w = self.inputs[index].witness
+        sigs = w.setdefault("sigs", [])
+        sigs.append(sig_entry)
+
+    def sign_input_multisig_hybrid(
+        self, index: int, keypair: crypto.KeyPair, pq_keypair: tuple[bytes, bytes]
+    ) -> None:
+        """Like sign_input_multisig, but also attaches the ML-DSA signature
+        a "p2ms_hybrid" output requires from this specific signer's slot."""
+        digest = self.sighash()
+        pq_pub, pq_sec = pq_keypair
+        sig_entry = {
+            "pubkey": keypair.pubkey_hex,
+            "sig": keypair.sign_digest(digest).hex(),
+            "pq_pubkey": pq_pub.hex(),
+            "pq_sig": crypto.pq_sign(pq_sec, digest).hex(),
+        }
         w = self.inputs[index].witness
         sigs = w.setdefault("sigs", [])
         sigs.append(sig_entry)
@@ -275,6 +326,34 @@ def verify_non_coinbase_input(tx: Transaction, index: int, spent_out: TxOut, req
         if len(valid_pubkeys_used) < script["m"]:
             raise TxValidationError(
                 f"input {index}: multisig requires {script['m']} valid distinct signatures, got {len(valid_pubkeys_used)}"
+            )
+
+    elif script["type"] == "p2ms_hybrid":
+        # Security audit finding #4 fix: plain "p2ms" above never checks
+        # require_hybrid_pq at all. Here every one of the m signers counted
+        # must reveal the exact PQ key their slot committed to, not merely
+        # attach *some* valid ML-DSA signature -- the same binding
+        # "p2pkh_hybrid" applies to a single key, per signer.
+        sigs = txin.witness.get("sigs", [])
+        valid_pubkeys_used = set()
+        allowed = set(script["pubkeys"])
+        pq_hashes = script["pq_hashes"]
+        for entry in sigs:
+            pk_hex, sig_hex = entry.get("pubkey"), entry.get("sig")
+            pq_pub_hex, pq_sig_hex = entry.get("pq_pubkey"), entry.get("pq_sig")
+            if pk_hex not in allowed or not sig_hex or not pq_pub_hex or not pq_sig_hex:
+                continue
+            if crypto.sha256(bytes.fromhex(pq_pub_hex)).hex() != pq_hashes.get(pk_hex):
+                continue  # revealed PQ key doesn't match this signer's commitment
+            if not crypto.ecdsa_verify(bytes.fromhex(pk_hex), digest, bytes.fromhex(sig_hex)):
+                continue
+            if not crypto.pq_verify(bytes.fromhex(pq_pub_hex), digest, bytes.fromhex(pq_sig_hex)):
+                continue
+            valid_pubkeys_used.add(pk_hex)
+        if len(valid_pubkeys_used) < script["m"]:
+            raise TxValidationError(
+                f"input {index}: hybrid multisig requires {script['m']} valid bound "
+                f"signatures, got {len(valid_pubkeys_used)}"
             )
     else:
         raise TxValidationError(f"input {index}: unknown script type {script['type']!r}")

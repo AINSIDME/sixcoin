@@ -183,6 +183,28 @@ class Wallet:
         self.save()
         return kp.address
 
+    def add_pq_key(self, address: str, label: str = "") -> None:
+        """Generates and attaches a fresh ML-DSA keypair to an address this
+        wallet already holds the classical key for -- the only way an
+        address imported from elsewhere (e.g. docs/wallet.html's generator,
+        which creates a classical-only key with an empty pq_keys) can ever
+        satisfy a node's require_hybrid_pq check. Security audit finding #5
+        (2026-12-17): without this, such an address could NEVER send funds
+        again once hybrid PQ is enforced (the actual default for every node
+        launched via docs/sixcoin-web.py), because nothing in this codebase
+        offered a way to add a PQ key to an address after the fact.
+
+        This does NOT close security audit finding #2 (plain "p2pkh" plus
+        require_hybrid_pq accepts *any* valid ML-DSA signature, not
+        specifically this one) -- it only restores the ability to send at
+        all. Real post-quantum binding requires moving funds to a
+        "p2pkh_hybrid" address instead (see TxOut.to_hybrid_address)."""
+        if address not in self.addresses():
+            raise WalletError(f"{address} is not one of this wallet's own addresses")
+        pub, sec = crypto.pq_generate_keypair()
+        self.pq_keys[address] = StoredPQKey(label=label, pub_hex=pub.hex(), sec_hex=sec.hex())
+        self.save()
+
     def addresses(self) -> list[str]:
         return [k.keypair.address for k in self.keys]
 

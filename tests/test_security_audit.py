@@ -23,9 +23,12 @@ from __future__ import annotations
 
 from sixcoin import crypto, miner, params
 from sixcoin.chainstate import Blockchain, ConsensusError
+from sixcoin.mempool import Mempool
 from sixcoin.transaction import COINBASE_PREV_INDEX, COINBASE_PREV_TXID, Transaction, TxIn, TxOut
 
-from .helpers import TEST_DIFFICULTY_BITS, fresh_chain
+from sixcoin.wallet import StoredKey, Wallet, approve_and_sign, prepare_send
+
+from .helpers import TEST_DIFFICULTY_BITS, fresh_chain, mature_utxos, mine_n
 
 
 def _forge_coinbase(height: int, attacker_address: str, legit_subsidy: int, multiplier: int) -> Transaction:
@@ -191,6 +194,192 @@ def test_finding2_hybrid_script_type_closes_the_gap():
     except TxValidationError:
         raised = True
     assert raised, "a substituted PQ key must be rejected by p2pkh_hybrid, unlike plain p2pkh"
+
+
+def test_finding3_duplicate_coinbase_txid_cannot_reset_a_live_output_maturity():
+    """Finding #3 (CONFIRMED, BIP30-style, fixed): a transaction's txid
+    depends only on its own content, not on the real height of the block
+    that mines it. Nothing previously stopped a later block from replaying
+    the exact same coinbase bytes (same witness-declared height, same
+    "extra" nonce, same reward address and value) as its own coinbase --
+    and UTXOSet.add() unconditionally overwrote whatever was already at that
+    key, silently resetting an existing live, already-mature output's
+    recorded height as if it were freshly mined (re-freezing it behind
+    COINBASE_MATURITY again) with no action by its owner.
+
+    Each block's own coinbase was, and remains, independently bounded by its
+    own real height's subsidy throughout -- this is NOT an unbounded money
+    printing bug (an earlier internal draft of this test mischaracterized it
+    as one, by testing with the original output already spent, where
+    replaying its txid merely gives block N's own ordinary, already-legitimate
+    subsidy a coincidentally-reused dict key, which is economically a no-op).
+    The real, demonstrated harm is the griefing case tested here: resetting
+    the maturity clock of funds someone currently holds and considers spendable.
+    """
+    chain, kp = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS)
+    mempool_ = Mempool(chain)
+
+    template = chain.build_block_template(1, [], kp.address)
+    fixed_cb = Transaction.new_coinbase(1, kp.address, params.subsidy_at_height(1), extra="audit-finding-3")
+    template.txs[0] = fixed_cb
+    template.nonce = 0
+    block1 = miner.mine(template, max_attempts=50_000_000)
+    assert block1 is not None
+    assert chain.accept_block(block1) == "connected"
+    original_txid = fixed_cb.txid()
+
+    mine_n(chain, mempool_, params.COINBASE_MATURITY + 1, kp.address)
+    entry_before = chain.utxo.get(original_txid, 0)
+    assert entry_before is not None and entry_before.height == 1
+
+    real_height = chain.tip_height + 1
+    replay_cb = Transaction.new_coinbase(1, kp.address, params.subsidy_at_height(1), extra="audit-finding-3")
+    assert replay_cb.txid() == original_txid, "sanity: the replay must reproduce the exact same txid"
+    template2 = chain.build_block_template(real_height, [], kp.address)
+    template2.txs[0] = replay_cb
+    template2.nonce = 0
+    block2 = miner.mine(template2, max_attempts=50_000_000)
+    assert block2 is not None
+
+    rejected = False
+    try:
+        chain.accept_block(block2)
+    except ConsensusError:
+        rejected = True
+    assert rejected, "a block replaying an existing live output's exact txid must be rejected"
+
+    entry_after = chain.utxo.get(original_txid, 0)
+    assert entry_after == entry_before, "the live entry must be completely untouched by the rejected replay"
+    assert chain.tip_height == real_height - 1, "the replaying block must not become part of the active chain"
+
+
+def test_finding4_plain_multisig_ignores_require_hybrid_pq_entirely():
+    """Finding #4 (CONFIRMED): unlike plain "p2pkh" (which at least checks
+    *some* ML-DSA signature is attached under require_hybrid_pq), plain
+    "p2ms" doesn't reference require_hybrid_pq at all -- a multisig spend
+    with zero post-quantum signatures passes even when the node is
+    configured to require hybrid PQ everywhere else.
+    """
+    from sixcoin.transaction import verify_non_coinbase_input
+
+    a, b = crypto.KeyPair.generate(), crypto.KeyPair.generate()
+    spent_out = TxOut.to_multisig(100 * params.COIN, 2, [a.pubkey_hex, b.pubkey_hex])
+    tx = Transaction(
+        inputs=[TxIn(prev_txid="cc" * 32, prev_index=0, witness={})],
+        outputs=[TxOut.to_address(99 * params.COIN, a.address)],
+    )
+    tx.sign_input_multisig(0, a)
+    tx.sign_input_multisig(0, b)
+
+    verify_non_coinbase_input(tx, 0, spent_out, require_hybrid_pq=True)  # must NOT raise: documents the gap
+
+
+def test_finding4_hybrid_multisig_script_type_closes_the_gap():
+    """The "p2ms_hybrid" script type added for this finding: a legitimate
+    2-of-2 spend with both signers' ORIGINALLY-committed PQ keys succeeds,
+    and substituting an unrelated PQ key for either signer is rejected.
+    """
+    from sixcoin.transaction import TxValidationError, verify_non_coinbase_input
+
+    a, b = crypto.KeyPair.generate(), crypto.KeyPair.generate()
+    a_pq_pub, a_pq_sec = crypto.pq_generate_keypair()
+    b_pq_pub, b_pq_sec = crypto.pq_generate_keypair()
+    spent_out = TxOut.to_hybrid_multisig(
+        100 * params.COIN, 2, [(a.pubkey_hex, a_pq_pub), (b.pubkey_hex, b_pq_pub)]
+    )
+
+    def _build_spend():
+        return Transaction(
+            inputs=[TxIn(prev_txid="dd" * 32, prev_index=0, witness={})],
+            outputs=[TxOut.to_address(99 * params.COIN, a.address)],
+        )
+
+    legit = _build_spend()
+    legit.sign_input_multisig_hybrid(0, a, (a_pq_pub, a_pq_sec))
+    legit.sign_input_multisig_hybrid(0, b, (b_pq_pub, b_pq_sec))
+    verify_non_coinbase_input(legit, 0, spent_out, require_hybrid_pq=True)  # must not raise
+
+    # Attack: both classical secrets are available, but one signer's PQ key
+    # is substituted for an unrelated, freshly-minted one.
+    forged = _build_spend()
+    forged.sign_input_multisig_hybrid(0, a, (a_pq_pub, a_pq_sec))
+    forged_pq_pub, forged_pq_sec = crypto.pq_generate_keypair()
+    forged.sign_input_multisig_hybrid(0, b, (forged_pq_pub, forged_pq_sec))
+
+    try:
+        verify_non_coinbase_input(forged, 0, spent_out, require_hybrid_pq=True)
+        raised = False
+    except TxValidationError:
+        raised = True
+    assert raised, "a substituted PQ key for any signer must be rejected by p2ms_hybrid"
+
+
+def test_finding5_web_wallet_address_cannot_send_against_a_hybrid_enforcing_node():
+    """Finding #5 (CONFIRMED): docs/wallet.html generates a wallet.json of
+    exactly the shape {"keys": [{"label": ..., "secret_hex": ...}], "pq_keys": {}}
+    -- classical key only, empty pq_keys. Every node launched via
+    docs/sixcoin-web.py enforces require_hybrid_pq=True by default. Before
+    Wallet.add_pq_key existed, there was no way for such an address to EVER
+    send funds again once it held any: approve_and_sign produces a
+    transaction with no pq_sig/pq_pubkey at all (pq_keypair_for returns None
+    for an address with no pq_keys entry), and verify_transaction with
+    require_hybrid_pq=True unconditionally rejects that, regardless of the
+    sender's own --hybrid-pq flag -- documented below as the first send
+    attempt, which still fails even after calling add_pq_key once, because a
+    SECOND send is required with that key actually attached.
+    """
+    from sixcoin.transaction import TxValidationError, verify_transaction
+
+    chain, miner_kp = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS, require_hybrid_pq=False)
+    mempool_ = Mempool(chain)
+    mine_n(chain, mempool_, params.COINBASE_MATURITY + 1, miner_kp.address)
+
+    # Exactly what docs/wallet.html's JS produces: classical-only, empty pq_keys.
+    web_kp = crypto.KeyPair.generate()
+    w = Wallet.__new__(Wallet)
+    w.path = None  # type: ignore[assignment]
+    w.keys = [StoredKey(label="web-generada", secret_hex=web_kp.secret_hex)]
+    w.pq_keys = {}
+    w._passphrase = None
+    w.is_encrypted = False
+    w.save = lambda: None  # avoid touching disk for this in-memory wallet
+
+    w_miner = Wallet.__new__(Wallet)
+    w_miner.path = None  # type: ignore[assignment]
+    w_miner.keys = [StoredKey(label="miner", secret_hex=miner_kp.secret_hex)]
+    w_miner.pq_keys = {}
+    w_miner._passphrase = None
+    w_miner.is_encrypted = False
+    w_miner.save = lambda: None
+
+    fund_req = prepare_send(mature_utxos(chain, miner_kp.address), web_kp.address,
+                             amount=10 * params.COIN, fee=0, change_address=miner_kp.address)
+    fund_tx = approve_and_sign(fund_req, w_miner, use_hybrid_pq=False)
+    mempool_.accept(fund_tx)
+    mine_n(chain, mempool_, 1, miner_kp.address)
+
+    def _lookup(txid, idx):
+        return chain.utxo.get(txid, idx)
+
+    recipient = crypto.KeyPair.generate()
+    web_utxos = mature_utxos(chain, web_kp.address)
+    assert web_utxos, "the web-wallet address must actually hold spendable funds"
+    send_req = prepare_send(web_utxos, recipient.address, amount=5 * params.COIN, fee=0,
+                             change_address=web_kp.address)
+
+    # Before the fix: no pq_keys entry exists, so nothing can be signed with.
+    unsigned_tx = approve_and_sign(send_req, w, use_hybrid_pq=True)
+    try:
+        verify_transaction(unsigned_tx, _lookup, require_hybrid_pq=True)
+        rejected_before_fix = False
+    except TxValidationError:
+        rejected_before_fix = True
+    assert rejected_before_fix, "a web-wallet address with no PQ key must be rejected by a hybrid-enforcing node"
+
+    # After calling add_pq_key: the exact same request, re-signed, succeeds.
+    w.add_pq_key(web_kp.address, label="retrofit")
+    fixed_tx = approve_and_sign(send_req, w, use_hybrid_pq=True)
+    verify_transaction(fixed_tx, _lookup, require_hybrid_pq=True)  # must not raise
 
 
 def test_legitimate_zero_value_coinbase_still_accepted():

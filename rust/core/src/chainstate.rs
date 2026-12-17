@@ -44,6 +44,8 @@ pub enum ConsensusError {
     TxInvalid(String, TxValidationError),
     #[error("bad-coinbase-value: claimed {claimed}, max allowed {max_allowed} (subsidy {subsidy} + fees {fees})")]
     BadCoinbaseValue { claimed: u64, max_allowed: u64, subsidy: u64, fees: u64 },
+    #[error("duplicate-txid-reuses-live-output: {txid} output {index} already exists as an unspent output from an earlier block")]
+    DuplicateTxidReusesLiveOutput { txid: String, index: i64 },
     #[error("block descends from a previously-rejected invalid block")]
     DescendsFromInvalid,
     #[error("orphan: unknown prev_hash")]
@@ -254,6 +256,23 @@ impl Blockchain {
                 removed.push((op, entry));
             }
             let txid = tx.txid();
+            // Security audit finding #3 (2026-12-17, BIP30-style, ported
+            // from sixcoin/chainstate.py): a txid depends only on a tx's own
+            // content, not on the block's real height, so nothing stopped a
+            // miner from replaying an existing live output's exact txid in a
+            // later block -- and UtxoSet::add() unconditionally overwrites.
+            // See tests/security_audit_duplicate_txid.rs.
+            for idx in 0..tx.outputs.len() as i64 {
+                if self.utxo.get(&txid, idx).is_some() {
+                    for (op, entry) in removed.into_iter().rev() {
+                        self.utxo.restore_entry(op, entry);
+                    }
+                    for op in added {
+                        self.utxo.spend(&op.0, op.1);
+                    }
+                    return Err(ConsensusError::DuplicateTxidReusesLiveOutput { txid, index: idx });
+                }
+            }
             for (idx, txout) in tx.outputs.iter().enumerate() {
                 self.utxo.add(&txid, idx as i64, txout, height, false);
                 added.push((txid.clone(), idx as i64));
@@ -278,6 +297,17 @@ impl Blockchain {
             });
         }
         let cb_txid = coinbase.txid();
+        for idx in 0..coinbase.outputs.len() as i64 {
+            if self.utxo.get(&cb_txid, idx).is_some() {
+                for (op, entry) in removed.into_iter().rev() {
+                    self.utxo.restore_entry(op, entry);
+                }
+                for op in added {
+                    self.utxo.spend(&op.0, op.1);
+                }
+                return Err(ConsensusError::DuplicateTxidReusesLiveOutput { txid: cb_txid, index: idx });
+            }
+        }
         for (idx, txout) in coinbase.outputs.iter().enumerate() {
             self.utxo.add(&cb_txid, idx as i64, txout, height, true);
             added.push((cb_txid.clone(), idx as i64));

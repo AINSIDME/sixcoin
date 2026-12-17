@@ -162,6 +162,37 @@ class Blockchain:
                 return None  # immature coinbase: not yet spendable
             return entry
 
+        def _undo_and_raise(reason: str) -> None:
+            for (txid_, idx_), entry_ in reversed(removed):
+                self.utxo.add(txid_, idx_, entry_, entry_.height, entry_.is_coinbase)
+            for txid_, idx_ in added:
+                self.utxo.spend(txid_, idx_)
+            raise ConsensusError(reason)
+
+        # Security audit finding #3 (2026-12-17, BIP30-style): a transaction's
+        # txid depends only on its own content (inputs/outputs/locktime), not
+        # on the real height of the block that mines it. Nothing previously
+        # stopped a miner from replaying the *exact same coinbase bytes* --
+        # same witness-declared height, same "extra" nonce, same reward
+        # address and value -- inside a block at a much later real height.
+        # Since UTXOSet.add() unconditionally overwrites, replaying a txid
+        # that already has a live (unspent) entry either re-freezes someone's
+        # already-matured balance as freshly-immature, or -- if that output
+        # was already legitimately spent -- resurrects it as a brand-new
+        # spendable UTXO, duplicating money that was already spent once.
+        # Reproduced end-to-end in tests/test_security_audit.py
+        # (duplicate_coinbase_txid_cannot_resurrect_an_already_spent_output).
+        # Matches how Bitcoin Core actually closed BIP30: reject any tx whose
+        # txid still has any live output before this block, for every tx in
+        # the block, coinbase included.
+        def _reject_if_txid_reuses_a_live_output(txid: str, num_outputs: int) -> None:
+            for idx in range(num_outputs):
+                if self.utxo.contains(txid, idx):
+                    _undo_and_raise(
+                        f"duplicate-txid-reuses-live-output: {txid} output {idx} "
+                        "already exists as an unspent output from an earlier block"
+                    )
+
         total_fees = 0
         for tx in block.txs[1:]:
             try:
@@ -175,19 +206,13 @@ class Blockchain:
                 entry = self.utxo.spend(*op)
                 removed.append((op, entry))
             txid = tx.txid()
+            _reject_if_txid_reuses_a_live_output(txid, len(tx.outputs))
             for idx, txout in enumerate(tx.outputs):
                 self.utxo.add(txid, idx, txout, height, is_coinbase=False)
                 added.append((txid, idx))
 
         coinbase = block.txs[0]
         expected_subsidy = params.subsidy_at_height(height)
-
-        def _undo_and_raise(reason: str) -> None:
-            for (txid_, idx_), entry_ in reversed(removed):
-                self.utxo.add(txid_, idx_, entry_, entry_.height, entry_.is_coinbase)
-            for txid_, idx_ in added:
-                self.utxo.spend(txid_, idx_)
-            raise ConsensusError(reason)
 
         # Security audit finding #1 (2026-12-16): the sum-only check below
         # ("claimed <= subsidy + fees") used to be the *only* check on a
@@ -214,6 +239,7 @@ class Blockchain:
                 f"max allowed {expected_subsidy + total_fees} (subsidy {expected_subsidy} + fees {total_fees})"
             )
         cb_txid = coinbase.txid()
+        _reject_if_txid_reuses_a_live_output(cb_txid, len(coinbase.outputs))
         for idx, txout in enumerate(coinbase.outputs):
             self.utxo.add(cb_txid, idx, txout, height, is_coinbase=True)
             added.append((cb_txid, idx))
