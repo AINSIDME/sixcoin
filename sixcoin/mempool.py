@@ -27,9 +27,34 @@ class Mempool:
         return len(self.txs)
 
     def _lookup(self, txid: str, index: int):
+        # Security audit finding #12 (2026-12-17): this used to return
+        # whatever chain.utxo.get() gave back, with no maturity check at
+        # all -- unlike chainstate._validate_and_apply_txs's own lookup,
+        # which rejects an immature coinbase output. That let a tx
+        # spending a just-mined (not yet mature) coinbase output sit in
+        # the mempool as "accepted," even though mine_blocks() would then
+        # build a block template around it, waste the whole PoW attempt
+        # when chain.accept_block() rejects that block for the exact same
+        # maturity reason, and repeat forever: select_for_block() returns
+        # txs in a fixed order, so a stuck immature-spend sitting early in
+        # the pool blocks every tx behind it from ever being mined, not
+        # just itself. A node also relays whatever its mempool accepts, so
+        # this tx could reach and stall every other synced node's mining
+        # too, not just the one that first accepted it. Reproduced
+        # end-to-end in tests/test_security_audit.py
+        # (test_finding12_...). Maturity is checked against the height the
+        # *next* block would actually have (tip_height + 1), exactly
+        # matching chainstate's own check at block-application time, so a
+        # tx becomes mempool-eligible in precisely the same block it would
+        # first be mineable in -- no earlier, no later.
         if (txid, index) in self._spent_outpoints:
             return None
-        return self.chain.utxo.get(txid, index)
+        entry = self.chain.utxo.get(txid, index)
+        if entry is None:
+            return None
+        if entry.is_coinbase and (self.chain.tip_height + 1 - entry.height) < params.COINBASE_MATURITY:
+            return None
+        return entry
 
     def accept(self, tx: Transaction) -> int:
         if tx.is_coinbase():

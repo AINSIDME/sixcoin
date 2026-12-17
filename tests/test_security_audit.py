@@ -23,10 +23,10 @@ from __future__ import annotations
 
 from sixcoin import crypto, miner, params
 from sixcoin.chainstate import Blockchain, ConsensusError
-from sixcoin.mempool import Mempool
+from sixcoin.mempool import Mempool, MempoolRejectError
 from sixcoin.transaction import COINBASE_PREV_INDEX, COINBASE_PREV_TXID, Transaction, TxIn, TxOut
 
-from sixcoin.wallet import StoredKey, Wallet, approve_and_sign, prepare_send
+from sixcoin.wallet import SpendableUTXO, StoredKey, Wallet, approve_and_sign, prepare_send
 
 from .helpers import TEST_DIFFICULTY_BITS, fresh_chain, mature_utxos, mine_n
 
@@ -694,6 +694,45 @@ def test_finding11_our_own_hello_is_sent_before_the_recv_thread_can_react_to_any
         f"on_peer_connected (which sends our hello) must run before the recv thread starts, got {call_order}"
     )
     _ = real_on_peer_connected  # unused except to document what was swapped out
+
+
+def test_finding12_mempool_rejects_a_spend_of_an_immature_coinbase_output():
+    """Finding #12 (CONFIRMED, fixed): Mempool._lookup used to return
+    whatever chain.utxo.get() gave back with no maturity check at all,
+    unlike chainstate._validate_and_apply_txs's own lookup (which rejects
+    an immature coinbase output). That let a tx spending a just-mined
+    coinbase sit in the mempool as "accepted" -- confirmed via direct
+    reproduction before this fix: mempool.accept() returned a fee instead
+    of raising. The consequence is worse than a single bad tx: mine_blocks
+    builds every candidate block template from select_for_block()'s fixed
+    order, so a stuck immature-spend sitting anywhere in the pool makes
+    chain.accept_block() reject *every* mined block forever (wasting the
+    whole PoW attempt each time) and blocks every other queued tx behind
+    it from ever being confirmed -- and since a node relays whatever its
+    mempool accepts, the same stuck tx can reach and stall every other
+    synced node's mining too, not just the one that first accepted it.
+    """
+    chain, miner_kp = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS)
+    mempool = Mempool(chain)
+    mine_n(chain, mempool, 1, miner_kp.address)
+
+    cb_entries = [(k, v) for k, v in chain.utxo.snapshot().items() if v.is_coinbase]
+    assert cb_entries, "mine_n should have produced a coinbase UTXO"
+    (txid, idx), entry = cb_entries[0]
+    assert (chain.tip_height - entry.height) < params.COINBASE_MATURITY, "test setup must use a genuinely immature coinbase"
+
+    w = Wallet(path="unused-in-memory-wallet.json")
+    w.keys = [StoredKey(label="miner", secret_hex=miner_kp.secret_hex)]
+    utxo = SpendableUTXO(txid=txid, index=idx, value=entry.value, address=miner_kp.address)
+    req = prepare_send([utxo], miner_kp.address, amount=entry.value - 100, fee=100, change_address=miner_kp.address)
+    immature_spend = approve_and_sign(req, w, use_hybrid_pq=False)
+
+    try:
+        mempool.accept(immature_spend)
+    except MempoolRejectError:
+        pass  # expected: rejected for the same reason a block containing it would be
+    else:
+        raise AssertionError("mempool accepted a spend of an immature coinbase output")
 
 
 def test_legitimate_zero_value_coinbase_still_accepted():

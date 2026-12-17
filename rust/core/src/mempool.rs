@@ -54,6 +54,21 @@ impl Mempool {
         }
         let spent_outpoints = &self.spent_outpoints;
         let utxo = &chain.utxo;
+        // Security audit finding #12 (2026-12-17) / Rust parity: see
+        // `sixcoin/mempool.py::Mempool._lookup`'s identical fix. This
+        // closure used to return whatever `utxo.get()` gave back with no
+        // maturity check, unlike `chainstate.rs`'s own block-application
+        // lookup (which rejects an immature coinbase output), letting a
+        // tx spending a just-mined coinbase sit in the mempool as
+        // "accepted" and then get selected into every mined block
+        // template forever, wasting the PoW each time `accept_block`
+        // rejects it for the same maturity reason -- and blocking every
+        // other mempool tx queued behind it, since `select_for_block`
+        // doesn't skip entries. `tip_height() + 1` matches the height the
+        // next block would actually have, exactly mirroring
+        // `chainstate.rs`'s own check at block-application time.
+        let next_height = chain.tip_height() + 1;
+        let maturity = chain.params.coinbase_maturity;
         let fee = tx.verify(
             |t, i| {
                 let op = (t.to_string(), i);
@@ -61,6 +76,9 @@ impl Mempool {
                     return None;
                 }
                 let entry = utxo.get(t, i)?;
+                if entry.is_coinbase && next_height.saturating_sub(entry.height) < maturity {
+                    return None;
+                }
                 Some(SpentOutput { value: entry.value, script: entry.script.clone() })
             },
             chain.params.require_hybrid_pq,
