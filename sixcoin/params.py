@@ -83,6 +83,17 @@ MAX_PEER_CONNECTIONS = 16
 PEER_RATE_LIMIT_MSGS_PER_SEC = 50
 PEER_RATE_LIMIT_BURST = 100
 MEMPOOL_MAX_TXS = 10_000
+# Security audit finding #8 (2026-12-17): a block whose prev_hash is unknown
+# raises KeyError in Blockchain.accept_block() *before* any proof-of-work or
+# structural check runs (see Node._try_accept_block) -- so a peer can stash
+# an unbounded number of "orphan" blocks in Node.orphans at essentially zero
+# cost (no real mining work needed, just a plausible-looking message under
+# MAX_MESSAGE_BYTES). Node.orphans used to have no size limit at all: an
+# unbounded memory-exhaustion DoS from a single misbehaving peer, bounded
+# only by how fast it could keep sending (the per-peer rate limiter slows
+# this but never stops it). Oldest orphans are evicted (FIFO) once this is
+# exceeded -- see Node._try_accept_block.
+MAX_ORPHAN_BLOCKS = 50
 
 
 def target_from_bits(bits: int) -> int:

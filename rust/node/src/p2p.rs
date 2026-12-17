@@ -60,6 +60,21 @@ pub struct Peer {
     pub stats: Mutex<PeerStats>,
     pub best_height: AtomicI64,
     pub best_hash: Mutex<Option<String>>,
+    /// Security audit findings #9/#10 (2026-12-17) / Rust parity: set once
+    /// `Node::on_hello` has accepted this peer's handshake (matching
+    /// network magic). `P2PNode` itself never reads this -- same as the
+    /// Python port's `Peer.handshake_ok`, it's a convention a `Dispatch`
+    /// impl (here, `Node`) applies on top of this generic transport, which
+    /// stays usable by callers (and tests) that never establish any
+    /// handshake at all.
+    handshake_ok: AtomicBool,
+    /// Security audit finding #10 (2026-12-17) / Rust parity: set once
+    /// *our own* hello has actually been sent to this peer (not merely
+    /// queued). `broadcast()` below excludes any peer where this is still
+    /// false, so a block/tx broadcast from another thread can never
+    /// overtake our own hello on the wire -- see finding #11, the ordering
+    /// bug that made overtaking possible in the first place.
+    our_hello_sent: AtomicBool,
 }
 
 impl Peer {
@@ -78,6 +93,22 @@ impl Peer {
 
     pub fn is_alive(&self) -> bool {
         self.alive.load(Ordering::SeqCst)
+    }
+
+    pub fn handshake_ok(&self) -> bool {
+        self.handshake_ok.load(Ordering::SeqCst)
+    }
+
+    pub fn mark_handshake_ok(&self) {
+        self.handshake_ok.store(true, Ordering::SeqCst);
+    }
+
+    pub fn our_hello_sent(&self) -> bool {
+        self.our_hello_sent.load(Ordering::SeqCst)
+    }
+
+    pub fn mark_our_hello_sent(&self) {
+        self.our_hello_sent.store(true, Ordering::SeqCst);
     }
 
     pub fn close(&self, reason: &str) {
@@ -163,11 +194,22 @@ impl P2PNode {
                 stats: Mutex::new(PeerStats::default()),
                 best_height: AtomicI64::new(-1),
                 best_hash: Mutex::new(None),
+                handshake_ok: AtomicBool::new(false),
+                our_hello_sent: AtomicBool::new(false),
             });
             peers.push(Arc::clone(&peer));
             drop(peers);
-            self.spawn_recv_loop(Arc::clone(&peer), stream);
+            // Security audit finding #11 (2026-12-17) / Rust parity: call
+            // `on_peer_connected` (which sends our own hello) BEFORE
+            // starting the recv loop thread, not after. Starting the recv
+            // thread first let a fast-replying remote's hello be processed
+            // by *our* recv thread before this thread had actually sent
+            // our own hello out, reversing the wire order to
+            // [their-reaction-trigger, our hello] from the other side's
+            // point of view. See `sixcoin/p2p.py`'s identical fix and
+            // `tests/test_security_audit.py::test_finding11_...`.
             self.dispatch().on_peer_connected(&peer);
+            self.spawn_recv_loop(Arc::clone(&peer), stream);
         }
     }
 
@@ -199,11 +241,15 @@ impl P2PNode {
             stats: Mutex::new(PeerStats::default()),
             best_height: AtomicI64::new(-1),
             best_hash: Mutex::new(None),
+            handshake_ok: AtomicBool::new(false),
+            our_hello_sent: AtomicBool::new(false),
         });
         peers.push(Arc::clone(&peer));
         drop(peers);
-        self.spawn_recv_loop(Arc::clone(&peer), stream);
+        // Security audit finding #11 (2026-12-17) / Rust parity: see the
+        // identical reordering and comment in `accept_loop` above.
         self.dispatch().on_peer_connected(&peer);
+        self.spawn_recv_loop(Arc::clone(&peer), stream);
         Some(peer)
     }
 
@@ -289,13 +335,24 @@ impl P2PNode {
         });
     }
 
+    /// Security audit finding #10 (2026-12-17) / Rust parity: a peer we
+    /// have just accepted (and whose recv loop is already running) but
+    /// haven't yet sent our own hello to must not receive a broadcast from
+    /// another thread first -- see finding #9 (`Node::on_message`'s
+    /// handshake gate), which would otherwise silently drop whatever
+    /// arrived ahead of that hello on the remote end, since it hasn't
+    /// handshaken with us either. See `sixcoin/p2p.py`'s identical filter.
     pub fn broadcast(&self, msg: &serde_json::Value, exclude: Option<&Arc<Peer>>) {
         let targets: Vec<Arc<Peer>> = self
             .peers
             .lock()
             .unwrap()
             .iter()
-            .filter(|p| p.is_alive() && exclude.map(|e| !Arc::ptr_eq(p, e)).unwrap_or(true))
+            .filter(|p| {
+                p.is_alive()
+                    && p.our_hello_sent()
+                    && exclude.map(|e| !Arc::ptr_eq(p, e)).unwrap_or(true)
+            })
             .cloned()
             .collect();
         for p in targets {
@@ -324,6 +381,11 @@ mod tests {
     impl Dispatch for Recorder {
         fn on_peer_connected(&self, peer: &Arc<Peer>) {
             peer.send(&serde_json::json!({"t": "hello", "from": peer.addr}));
+            // A real `Dispatch` (`Node`) marks this right after sending its
+            // own hello -- see finding #10's `broadcast()` filter above,
+            // which this test's `broadcast()` call would otherwise be
+            // silently skipped by.
+            peer.mark_our_hello_sent();
         }
         fn on_message(&self, _peer: &Arc<Peer>, msg: serde_json::Value) {
             let _ = self.tx.lock().unwrap().send(msg);

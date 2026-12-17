@@ -65,6 +65,43 @@ class Peer:
         self.stats = PeerStats()
         self.best_height = -1
         self.best_hash: Optional[str] = None
+        # Security audit finding #10 (2026-12-17): set True once Node has
+        # sent ITS OWN "hello" to this peer (see Node._on_peer_connected).
+        # broadcast() below excludes any peer where this is still False --
+        # closing a race finding #9's fix exposed: a brand-new peer is
+        # appended to self.peers (making it a broadcast target) BEFORE
+        # on_peer_connected() sends our hello to it, so another thread's
+        # already-in-flight broadcast (e.g. a block just mined, or a tx
+        # just received from a different, already-connected peer) could
+        # reach this socket before our own hello does. Once finding #9 made
+        # the OTHER side require a completed handshake before processing
+        # anything else, such a prematurely-delivered inv_block/inv_tx
+        # would simply be silently dropped there -- not catastrophic (the
+        # normal post-handshake height-comparison sync still catches up
+        # the peer), but a real, observed intermittent desync in
+        # tests/test_p2p_resilience.py's multi-node partition/reconnect
+        # tests once finding #9 was fixed. Harmless to skip broadcasting to
+        # a peer that hasn't had our hello sent yet: it will get fully
+        # caught up via the explicit get_blocks exchange _on_hello already
+        # does once both hellos have actually gone through.
+        self.our_hello_sent = False
+        # Security audit finding #9 (2026-12-17): not read or written by
+        # this generic transport layer at all -- it exists here purely as a
+        # place for a caller with its own handshake convention (Node's
+        # "hello" message, see Node._on_hello and Node.__init__'s
+        # _require_handshake-wrapped handler registration) to record
+        # whether this peer has completed it, and gate its OWN handlers on
+        # that. Before this fix, a peer that never sent "hello" at all
+        # could still get every one of Node's other message types
+        # processed (and, for read-only requests like get_block/get_tx,
+        # answered), skipping the one cheap check ("are we even on the
+        # same network?") Node's own comments claimed happened before any
+        # other work. P2PNode._dispatch deliberately does NOT gate on this
+        # itself -- this layer has no concept of "hello" or any other
+        # message-level protocol, by design (see tests/test_dos_resilience.py
+        # and tests/test_fuzz_parsers.py, which drive it directly without
+        # ever sending a "hello").
+        self.handshake_ok = False
 
     def send(self, msg: dict) -> None:
         if not self.alive:
@@ -193,9 +230,29 @@ class P2PNode:
                     continue
                 peer = Peer(sock, addr, self, outbound=False)
                 self.peers.append(peer)
-            threading.Thread(target=peer._recv_loop, daemon=True).start()
+            # Security audit finding #11 (2026-12-17): on_peer_connected
+            # (which sends OUR hello) used to run AFTER the recv thread
+            # below was already started. If the remote side replies fast
+            # enough -- which it does, since both sides send hello
+            # synchronously and immediately on connect -- this node's own
+            # recv thread could process the remote's hello and react to it
+            # (e.g. Node._on_hello sending "get_blocks") BEFORE this node
+            # had sent its OWN hello out. That reverses the write order on
+            # this socket to [get_blocks, hello] instead of
+            # [hello, get_blocks], so the remote receives "get_blocks"
+            # before this node's hello -- which finding #9's handshake gate
+            # then silently drops, since the remote hasn't processed this
+            # node's hello yet at that point. Never retried afterward: a
+            # real, observed intermittent desync in
+            # tests/test_p2p_resilience.py's reconnect-after-partition
+            # tests once finding #9 was fixed. Harmless before finding #9,
+            # since nothing gated on message order yet. Fixed by sending
+            # our hello FIRST, guaranteeing it's the first thing we ever
+            # write to this socket, before anything we receive can trigger
+            # a reactive send of our own.
             if self.on_peer_connected:
                 self.on_peer_connected(peer)
+            threading.Thread(target=peer._recv_loop, daemon=True).start()
 
     def connect(self, host: str, port: int, timeout: float = 5.0) -> Optional[Peer]:
         try:
@@ -221,9 +278,13 @@ class P2PNode:
                 return None
             peer = Peer(sock, (host, port), self, outbound=True)
             self.peers.append(peer)
-        threading.Thread(target=peer._recv_loop, daemon=True).start()
+        # Security audit finding #11: see _accept_loop's identical fix
+        # above -- our own hello must be the first thing written to this
+        # socket, before the recv thread starts and can react to whatever
+        # the remote sends back.
         if self.on_peer_connected:
             self.on_peer_connected(peer)
+        threading.Thread(target=peer._recv_loop, daemon=True).start()
         return peer
 
     def connect_with_retry(self, host: str, port: int, initial_delay: float = 1.0,
@@ -270,8 +331,15 @@ class P2PNode:
         return t
 
     def broadcast(self, msg: dict, exclude: Optional[Peer] = None) -> None:
+        # Security audit finding #10: skip a peer we haven't sent OUR OWN
+        # hello to yet -- see Peer.our_hello_sent's docstring for the race
+        # this closes. A peer connected via plain connect()/accept() (no
+        # on_peer_connected callback set, e.g. in tests that drive P2PNode
+        # directly) never has this set at all, so it's simply never a
+        # broadcast target -- harmless, since nothing in that case ever
+        # calls broadcast() either.
         with self._peers_lock:
-            targets = [p for p in self.peers if p is not exclude and p.alive]
+            targets = [p for p in self.peers if p is not exclude and p.alive and p.our_hello_sent]
         for p in targets:
             p.send(msg)
 

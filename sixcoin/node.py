@@ -35,15 +35,35 @@ class Node:
 
         self.p2p.on_peer_connected = self._on_peer_connected
         self.p2p.on("hello", self._on_hello)
-        self.p2p.on("get_blocks", self._on_get_blocks)
-        self.p2p.on("blocks", self._on_blocks)
-        self.p2p.on("inv_block", self._on_inv_block)
-        self.p2p.on("get_block", self._on_get_block)
-        self.p2p.on("block", self._on_block)
-        self.p2p.on("inv_tx", self._on_inv_tx)
-        self.p2p.on("get_tx", self._on_get_tx)
-        self.p2p.on("tx", self._on_tx)
-        self.p2p.on("ping", lambda peer, msg: peer.send({"t": "pong"}))
+        self.p2p.on("get_blocks", self._require_handshake(self._on_get_blocks))
+        self.p2p.on("blocks", self._require_handshake(self._on_blocks))
+        self.p2p.on("inv_block", self._require_handshake(self._on_inv_block))
+        self.p2p.on("get_block", self._require_handshake(self._on_get_block))
+        self.p2p.on("block", self._require_handshake(self._on_block))
+        self.p2p.on("inv_tx", self._require_handshake(self._on_inv_tx))
+        self.p2p.on("get_tx", self._require_handshake(self._on_get_tx))
+        self.p2p.on("tx", self._require_handshake(self._on_tx))
+        self.p2p.on("ping", self._require_handshake(lambda peer, msg: peer.send({"t": "pong"})))
+
+    @staticmethod
+    def _require_handshake(handler):
+        """Security audit finding #9 (2026-12-17): Node._on_hello's own
+        comment already CLAIMED "no get_blocks, no further sync, nothing"
+        happens before a peer's network_magic is checked -- that was
+        aspirational, not actually enforced anywhere. Every handler except
+        "hello" itself is now wrapped with this, so a peer that never sent
+        a "hello" with a matching network_magic gets every other message
+        type silently dropped, not processed (and, for the several
+        read-only request types, not answered either). Lives here, not in
+        P2PNode._dispatch, because handshake is a Node-level convention
+        the generic P2P transport layer has no concept of -- see
+        Peer.handshake_ok's docstring in sixcoin/p2p.py.
+        """
+        def wrapped(peer: Peer, msg: dict) -> None:
+            if not peer.handshake_ok:
+                return
+            handler(peer, msg)
+        return wrapped
 
     def _logmsg(self, msg: str) -> None:
         self.log.append(msg)
@@ -133,6 +153,7 @@ class Node:
         with self.lock:
             peer.send({"t": "hello", "network_magic": params.NETWORK_MAGIC,
                        "best_height": self.chain.tip_height, "best_hash": self.chain.tip_hash})
+        peer.our_hello_sent = True  # security audit finding #10: see Peer.our_hello_sent's docstring
 
     def _on_hello(self, peer: Peer, msg: dict) -> None:
         # Reject a peer on a different network before doing anything else with
@@ -147,6 +168,14 @@ class Node:
             peer.close(f"network magic mismatch (peer sent {msg.get('network_magic')!r}, "
                        f"this node is {params.NETWORK_MAGIC!r})")
             return
+        # Security audit finding #9: this comment above already claimed "no
+        # get_blocks, no further sync, nothing" happens before this check --
+        # that was aspirational, not actually enforced: P2PNode._dispatch
+        # had no gate of its own, so any OTHER message type from a peer that
+        # never sent "hello" at all was still processed in full. Fixed by
+        # setting this flag, which _dispatch now checks for every message
+        # type except "hello" itself.
+        peer.handshake_ok = True
         peer.best_height = msg["best_height"]
         peer.best_hash = msg["best_hash"]
         with self.lock:
@@ -222,6 +251,12 @@ class Node:
             try:
                 result: Optional[str] = self.chain.accept_block(block)
             except KeyError:
+                # Security audit finding #8: bound self.orphans -- see
+                # params.MAX_ORPHAN_BLOCKS's docstring for why this is
+                # needed (an unknown-parent block costs its sender nothing
+                # to produce, unlike a real mined block).
+                if bhash not in self.orphans and len(self.orphans) >= params.MAX_ORPHAN_BLOCKS:
+                    self.orphans.pop(next(iter(self.orphans)))  # evict oldest (dicts preserve insertion order)
                 self.orphans[bhash] = block
                 result = None
             except ConsensusError as e:

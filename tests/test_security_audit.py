@@ -495,6 +495,207 @@ def test_finding7_persist_chain_holds_the_lock_for_the_full_write_not_just_the_s
         assert _Path(store).exists(), "the write must still complete normally once unblocked"
 
 
+def test_finding8_orphan_block_storage_is_bounded_not_unbounded():
+    """Finding #8 (CONFIRMED, fixed): Blockchain.accept_block() raises
+    KeyError on an unknown prev_hash BEFORE any proof-of-work or structural
+    check runs (self.blocks[block.prev_hash] is the very first thing it
+    does) -- so a peer can stash an unbounded number of fake "orphan"
+    blocks in Node.orphans at essentially zero cost: no real mining work
+    needed, just a plausible-looking "block" message under
+    MAX_MESSAGE_BYTES. Node.orphans used to have no size limit at all --
+    an unbounded memory-exhaustion DoS from a single misbehaving peer,
+    slowed only by the existing per-peer rate limiter, never stopped by it.
+    """
+    from sixcoin.block import Block, genesis_block
+    from sixcoin.node import Node
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    g = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", 0, g)  # P2P socket is never bound: start() is never called
+
+    flood_size = params.MAX_ORPHAN_BLOCKS + 20
+    for i in range(flood_size):
+        fake_prev = f"{i:064x}"  # never matches any real block hash in this chain
+        coinbase = Transaction.new_coinbase(1, kp.address, params.subsidy_at_height(1), extra=f"orphan-{i}")
+        block = Block(height=1, prev_hash=fake_prev, timestamp=params.GENESIS_TIMESTAMP, target=target, nonce=i, txs=[coinbase])
+        node._try_accept_block(block, None)
+
+    assert flood_size > params.MAX_ORPHAN_BLOCKS, "sanity: the flood must actually exceed the limit to test anything"
+    assert len(node.orphans) <= params.MAX_ORPHAN_BLOCKS, (
+        f"orphan storage must be bounded to MAX_ORPHAN_BLOCKS ({params.MAX_ORPHAN_BLOCKS}), "
+        f"got {len(node.orphans)} after sending {flood_size} zero-cost fake orphans"
+    )
+
+
+def test_finding9_non_hello_messages_are_ignored_before_a_handshake_completes():
+    """Finding #9 (CONFIRMED, fixed): Node._on_hello's own comment already
+    CLAIMED "no get_blocks, no further sync, nothing" happens before a
+    peer's network_magic is checked against this node's -- that was
+    aspirational, not actually enforced anywhere. Every other handler
+    (get_blocks, blocks, inv_block, get_block, block, inv_tx, get_tx, tx,
+    ping) was registered directly on P2PNode, with nothing gating it on
+    whether that peer had ever sent "hello" at all -- so a peer skipping
+    the handshake entirely still got every one of those processed (and,
+    for the read-only request types, answered). Fixed by wrapping every
+    handler except "hello" itself with Node._require_handshake.
+
+    Deliberately exercises this at the Node level (not raw P2PNode): the
+    generic P2P transport layer has no concept of "hello" or handshake at
+    all by design (see tests/test_dos_resilience.py and
+    tests/test_fuzz_parsers.py, which drive P2PNode directly without ever
+    sending one), so the gate has to live, and be tested, where the
+    "hello" convention itself lives -- in Node.
+    """
+    from sixcoin.block import genesis_block
+    from sixcoin.node import Node
+    from sixcoin.p2p import Peer
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    g = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", 0, g)  # P2P socket is never bound: start() is never called
+
+    class _RecordingSocket:
+        def __init__(self):
+            self.sent: list[bytes] = []
+
+        def sendall(self, data):
+            self.sent.append(data)
+
+        def close(self):
+            pass
+
+    sock = _RecordingSocket()
+    peer = Peer(sock, ("203.0.113.1", 12345), node.p2p, outbound=False)
+    assert not peer.handshake_ok, "sanity: a freshly-connected peer has not shaken hands yet"
+
+    # _on_get_blocks unconditionally calls peer.send(...) at the end, so a
+    # dispatched "get_blocks" that actually ran is directly observable here.
+    node.p2p._dispatch(peer, {"t": "get_blocks", "from_height": 0})
+    assert sock.sent == [], "a get_blocks before handshake must be dropped, not processed/answered"
+
+    node.p2p._dispatch(peer, {"t": "hello", "network_magic": params.NETWORK_MAGIC,
+                               "best_height": 0, "best_hash": node.chain.tip_hash})
+    assert peer.handshake_ok, "a hello with a matching network_magic must complete the handshake"
+
+    node.p2p._dispatch(peer, {"t": "get_blocks", "from_height": 0})
+    assert sock.sent, "once handshake_ok is set, other message types must be processed and answered normally"
+
+
+def test_finding10_broadcast_skips_a_peer_we_have_not_said_hello_to_yet():
+    """Finding #10 (CONFIRMED, fixed): closes a race finding #9's fix
+    exposed. A brand-new peer is appended to self.peers (making it a
+    broadcast() target) before on_peer_connected() sends our OWN hello to
+    it, so another thread's already-in-flight broadcast (e.g. a block just
+    mined, or a tx just received from a different, already-connected peer)
+    could reach that socket before our own hello does. Once finding #9
+    made the remote side require a completed handshake before processing
+    anything else, such a prematurely-delivered message would simply be
+    silently dropped there. Fixed by having Peer.our_hello_sent gate
+    broadcast()'s target list.
+    """
+    from sixcoin.p2p import P2PNode, Peer
+
+    node_p2p = P2PNode("127.0.0.1", 0)  # socket is never bound: start() is never called
+
+    class _RecordingSocket:
+        def __init__(self):
+            self.sent: list[bytes] = []
+
+        def sendall(self, data):
+            self.sent.append(data)
+
+        def close(self):
+            pass
+
+    sock = _RecordingSocket()
+    peer = Peer(sock, ("203.0.113.1", 12345), node_p2p, outbound=False)
+    with node_p2p._peers_lock:
+        node_p2p.peers.append(peer)
+    assert not peer.our_hello_sent, "sanity: our own hello has not been sent to this peer yet"
+
+    node_p2p.broadcast({"t": "inv_block", "hash": "aa" * 32})
+    assert sock.sent == [], "a peer we haven't sent our own hello to yet must not be a broadcast target"
+
+    peer.our_hello_sent = True  # simulates what Node._on_peer_connected now does right after sending hello
+    node_p2p.broadcast({"t": "inv_block", "hash": "aa" * 32})
+    assert sock.sent, "once our_hello_sent is set, broadcast must reach this peer normally"
+
+
+def test_finding11_our_own_hello_is_sent_before_the_recv_thread_can_react_to_anything():
+    """Finding #11 (CONFIRMED, fixed): P2PNode.connect() and _accept_loop()
+    used to start this peer's recv thread BEFORE calling on_peer_connected
+    (which sends our own hello). If the remote side replies fast enough --
+    which it reliably does, since both sides send hello synchronously and
+    immediately on connect -- this node's recv thread could process the
+    remote's hello and react to it (Node._on_hello sending "get_blocks")
+    before this node had sent its OWN hello out, reversing the write order
+    on the socket to [get_blocks, hello] instead of [hello, get_blocks].
+    The remote then receives "get_blocks" before this node's hello, which
+    finding #9's handshake gate silently drops (not yet handshaken at that
+    point) -- never retried afterward. This was a real, observed
+    intermittent failure in tests/test_p2p_resilience.py's
+    reconnect-after-partition tests (roughly 1/3 of runs) once finding #9
+    was fixed, closed by sending our hello before starting the recv thread
+    in both connect() and _accept_loop().
+
+    Proven structurally: on_peer_connected must run, and complete, before
+    the thread that would process a reaction to an inbound message is even
+    started -- recorded here via call order, not real socket timing (which
+    is exactly what made this intermittent rather than deterministic).
+    """
+    import threading as _threading
+    from unittest import mock
+
+    from sixcoin.block import genesis_block
+    from sixcoin.node import Node
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    g = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", 0, g)  # P2P socket is never bound: start() is never called
+
+    call_order: list[str] = []
+    real_on_peer_connected = node._on_peer_connected
+
+    def recording_on_peer_connected(peer):
+        call_order.append("on_peer_connected")
+        # Avoid a real socket write (this peer's socket is fake below).
+        peer.our_hello_sent = True
+
+    node.p2p.on_peer_connected = recording_on_peer_connected
+
+    real_thread_init = _threading.Thread.__init__
+
+    def recording_thread_init(self, *args, target=None, **kwargs):
+        if target is not None and getattr(target, "__name__", "") == "_recv_loop":
+            call_order.append("recv_loop_thread_started")
+            target = lambda: None  # never actually run a real recv loop in this test
+        real_thread_init(self, *args, target=target, **kwargs)
+
+    class _FakeSocket:
+        def settimeout(self, value):
+            pass
+
+        def sendall(self, data):
+            pass
+
+        def close(self):
+            pass
+
+    # Exercises the real connect() code path, against a fake socket (via
+    # monkeypatching socket.create_connection), not a re-implementation of it.
+    with mock.patch.object(_threading.Thread, "__init__", recording_thread_init):
+        with mock.patch("socket.create_connection", return_value=_FakeSocket()):
+            node.p2p.connect("127.0.0.1", 1)
+
+    assert call_order == ["on_peer_connected", "recv_loop_thread_started"], (
+        f"on_peer_connected (which sends our hello) must run before the recv thread starts, got {call_order}"
+    )
+    _ = real_on_peer_connected  # unused except to document what was swapped out
+
+
 def test_legitimate_zero_value_coinbase_still_accepted():
     """Guards against an overcorrection: a coinbase may always legitimately
     claim less than the maximum allowed, including exactly 0 -- which is

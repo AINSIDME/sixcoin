@@ -22,6 +22,22 @@ use sixcoin_core::tx::Transaction;
 
 use crate::p2p::{Dispatch, P2PNode, Peer};
 
+/// Security audit finding #8 (2026-12-17) / Rust parity: `accept_block()`
+/// returns `ConsensusError::Orphan` for an unknown `prev_hash` BEFORE any
+/// proof-of-work or structural check runs, so a peer can stash an
+/// unbounded number of fake "orphan" blocks in `NodeState::orphans` at
+/// essentially zero cost -- no real mining work needed, just a
+/// plausible-looking message under the P2P layer's own message-size limit.
+/// `orphans` used to have no size limit at all. A plain `HashMap` has no
+/// defined iteration/insertion order, so eviction here is arbitrary-entry,
+/// not strict FIFO like the Python port's -- the security property that
+/// matters (a hard upper bound on memory) holds either way, and adding a
+/// dependency (e.g. an ordered map) just to get FIFO ordering isn't worth
+/// it for a purely defensive limit. See `sixcoin/node.py`'s
+/// `MAX_ORPHAN_BLOCKS` and `tests/test_security_audit.py`'s
+/// `test_finding8_...` for the Python regression test this mirrors.
+pub const MAX_ORPHAN_BLOCKS: usize = 50;
+
 #[derive(Debug, thiserror::Error)]
 pub enum NodeError {
     #[error("io error: {0}")]
@@ -279,10 +295,27 @@ impl Node {
             "best_height": state.chain.tip_height(),
             "best_hash": state.chain.tip_hash(),
         }));
+        drop(state);
+        // Security audit finding #10 (2026-12-17): see `Peer::our_hello_sent`
+        // and `P2PNode::broadcast`'s filter on it.
+        peer.mark_our_hello_sent();
     }
 
+    /// Security audit finding #9 (2026-12-17): every message type except
+    /// "hello" itself used to be handled regardless of whether this peer
+    /// had ever completed a handshake, despite `on_hello`'s own comment
+    /// below claiming otherwise -- that comment was aspirational, not
+    /// enforced. A peer that never sends "hello" (or omits/mismatches
+    /// network_magic, which `on_hello` closes the connection for) could
+    /// still get every other message type processed and, for read-only
+    /// requests, answered. See `sixcoin/node.py`'s identical
+    /// `_require_handshake` gate and `tests/test_security_audit.py`'s
+    /// `test_finding9_...` for the Python regression test this mirrors.
     fn on_message(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
         let Some(t) = msg.get("t").and_then(|v| v.as_str()) else { return };
+        if t != "hello" && !peer.handshake_ok() {
+            return;
+        }
         match t {
             "hello" => self.on_hello(peer, msg),
             "get_blocks" => self.on_get_blocks(peer, msg),
@@ -301,7 +334,8 @@ impl Node {
     /// Rejects a peer on a different network before doing anything else
     /// with it -- no get_blocks, no further sync, nothing. A peer that
     /// omits network_magic entirely (an old or malformed client) is
-    /// treated the same as a mismatch, not given a free pass.
+    /// treated the same as a mismatch, not given a free pass. Enforced (not
+    /// just claimed) by `on_message`'s handshake gate above as of finding #9.
     fn on_hello(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
         let peer_magic = msg.get("network_magic").and_then(|v| v.as_str());
         let our_magic = self.state.lock().unwrap().chain.params.network_magic;
@@ -311,6 +345,7 @@ impl Node {
             ));
             return;
         }
+        peer.mark_handshake_ok();
         let best_height = msg.get("best_height").and_then(|v| v.as_i64()).unwrap_or(-1);
         let best_hash = msg.get("best_hash").and_then(|v| v.as_str()).map(str::to_string);
         peer.best_height.store(best_height, Ordering::SeqCst);
@@ -430,6 +465,12 @@ impl Node {
     /// (via `submit_block`) from the local RPC API -- validates it,
     /// reconciles the mempool, persists, gossips and resolves any orphans
     /// that were waiting on it.
+    /// Exposed for the security-audit regression test proving orphan
+    /// storage is bounded (`MAX_ORPHAN_BLOCKS`), not for production use.
+    pub fn orphan_count(&self) -> usize {
+        self.state.lock().unwrap().orphans.len()
+    }
+
     pub fn try_accept_block(&self, block: Block, from_peer: Option<&Arc<Peer>>) {
         let Ok(bhash) = block.block_hash() else { return };
         let prev_hash = block.prev_hash.clone();
@@ -456,6 +497,11 @@ impl Node {
                         Outcome::Accepted(result)
                     }
                     Err(ConsensusError::Orphan) => {
+                        if !state.orphans.contains_key(&bhash) && state.orphans.len() >= MAX_ORPHAN_BLOCKS {
+                            if let Some(evict) = state.orphans.keys().next().cloned() {
+                                state.orphans.remove(&evict);
+                            }
+                        }
                         state.orphans.insert(bhash.clone(), block);
                         Outcome::Orphan
                     }
