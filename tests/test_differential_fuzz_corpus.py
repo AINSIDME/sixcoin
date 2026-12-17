@@ -285,6 +285,19 @@ def _build_corpus() -> list[dict]:
     tx.sign_input_multisig_hybrid(0, b, (pq_pub2, pq_sec2))  # wrong PQ key for signer b's slot
     add("p2ms_hybrid_substituted_pq_key_for_one_signer", "signer b reveals an unrelated PQ key instead of the one their slot committed to -- must drop below the m=2 threshold", tx, [_spent("9a" * 32, 0, TxOut.to_hybrid_multisig(100, 2, [(a.pubkey_hex, pqa), (b.pubkey_hex, pqb), (c.pubkey_hex, pqc)]))])
 
+    # --- finding #20: an out-of-range multisig threshold must never be creatable ---
+    txin = TxIn(prev_txid="f0" * 32, prev_index=0)
+    evil_script = {"type": "p2ms", "m": 0, "pubkeys": [stranger.pubkey_hex]}
+    tx = Transaction(inputs=[txin], outputs=[TxOut(value=90, script=evil_script)])
+    tx.sign_input_p2pkh(0, owner)
+    add("p2ms_output_with_m_zero_must_be_rejected_at_creation", "finding #20: m=0 used to let ANYONE spend the output later with zero signatures -- must be rejected when the output is created", tx, [_spent("f0" * 32, 0, TxOut.to_address(100, owner.address))])
+
+    txin = TxIn(prev_txid="f1" * 32, prev_index=0)
+    evil_script = {"type": "p2ms", "m": 5, "pubkeys": [stranger.pubkey_hex]}
+    tx = Transaction(inputs=[txin], outputs=[TxOut(value=90, script=evil_script)])
+    tx.sign_input_p2pkh(0, owner)
+    add("p2ms_output_with_m_greater_than_pubkeys_must_be_rejected", "finding #20: m greater than the number of pubkeys makes the output permanently unspendable -- must be rejected at creation", tx, [_spent("f1" * 32, 0, TxOut.to_address(100, owner.address))])
+
     # --- witness padding that stays under the size cap must NOT change the verdict (finding #13's mechanism, confirmed harmless on its own) ---
     txin = TxIn(prev_txid="bc" * 32, prev_index=0)
     tx = Transaction(inputs=[txin], outputs=[TxOut.to_address(90, stranger.address)])

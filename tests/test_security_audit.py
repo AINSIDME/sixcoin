@@ -1239,3 +1239,53 @@ def test_finding19_persist_failure_during_p2p_block_receipt_does_not_skip_orphan
         "even though persisting height 1 failed"
     )
     assert block2_hash not in node.orphans
+
+
+def test_finding20_validate_script_shape_rejects_out_of_range_multisig_thresholds():
+    """Finding #20 (2026-12-17): direct unit test of the new m/pubkeys
+    range check. m=0, m negative, m > len(pubkeys), m as bool/float, and
+    an empty pubkeys list must all be rejected for both "p2ms" and
+    "p2ms_hybrid"; a valid threshold must still be accepted."""
+    pk = "02" + "ab" * 32
+
+    for script_type, extra in (("p2ms", {}), ("p2ms_hybrid", {"pq_hashes": {pk: "cd" * 32}})):
+        with pytest.raises(TxValidationError):
+            validate_script_shape({"type": script_type, "m": 0, "pubkeys": [pk], **extra})
+        with pytest.raises(TxValidationError):
+            validate_script_shape({"type": script_type, "m": -1, "pubkeys": [pk], **extra})
+        with pytest.raises(TxValidationError):
+            validate_script_shape({"type": script_type, "m": 2, "pubkeys": [pk], **extra})
+        with pytest.raises(TxValidationError):
+            validate_script_shape({"type": script_type, "m": True, "pubkeys": [pk], **extra})
+        with pytest.raises(TxValidationError):
+            validate_script_shape({"type": script_type, "m": 1, "pubkeys": [], **extra})
+        validate_script_shape({"type": script_type, "m": 1, "pubkeys": [pk], **extra})  # must not raise
+
+
+def test_finding20_an_m_equals_zero_multisig_output_can_no_longer_be_spent_with_zero_signatures():
+    """Finding #20 (2026-12-17): the critical, fund-impacting reproduction.
+    Before this fix: a transaction creating a "p2ms" output with m=0 was
+    accepted by verify_transaction (nothing checked m's range on the
+    output-creation path -- only the wallet's own _p2ms_script constructor
+    did, which a hand-crafted transaction simply bypasses). Once mined,
+    verify_transaction's own spend-side check
+    (`len(valid_pubkeys_used) < script["m"]`) is "0 < 0" for m=0, so
+    ANYONE -- not just some intended signer, with no key at all -- could
+    then spend it by attaching an empty sigs list. Reproduced here
+    end-to-end: mine a real coinbase to maturity, spend it into a
+    hand-crafted m=0 multisig output, confirm that tx is now rejected at
+    creation (closing the hole before the UTXO can ever exist)."""
+    chain, kp = fresh_chain()
+    mempool = Mempool(chain)
+    mine_n(chain, mempool, params.COINBASE_MATURITY + 1, kp.address)
+    utxo = mature_utxos(chain, kp.address)[0]
+
+    attacker_kp = crypto.KeyPair.generate()
+    evil_script = {"type": "p2ms", "m": 0, "pubkeys": [attacker_kp.pubkey_hex]}
+    txin = TxIn(prev_txid=utxo.txid, prev_index=utxo.index, witness={})
+    txout = TxOut(value=utxo.value - 10, script=evil_script)
+    tx = Transaction(inputs=[txin], outputs=[txout])
+    tx.sign_input_p2pkh(0, kp)
+
+    with pytest.raises(TxValidationError, match="m=0"):
+        verify_transaction(tx, chain.utxo.get, require_hybrid_pq=False)

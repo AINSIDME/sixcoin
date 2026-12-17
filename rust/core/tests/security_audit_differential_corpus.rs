@@ -75,6 +75,45 @@ fn txout_from_json_rejects_a_p2pkh_script_with_an_extra_unrecognized_field() {
     assert!(TxOut::from_json(&missing_field).is_err(), "a missing required field must still be rejected");
 }
 
+/// Security audit finding #20 (2026-12-17): `Script::p2ms`/`Script::p2ms_hybrid`
+/// (the constructors ordinary code calls to BUILD a fresh output) already
+/// enforced `1 <= m <= pubkeys.len()` -- but `Script::from_json`, the path
+/// every output takes when parsing an incoming transaction, did not. An
+/// "m": 0 output parsed straight through, and `verify()`'s own spend-side
+/// check (`(valid_used.len() as u32) < *m`) is "0 < 0" for m=0: false, so
+/// a spend with zero signatures from zero keys was accepted. Confirmed
+/// failing (returns `Ok`) against the pre-fix `rust/core/src/tx.rs` via
+/// `git stash push -- rust/core/src/tx.rs`.
+#[test]
+fn txout_from_json_rejects_a_multisig_script_with_an_out_of_range_threshold() {
+    let pk = "02".to_string() + &"ab".repeat(32);
+
+    for script_type in ["p2ms", "p2ms_hybrid"] {
+        let mut script = serde_json::json!({"type": script_type, "m": 1, "pubkeys": [pk]});
+        if script_type == "p2ms_hybrid" {
+            script["pq_hashes"] = serde_json::json!({pk.clone(): "cd".repeat(32)});
+        }
+        let good = serde_json::json!({"value": 100, "script": script});
+        assert!(TxOut::from_json(&good).is_ok(), "{script_type}: a valid m=1-of-1 must still parse");
+
+        let mut zero_m = script.clone();
+        zero_m["m"] = serde_json::json!(0);
+        let evil = serde_json::json!({"value": 100, "script": zero_m});
+        assert!(
+            TxOut::from_json(&evil).is_err(),
+            "{script_type}: m=0 must be rejected at parse time, not accepted as \"anyone can spend\""
+        );
+
+        let mut too_big_m = script.clone();
+        too_big_m["m"] = serde_json::json!(2);
+        let too_big = serde_json::json!({"value": 100, "script": too_big_m});
+        assert!(
+            TxOut::from_json(&too_big).is_err(),
+            "{script_type}: m greater than the number of pubkeys must be rejected"
+        );
+    }
+}
+
 #[test]
 fn every_corpus_case_gets_the_same_accept_reject_verdict_as_python() {
     let path = corpus_path();

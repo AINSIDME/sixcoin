@@ -188,6 +188,19 @@ impl Script {
                     .iter()
                     .map(|p| p.as_str().map(str::to_string).ok_or(TxError::Malformed))
                     .collect::<Result<Vec<_>, _>>()?;
+                // Security audit finding #20 (2026-12-17): see the identical
+                // fix and comment on Python's validate_script_shape
+                // (sixcoin/transaction.py). `Script::p2ms` below already
+                // enforces 1 <= m <= pubkeys.len() when a *fresh* output is
+                // built by ordinary wallet code, but from_json is the path
+                // every output takes when parsing an incoming transaction --
+                // before this check, "m": 0 parsed straight through, and
+                // verify()'s `(valid_used.len() as u32) < *m` then accepted
+                // a spend with ZERO signatures, since "0 < 0" is false.
+                // Confirmed exploitable end-to-end before this fix existed.
+                if m < 1 || (m as usize) > pubkeys.len() || pubkeys.is_empty() {
+                    return Err(TxError::InvalidMultisig);
+                }
                 Ok(Script::P2ms { m, pubkeys })
             }
             "p2pkh_hybrid" => {
@@ -215,6 +228,11 @@ impl Script {
                     .iter()
                     .map(|p| p.as_str().map(str::to_string).ok_or(TxError::Malformed))
                     .collect::<Result<Vec<_>, _>>()?;
+                // Security audit finding #20 (2026-12-17): see the "p2ms"
+                // arm above -- identical bug, identical fix.
+                if m < 1 || (m as usize) > pubkeys.len() || pubkeys.is_empty() {
+                    return Err(TxError::InvalidMultisig);
+                }
                 let pq_hashes_obj = v
                     .get("pq_hashes")
                     .and_then(|p| p.as_object())

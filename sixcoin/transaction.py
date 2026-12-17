@@ -115,6 +115,37 @@ def validate_script_shape(script: object) -> None:
             f"script type {script_type!r} has unexpected fields: "
             f"extra={sorted(actual - expected)} missing={sorted(expected - actual)}"
         )
+    # Security audit finding #20 (2026-12-17): "m" and "pubkeys" used to
+    # only be range-checked (1 <= m <= len(pubkeys)) inside the
+    # convenience constructors (_p2ms_script/_p2ms_hybrid_script) that
+    # ordinary wallet code calls when BUILDING a fresh output -- never
+    # here, on the path every output actually takes when a transaction is
+    # being accepted. A hand-crafted output with "m": 0 sailed through
+    # unchanged, and at spend time the check in verify_transaction's
+    # p2ms/p2ms_hybrid branches is `len(valid_pubkeys_used) < script["m"]`
+    # -- with m=0 that's "0 < 0", False, so the spend is accepted with
+    # ZERO signatures: anyone, not just the intended signers, could take
+    # the funds. Confirmed exploitable end-to-end (mine a UTXO, spend it
+    # into an m=0 multisig output, then spend THAT with an empty sigs
+    # list and no keys at all) before this fix existed. m <= 0 or
+    # m > len(pubkeys) are both rejected now, for the same reason finding
+    # #6 rejected bool/float output values: any type/range a legitimate
+    # constructor would never produce is exactly what an attacker-crafted
+    # script looks like. See
+    # tests/test_security_audit.py::test_finding20_... and Rust's mirror
+    # in rust/core/src/tx.rs::Script::from_json.
+    if script_type in ("p2ms", "p2ms_hybrid"):
+        pubkeys = script.get("pubkeys")
+        if not isinstance(pubkeys, list) or not pubkeys:
+            raise TxValidationError(f"{script_type}: pubkeys must be a non-empty list")
+        m = script.get("m")
+        if isinstance(m, bool) or not isinstance(m, int):
+            raise TxValidationError(f"{script_type}: m must be a plain integer, got {m!r}")
+        if not (1 <= m <= len(pubkeys)):
+            raise TxValidationError(
+                f"{script_type}: m={m} is out of range for {len(pubkeys)} pubkeys "
+                f"(must be 1 <= m <= len(pubkeys))"
+            )
 
 
 def _p2pkh_script(address: str) -> dict:
