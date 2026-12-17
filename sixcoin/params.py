@@ -60,6 +60,21 @@ MAX_DIFFICULTY_BITS = 256
 MAX_BLOCK_TXS = 2000
 MAX_TX_SIZE_BYTES = 100_000
 MAX_BLOCK_SIZE_BYTES = 2_000_000
+# Security audit finding #13 (2026-12-17): MAX_BLOCK_TXS * MAX_TX_SIZE_BYTES
+# is ~100x MAX_BLOCK_SIZE_BYTES, so the tx-count cap alone never actually
+# bounded a mined block's byte size -- Mempool.select_for_block() used to
+# only cap by count, and build_block_template() included every tx it was
+# given with no size check at all. As few as ~20 full-size (100KB) mempool
+# txs together already exceed MAX_BLOCK_SIZE_BYTES, so this could trip under
+# ordinary load, not just an attack: the resulting oversized block template
+# still gets mined (wasting the whole PoW attempt) and then rejected by
+# accept_block's own block-too-large check, forever, since nothing ever
+# removes the stuck txs from the pool. See Mempool.select_for_block's fix
+# and tests/test_security_audit.py's test_finding13_... . 1024 bytes is a
+# generous reserve for the one coinbase tx actually mined blocks carry
+# (measured ~325 bytes for a typical one here) -- not a tight budget, just
+# enough margin that address/extra-field size variation never eats into it.
+COINBASE_RESERVED_BYTES = 1024
 
 COINBASE_MATURITY = 10  # blocks before a coinbase output can be spent (Bitcoin: 100)
 

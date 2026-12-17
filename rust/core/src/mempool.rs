@@ -8,6 +8,13 @@ use crate::chainstate::Blockchain;
 use crate::tx::{SpentOutput, Transaction, TxValidationError};
 use crate::utxo::Outpoint;
 
+/// Security audit finding #13 (2026-12-17) / Rust parity: see
+/// `sixcoin/params.py::COINBASE_RESERVED_BYTES`'s identical comment. A
+/// generous reserve for the one coinbase tx an actual mined block carries
+/// (measured ~325 bytes for a typical one) -- not a tight budget, just
+/// margin that address/extra-field size variation never eats into.
+pub const COINBASE_RESERVED_BYTES: usize = 1024;
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum MempoolRejectError {
     #[error("coinbase transactions cannot enter the mempool directly")]
@@ -111,8 +118,30 @@ impl Mempool {
         }
     }
 
-    pub fn select_for_block(&self, max_txs: usize) -> Vec<Transaction> {
-        self.txs.values().take(max_txs).cloned().collect()
+    /// Security audit finding #13 (2026-12-17) / Rust parity: see
+    /// `sixcoin/mempool.py::Mempool.select_for_block`'s identical fix and
+    /// `params.COINBASE_RESERVED_BYTES`'s comment there for why capping by
+    /// count alone (`max_txs`) never actually bounded the assembled
+    /// block's byte size -- `max_block_txs * max_tx_size_bytes` is ~100x
+    /// `max_block_size_bytes`. Stops (does not skip-and-continue past) the
+    /// first tx that would push the running total over `max_bytes`,
+    /// keeping this a strict prefix of mempool iteration order, same as
+    /// before, just also bounded by bytes.
+    pub fn select_for_block(&self, max_txs: usize, max_bytes: usize) -> Vec<Transaction> {
+        let mut selected = Vec::new();
+        let mut total_bytes = 0usize;
+        for tx in self.txs.values() {
+            if selected.len() >= max_txs {
+                break;
+            }
+            let tx_bytes = tx.serialized_size();
+            if total_bytes + tx_bytes > max_bytes {
+                break;
+            }
+            selected.push(tx.clone());
+            total_bytes += tx_bytes;
+        }
+        selected
     }
 
     /// After a reorg, a mempool tx that conflicts with a newly-confirmed tx

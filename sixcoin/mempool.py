@@ -87,8 +87,29 @@ class Mempool:
         for tx in confirmed_txs:
             self.remove(tx.txid())
 
-    def select_for_block(self, max_txs: int = params.MAX_BLOCK_TXS - 1) -> list[Transaction]:
-        return list(self.txs.values())[:max_txs]
+    def select_for_block(
+        self,
+        max_txs: int = params.MAX_BLOCK_TXS - 1,
+        max_bytes: int = params.MAX_BLOCK_SIZE_BYTES - params.COINBASE_RESERVED_BYTES,
+    ) -> list[Transaction]:
+        # Security audit finding #13 (2026-12-17): used to cap by count
+        # alone. See params.COINBASE_RESERVED_BYTES's comment for why that
+        # never actually bounded the assembled block's byte size. Stops
+        # (does not skip-and-continue past) the first tx that would push
+        # the running total over budget, keeping this a strict prefix of
+        # mempool iteration order -- same selection policy as before, just
+        # also bounded by bytes, not only by count.
+        selected = []
+        total_bytes = 0
+        for tx in self.txs.values():
+            if len(selected) >= max_txs:
+                break
+            tx_bytes = tx.serialized_size()
+            if total_bytes + tx_bytes > max_bytes:
+                break
+            selected.append(tx)
+            total_bytes += tx_bytes
+        return selected
 
     def reject_conflicts_with(self, block_txs: list[Transaction]) -> None:
         """After a reorg, mempool txs that spent an outpoint now considered

@@ -570,7 +570,12 @@ impl Node {
             let mut template = {
                 let state = self.state.lock().unwrap();
                 let max_txs = state.chain.params.max_block_txs.saturating_sub(1);
-                let txs = state.mempool.select_for_block(max_txs);
+                let max_bytes = state
+                    .chain
+                    .params
+                    .max_block_size_bytes
+                    .saturating_sub(sixcoin_core::mempool::COINBASE_RESERVED_BYTES);
+                let txs = state.mempool.select_for_block(max_txs, max_bytes);
                 match state.chain.build_block_template(state.chain.tip_height() + 1, txs, reward_address) {
                     Ok(t) => t,
                     Err(_) => break,

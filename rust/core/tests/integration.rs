@@ -68,7 +68,7 @@ fn mine_spend_and_check_balance() {
     let fee = mempool.accept(&chain, tx.clone()).expect("spend should be valid");
     assert_eq!(fee, 50 * sixcoin_core::params::COIN - 5 * sixcoin_core::params::COIN);
 
-    let selected = mempool.select_for_block(params.max_block_txs - 1);
+    let selected = mempool.select_for_block(params.max_block_txs - 1, params.max_block_size_bytes - sixcoin_core::mempool::COINBASE_RESERVED_BYTES);
     let block = mine_one(&mut chain, selected, &miner_address);
     let confirmed_txs = block.txs.clone();
     let result = chain.accept_block(block).unwrap();
@@ -233,7 +233,7 @@ fn hybrid_pq_required_chain_rejects_classical_only_and_accepts_a_pq_signed_spend
     let fee = mempool.accept(&chain, hybrid.clone()).expect("a hybrid-signed spend should be accepted");
     assert_eq!(fee, 45 * sixcoin_core::params::COIN);
 
-    let selected = mempool.select_for_block(params.max_block_txs - 1);
+    let selected = mempool.select_for_block(params.max_block_txs - 1, params.max_block_size_bytes - sixcoin_core::mempool::COINBASE_RESERVED_BYTES);
     let block = mine_one(&mut chain, selected, &miner_address);
     let result = chain.accept_block(block).unwrap();
     assert_eq!(result, AcceptResult::Connected);

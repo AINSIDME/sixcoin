@@ -735,6 +735,56 @@ def test_finding12_mempool_rejects_a_spend_of_an_immature_coinbase_output():
         raise AssertionError("mempool accepted a spend of an immature coinbase output")
 
 
+def test_finding13_block_template_selection_respects_the_byte_budget_not_only_the_tx_count():
+    """Finding #13 (CONFIRMED, fixed): MAX_BLOCK_TXS * MAX_TX_SIZE_BYTES is
+    ~100x MAX_BLOCK_SIZE_BYTES, so Mempool.select_for_block()'s tx-count
+    cap alone never actually bounded the byte size of an assembled block,
+    and build_block_template() included every tx it was given with no size
+    check of its own. As few as ~20 full-size mempool txs together already
+    exceed MAX_BLOCK_SIZE_BYTES -- which can happen under ordinary load,
+    not just an attack -- and a tx's witness content isn't covered by its
+    own signature (see Transaction.sighash_preimage), so a tx's size can be
+    inflated *after* signing without invalidating it, making this trivial
+    to trigger even with few real spendable outputs. Confirmed via direct
+    reproduction before this fix: 25 padded ~80KB spends of real mature
+    coinbases, once selected and assembled, produced a template well over
+    MAX_BLOCK_SIZE_BYTES; mining it wasted a full PoW attempt, and
+    accept_block then rejected the result as "block-too-large" -- forever,
+    since nothing ever removed the stuck txs from the pool.
+    """
+    chain, miner_kp = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS)
+    mempool = Mempool(chain)
+    need = 25
+    mine_n(chain, mempool, params.COINBASE_MATURITY + need, miner_kp.address)
+    utxos = mature_utxos(chain, miner_kp.address)[:need]
+    assert len(utxos) == need, "test setup should produce {need} mature UTXOs"
+
+    w = Wallet(path="unused-in-memory-wallet.json")
+    w.keys = [StoredKey(label="miner", secret_hex=miner_kp.secret_hex)]
+
+    padded_txs = []
+    for u in utxos:
+        req = prepare_send([u], miner_kp.address, amount=u.value - 1000, fee=1000, change_address=miner_kp.address)
+        tx = approve_and_sign(req, w, use_hybrid_pq=False)
+        tx.inputs[0].witness["padding"] = "ab" * 40_000  # ~80KB; doesn't affect signature validity
+        mempool.accept(tx)
+        padded_txs.append(tx)
+
+    total_mempool_bytes = sum(t.serialized_size() for t in padded_txs)
+    assert total_mempool_bytes > params.MAX_BLOCK_SIZE_BYTES, (
+        "test setup should produce more mempool bytes than MAX_BLOCK_SIZE_BYTES -- otherwise this isn't exercising the bug"
+    )
+
+    selected = mempool.select_for_block()
+    assert len(selected) < len(padded_txs), "selection must leave some txs out once the byte budget is hit"
+
+    template = chain.build_block_template(chain.tip_height + 1, selected, miner_kp.address)
+    assert template.serialized_size() <= params.MAX_BLOCK_SIZE_BYTES, (
+        f"assembled template ({template.serialized_size()} bytes) must fit within "
+        f"MAX_BLOCK_SIZE_BYTES ({params.MAX_BLOCK_SIZE_BYTES})"
+    )
+
+
 def test_legitimate_zero_value_coinbase_still_accepted():
     """Guards against an overcorrection: a coinbase may always legitimately
     claim less than the maximum allowed, including exactly 0 -- which is
