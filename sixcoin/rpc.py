@@ -33,8 +33,34 @@ def spendable_utxos_for(node: Node, address_hash160_hex: str) -> list[dict]:
     return out
 
 
-def make_handler(node: Node):
+def make_handler(node: Node, host: str, port: int):
+    # Security audit finding #14 (2026-12-17): the do_POST Origin check
+    # below stops an ordinary cross-origin fetch() from a malicious
+    # webpage, but a browser omits the Origin header entirely for a
+    # request it believes is same-origin -- and DNS rebinding is exactly a
+    # technique for making the browser believe that: an attacker's page
+    # is first served from their own domain, then that domain's DNS is
+    # repointed at 127.0.0.1 mid-session, after which the browser treats
+    # requests to it as same-origin (no Origin header sent) even though
+    # they now land on this node's RPC port. The Origin check alone cannot
+    # detect this; what the browser cannot spoof is the literal
+    # scheme-less `Host` header value, which still reflects the URL the
+    # page's own script targeted (the attacker's domain:port), not
+    # wherever that domain's DNS currently happens to resolve. Validating
+    # it against an explicit allowlist closes exactly the gap the Origin
+    # check leaves open, for every endpoint (GET included -- the previous
+    # Origin check only covered do_POST, leaving every GET endpoint, e.g.
+    # /utxos, /balance, /log, readable the same rebinding way). See
+    # tests/test_security_audit.py::test_finding14_... and Bitcoin Core's
+    # own real fix for the identical class of bug in its JSON-RPC server.
+    allowed_hosts = {f"{host}:{port}"}
+    if host in ("127.0.0.1", "localhost", "::1", "0.0.0.0"):
+        allowed_hosts.update({f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"})
+
     class Handler(BaseHTTPRequestHandler):
+        def _host_header_ok(self) -> bool:
+            return self.headers.get("Host") in allowed_hosts
+
         # Without this, Nagle's algorithm plus Windows' delayed-ACK timer
         # adds ~100-150ms to every single request on localhost -- harmless
         # for one call, but it's exactly what made the wallet dashboard (14
@@ -54,6 +80,9 @@ def make_handler(node: Node):
             self.wfile.write(body)
 
         def do_GET(self) -> None:
+            if not self._host_header_ok():
+                self._json(403, {"error": "unexpected Host header"})
+                return
             parsed = urlparse(self.path)
             qs = parse_qs(parsed.query)
             if parsed.path == "/info":
@@ -95,7 +124,14 @@ def make_handler(node: Node):
             # here (the wallet CLI, docs/sixcoin-web.py's proxy, curl) is a
             # plain process-to-process HTTP client that never sends one.
             # Rejecting any request that carries one blocks browser-based
-            # CSRF without affecting any real caller.
+            # CSRF without affecting any real caller. Finding #14
+            # (2026-12-17): this alone is defeated by DNS rebinding, which
+            # makes the browser treat the request as same-origin (so it
+            # sends no Origin header at all) -- see _host_header_ok above,
+            # which this doesn't replace but is still checked first.
+            if not self._host_header_ok():
+                self._json(403, {"error": "unexpected Host header"})
+                return
             if self.headers.get("Origin") is not None:
                 self._json(403, {"error": "cross-origin requests are not allowed"})
                 return
@@ -136,7 +172,7 @@ def make_handler(node: Node):
 
 
 def run_rpc_server(node: Node, host: str, port: int) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((host, port), make_handler(node))
+    server = ThreadingHTTPServer((host, port), make_handler(node, host, port))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server

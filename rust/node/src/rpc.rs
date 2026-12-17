@@ -18,13 +18,43 @@ const MAX_BODY_BYTES: u64 = 1_000_000;
 
 pub fn run_rpc_server(node: Arc<Node>, host: &str, port: u16) -> std::io::Result<()> {
     let server = Server::http((host, port)).map_err(|e| std::io::Error::other(e.to_string()))?;
+    let allowed_hosts = allowed_host_headers(host, port);
     thread::spawn(move || {
         for request in server.incoming_requests() {
             let node = Arc::clone(&node);
-            thread::spawn(move || handle(node, request));
+            let allowed_hosts = allowed_hosts.clone();
+            thread::spawn(move || handle(node, request, &allowed_hosts));
         }
     });
     Ok(())
+}
+
+/// Security audit finding #14 (2026-12-17) / Rust parity: see
+/// `sixcoin/rpc.py`'s identical fix for the full reasoning. The Origin
+/// check in `handle` below stops an ordinary cross-origin POST, but a
+/// browser sends no Origin header at all for a request it believes is
+/// same-origin -- which DNS rebinding (repointing an attacker-controlled
+/// domain's DNS at 127.0.0.1 mid-session) is exactly a technique for
+/// making it believe. What a rebind cannot spoof is the literal `Host`
+/// header, which still reflects the URL the page's script targeted (the
+/// attacker's own domain:port), not wherever that domain's DNS currently
+/// resolves.
+fn allowed_host_headers(host: &str, port: u16) -> Vec<String> {
+    let mut hosts = vec![format!("{host}:{port}")];
+    if matches!(host, "127.0.0.1" | "localhost" | "::1" | "0.0.0.0") {
+        hosts.push(format!("127.0.0.1:{port}"));
+        hosts.push(format!("localhost:{port}"));
+        hosts.push(format!("[::1]:{port}"));
+    }
+    hosts
+}
+
+fn host_header_ok(request: &tiny_http::Request, allowed_hosts: &[String]) -> bool {
+    request
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("Host"))
+        .is_some_and(|h| allowed_hosts.iter().any(|a| a == h.value.as_str()))
 }
 
 fn respond_json(request: tiny_http::Request, status: u16, body: serde_json::Value) {
@@ -34,7 +64,15 @@ fn respond_json(request: tiny_http::Request, status: u16, body: serde_json::Valu
     let _ = request.respond(response);
 }
 
-fn handle(node: Arc<Node>, mut request: tiny_http::Request) {
+fn handle(node: Arc<Node>, mut request: tiny_http::Request, allowed_hosts: &[String]) {
+    // Finding #14: checked for every method, not just POST -- the GET
+    // endpoints (/info, /utxos, /balance, /log) previously had no CSRF
+    // defense at all, Origin-based or otherwise.
+    if !host_header_ok(&request, allowed_hosts) {
+        respond_json(request, 403, serde_json::json!({"error": "unexpected Host header"}));
+        return;
+    }
+
     let method = request.method().clone();
     let url = request.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
@@ -52,6 +90,9 @@ fn handle(node: Arc<Node>, mut request: tiny_http::Request) {
             // docs/sixcoin-web.py's server-side proxy, curl) that never
             // sends an `Origin` header; rejecting any request that does
             // blocks browser-based CSRF without affecting any real caller.
+            // Finding #14 (2026-12-17): this alone is defeated by DNS
+            // rebinding -- see the Host-header check above, which this
+            // doesn't replace but is already checked first.
             if request.headers().iter().any(|h| h.field.equiv("Origin")) {
                 respond_json(request, 403, serde_json::json!({"error": "cross-origin requests are not allowed"}));
                 return;

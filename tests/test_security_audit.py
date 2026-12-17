@@ -21,14 +21,28 @@ root cause, different mechanism, fixed separately in Rust).
 """
 from __future__ import annotations
 
+import http.client
+import socket
+
 from sixcoin import crypto, miner, params
+from sixcoin.block import genesis_block
 from sixcoin.chainstate import Blockchain, ConsensusError
 from sixcoin.mempool import Mempool, MempoolRejectError
+from sixcoin.node import Node
+from sixcoin.rpc import run_rpc_server
 from sixcoin.transaction import COINBASE_PREV_INDEX, COINBASE_PREV_TXID, Transaction, TxIn, TxOut
 
 from sixcoin.wallet import SpendableUTXO, StoredKey, Wallet, approve_and_sign, prepare_send
 
 from .helpers import TEST_DIFFICULTY_BITS, fresh_chain, mature_utxos, mine_n
+
+
+def _free_port() -> int:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
 
 
 def _forge_coinbase(height: int, attacker_address: str, legit_subsidy: int, multiplier: int) -> Transaction:
@@ -783,6 +797,58 @@ def test_finding13_block_template_selection_respects_the_byte_budget_not_only_th
         f"assembled template ({template.serialized_size()} bytes) must fit within "
         f"MAX_BLOCK_SIZE_BYTES ({params.MAX_BLOCK_SIZE_BYTES})"
     )
+
+
+def test_finding14_rpc_rejects_requests_with_an_unexpected_host_header():
+    """Finding #14 (CONFIRMED, fixed): the RPC server's only CSRF defense
+    was rejecting any POST that carries an Origin header, which a browser
+    attaches to every genuinely cross-origin request -- but a browser
+    sends NO Origin header at all for a request it believes is
+    same-origin, and DNS rebinding (repointing an attacker-controlled
+    domain's DNS at 127.0.0.1 mid-session, after the browser already
+    treats that domain as the page's own origin) is exactly a technique
+    for making it believe that. What survives DNS rebinding unspoofed is
+    the literal `Host` header value, which still reflects the URL the
+    page's script targeted (the attacker's own domain:port) rather than
+    wherever that domain's DNS currently resolves. The server previously
+    never checked it at all -- and the GET endpoints (/info, /utxos,
+    /balance, /log) had no CSRF defense whatsoever, Origin-based or
+    otherwise, making them readable the same rebinding way even though
+    POST already had *some* defense.
+    """
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", _free_port(), genesis, name="finding14-test-node")
+    rpc_port = _free_port()
+    run_rpc_server(node, "127.0.0.1", rpc_port)
+
+    try:
+        # A real client's Host header always matches what it actually
+        # connected to -- this must keep working.
+        conn = http.client.HTTPConnection("127.0.0.1", rpc_port, timeout=5)
+        conn.request("GET", "/info")
+        resp = conn.getresponse()
+        assert resp.status == 200, "a request with the real Host header must still be served"
+        resp.read()
+        conn.close()
+
+        # The DNS-rebinding case: the TCP connection still physically
+        # reaches 127.0.0.1 (DNS rebinding doesn't change that), but the
+        # Host header reflects the attacker's own domain, which is what
+        # http.client sends when a caller explicitly overrides it.
+        for method, path, body in [("GET", "/info", None), ("POST", "/mine", '{"blocks":1,"address":"x"}')]:
+            conn = http.client.HTTPConnection("127.0.0.1", rpc_port, timeout=5)
+            headers = {"Host": "attacker-controlled-domain.example:1337"}
+            if body is not None:
+                headers["Content-Length"] = str(len(body))
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            assert resp.status == 403, f"{method} {path} with a spoofed Host header must be rejected, got {resp.status}"
+            resp.read()
+            conn.close()
+    finally:
+        node.p2p.stop()
 
 
 def test_legitimate_zero_value_coinbase_still_accepted():
