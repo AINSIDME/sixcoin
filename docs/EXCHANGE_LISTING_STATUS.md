@@ -1,19 +1,28 @@
 # Estado real del proyecto frente a un listado en un exchange
 
 Fecha de esta revisión: **2026-12-13**, actualizada el **2026-12-14** tras la
-corrida real entre dos dispositivos físicos (ver fila "Red" y sección 4,
-punto 2). Estado de cada afirmación marcado
+corrida real entre dos dispositivos físicos, y **actualizada de nuevo el
+2026-12-18** tras dos cambios reales desde entonces: el código fuente se
+publicó en GitHub (`github.com/AINSIDME/sixcoin`) y se lanzó un mainnet
+público real (2026-12-15), con nodo semilla alcanzable por internet y,
+ahora, un explorador de bloques público (`docs/explorer.html`). Las dos
+secciones afectadas conservan lo que era cierto antes, tachado, para que
+quede claro qué cambió y cuándo — no se borra silenciosamente ninguna
+afirmación anterior. Estado de cada afirmación marcado
 como **[DEMOSTRADO]**, **[ESTIMADO]** o **[PENDIENTE]**, igual que en el
 resto de `docs/`.
 
 ## 0. Veredicto, antes de los detalles
 
 **Hoy, ni Kraken ni Coinbase aceptarían una solicitud de listado para este
-proyecto**, independientemente de cómo se redacte el formulario. No es una
-cuestión de completar mejor el papeleo: faltan condiciones de base que
-ninguno de los dos exchange negocia (código fuente público, una red real
-más allá de un localhost, y — para Coinbase en particular — auditoría
-externa). La sección 4 detalla exactamente qué falta.
+proyecto**, independientemente de cómo se redacte el formulario. Dos de las
+condiciones de base que antes faltaban — código fuente público y una red
+real — **ya están resueltas** (ver actualización 2026-12-18 arriba); lo que
+sigue faltando es: auditoría externa independiente (ninguna ocurrió;
+hay una auto-auditoría interna, no es lo mismo — ver
+`docs/SECURITY_AUDIT_2026-12-16.md`), una entidad legal, un market maker,
+y una red con más operadores independientes que solo el dueño del
+proyecto. La sección 4 detalla exactamente qué falta hoy, actualizada.
 
 Esto no significa que el trabajo hecho hasta ahora no sirva: el diseño de
 consenso, las pruebas de seguridad y el prototipo de 3 nodos son una base
@@ -30,15 +39,15 @@ auditoría, constituir una entidad legal).
 | **Ticker** | `SIXC`, confirmado por el dueño del proyecto el 2026-12-13 (ver `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md`) — `SIX` ya está tomado por un activo real no relacionado (SIX Network); `SIXC` no aparece en CoinMarketCap ni CoinGecko al 2026-12-13, señal razonable de disponibilidad, no garantía. Falta aún el chequeo específico contra los registros de cada exchange destino y una búsqueda de marca. No está reservado en ningún lado todavía. | **[DEMOSTRADO]** la confirmación del dueño; **[PENDIENTE]** el chequeo de marca/registro por exchange |
 | **Suministro máximo** | Tres parametrizaciones **distintas** ahora (ver `docs/EMISSION.md`): `local-dev` (la original, agota en horas), `testnet-v1` (nueva, ≈100,000 monedas, agota en ≈7.6 días — pensada para observar un ciclo de emisión completo en una red real pero todavía solo corrida en esta máquina) y `mainnet` (`HALVING_INTERVAL=210,000`, bloques de 10 min, ≈20,999,999.9769 monedas) — **confirmada por el dueño del proyecto el 2026-12-13 y ya existe en código (`sixcoin/params.py`), fijada por tests (`tests/test_emission_immutability.py`, `tests/test_network_profiles.py`), pero nunca ejecutada como código de consenso a esa escala ni con un bloque génesis creado.** | **[DEMOSTRADO]** la decisión y su existencia en código; **[ESTIMADO]** la cifra proyectada a escala real; **[PENDIENTE]** `INITIAL_DIFFICULTY_BITS` (placeholder) y la creación del génesis |
 | **Calendario de emisión** | La función `subsidy_at_height()` es determinista y está probada en sus límites bajo los cuatro perfiles (`tests/test_emission.py`, `tests/test_network_profiles.py`). El *calendario en años* usa los parámetros de `mainnet` ya confirmados (ver fila anterior). | **[DEMOSTRADO]** el mecanismo y el calendario con los parámetros confirmados; **[PENDIENTE]** la creación real del génesis |
-| **Código fuente** | Existe, en este equipo, en un repositorio Git local. **No está publicado en GitHub ni en ningún host público** — no hay URL que un exchange o un auditor externo pueda abrir. | **[PENDIENTE]** — bloqueador duro, ver sección 4 |
-| **Red** | Dos redes locales distintas (`local-dev` hasta 3 procesos; `testnet-v1` con transferencia y reinicio real de nodo) corrieron primero en `127.0.0.1`. **El 2026-12-14 se ejecutó además, por primera vez, una corrida real entre dos dispositivos físicos distintos** (esta PC Windows y un celular Android con Termux) sobre la misma red Wi-Fi doméstica: 13 bloques, convergencia en el mismo `tip_hash` verificada independientemente desde ambos lados, una transferencia confirmada, y recuperación tras reinicio real de proceso (`scripts/cross_machine_test.py`, detalle completo en `docs/CROSS_MACHINE_TEST_PLAN.md` sección 6). Sigue sin existir ninguna red alcanzable desde fuera de una LAN (sin NAT/port-forward real de por medio, sin operadores que no estén coordinados manualmente, sin más de 2 nodos simultáneos) ni ninguna mainnet. | **[DEMOSTRADO]** ambas redes locales y la corrida real entre dos dispositivos físicos en LAN; **[PENDIENTE]** una red alcanzable por internet (no solo LAN), más de 2 operadores simultáneos, y cualquier mainnet |
-| **Explorador de bloques** | Construido (`scripts/explorer.py`): estructuralmente de solo lectura (sin ningún manejador de escritura, verificado por inspección en `tests/test_explorer.py`), corrido contra un nodo real local y sirviendo páginas de bloque/dirección por HTTP. **No está publicado ni es alcanzable fuera de esta máquina.** | **[DEMOSTRADO]** el mecanismo; **[PENDIENTE]** publicarlo |
+| **Código fuente** | **Publicado en GitHub** (`github.com/AINSIDME/sixcoin`), público, con URL abierta que cualquier exchange o auditor externo puede abrir hoy. ~~Existe, en este equipo, en un repositorio Git local. No está publicado en GitHub ni en ningún host público — no hay URL que un exchange o un auditor externo pueda abrir.~~ *(cierto el 2026-12-13/14, ya no)* | **[DEMOSTRADO]** publicación pública |
+| **Red** | **Mainnet público lanzado el 2026-12-15**, con un nodo semilla alcanzable por internet (`35.253.143.175`), corriendo de forma continua. Sigue siendo, en la práctica, un único operador real (el dueño del proyecto) — nada en el protocolo lo impide, pero no hay evidencia todavía de un segundo operador independiente conectado. ~~Dos redes locales distintas... Sigue sin existir ninguna red alcanzable desde fuera de una LAN... ni ninguna mainnet.~~ *(cierto el 2026-12-13/14, ya no — ver `docs/CROSS_MACHINE_TEST_PLAN.md` para el historial de las corridas LAN que precedieron al mainnet)* | **[DEMOSTRADO]** red pública alcanzable por internet, mainnet lanzado; **[PENDIENTE]** más de un operador independiente real, verificado |
+| **Explorador de bloques** | **Publicado y alcanzable públicamente**: `docs/explorer.html` (`https://sixc.org/explorer.html`), desplegado el 2026-12-17/18, de solo lectura (sin ningún endpoint de escritura — verificado por inspección en `tests/test_block_explorer_api.py` y por confirmación directa en navegador real). El `scripts/explorer.py` original (de solo lectura también, ver `tests/test_explorer.py`) sigue existiendo pero no es el que está público — ese sigue sin desplegarse como servicio aparte. | **[DEMOSTRADO]** explorador público desplegado y funcionando |
 | **Billetera** | CLI funcional con firma en dos fases (revisión humana antes de firmar — ver `sixcoin/wallet.py`), probada en `tests/test_wallet_security.py`. Ahora puede cifrarse en reposo con passphrase (AES-256-GCM + scrypt, vía la librería mantenida `cryptography`), con migración/respaldo/recuperación probados (`tests/test_wallet_encryption.py`) — el cifrado es opcional, no el default. Sin versión gráfica ni móvil, sin HSM. | **[DEMOSTRADO]** firma y cifrado opcional; **[PENDIENTE]** HSM/hardware wallet, UI |
-| **Auditorías** | Ninguna auditoría de seguridad externa se realizó. Las pruebas automatizadas (484 tests, ver más abajo) son del propio autor del código, no de un tercero independiente. | **[PENDIENTE]** — requisito explícito de Coinbase, fuertemente recomendado por Kraken |
+| **Auditorías** | Ninguna auditoría de seguridad **externa** se realizó. Al 2026-12-13, las pruebas automatizadas (484 tests) eran del propio autor del código. **Actualización 2026-12-17:** una auto-auditoría interna (no independiente, no un sustituto de una externa) encontró y corrigió 20 hallazgos reales, incluido uno **crítico** (robo de fondos directo vía un umbral multisig fuera de rango) — ver `docs/SECURITY_AUDIT_2026-12-16.md`. Esos 20 fixes existen en una rama local y **no están desplegados** en el mainnet público ya lanzado: el nodo semilla público sigue corriendo el código anterior a esa auditoría. | **[PENDIENTE]** auditoría externa — requisito explícito de Coinbase, fuertemente recomendado por Kraken; **[DEMOSTRADO]** auto-auditoría interna con hallazgos reales, aún sin desplegar |
 
-Pruebas automatizadas actuales: **484/484 pasan** (`pytest tests/`, corrida el
-2026-12-13, reproducida además en un virtualenv limpio con instalación
-hash-locked) — 81 pruebas distintas más 403 variantes parametrizadas de
+Pruebas automatizadas al 2026-12-13: **484/484 pasan** (`pytest tests/`,
+reproducida además en un virtualenv limpio con instalación hash-locked) —
+81 pruebas distintas más 403 variantes parametrizadas de
 fuzzing con semillas fijas (`random.Random`, sin agregar dependencias
 nuevas) sobre el parser de transacciones/bloques y el parser de mensajes
 P2P, que encontraron y verificaron la corrección de un `RecursionError` no
@@ -55,8 +64,14 @@ persistencia de cadena (`tests/test_persistence.py`), perfiles de red
 (`tests/test_wallet_encryption.py`), el explorador de solo lectura
 (`tests/test_explorer.py`), y cuatro reglas de consenso que antes solo se
 ejercitaban indirectamente -- timestamp inválido (pasado y futuro) y
-bloque/cantidad de transacciones excesiva (`tests/test_consensus.py`). Ver
-`docs/TEST_RESULTS.md` para el detalle histórico,
+bloque/cantidad de transacciones excesiva (`tests/test_consensus.py`).
+**Al 2026-12-18 la suite creció a 534 passed / 1 skipped**, tras una
+sesión de auditoría de seguridad separada que agregó 20 hallazgos nuevos
+y sus pruebas de regresión — ver `docs/SECURITY_AUDIT_2026-12-16.md` y
+`docs/RISK_REGISTER.md` para ese trabajo; esos 20 hallazgos **no están
+desplegados** en el mainnet público ya lanzado, ver la fila "Auditorías"
+arriba. Ver `docs/TEST_RESULTS.md` para el detalle histórico (desactualizado
+al 2026-12-13, no se regeneró esta sesión),
 `docs/EXCHANGE_INTEGRATION_GUIDE.md` y `docs/TESTNET_V1_GUIDE.md` para las
 pruebas nuevas, y `docs/INDEPENDENT_REVIEW_CHECKLIST.md` para un punto de
 entrada único organizado por área (custodia de claves, consenso y
@@ -153,47 +168,49 @@ trabajo de preparación en esta etapa.
 
 ## 4. Bloqueos concretos para poder activar trading (en cualquiera de los dos)
 
-En orden de qué tan fuera del alcance de este repositorio está cada uno:
+**Actualizado 2026-12-18 — dos de los seis puntos originales ya se
+resolvieron** (código fuente público, explorador público); se conservan
+acá, tachados, en vez de borrarlos:
 
-1. **Código fuente público.** Hoy vive solo en esta máquina. Sin una URL
-   pública (ej. GitHub), ningún exchange puede siquiera empezar su
-   revisión técnica. *Acción: decisión tuya — dónde publicarlo y bajo qué
-   licencia.*
-2. **Una red real más allá de localhost.** Ambos exchanges esperan una
-   cadena viva con nodos, un explorador y, eventualmente, usuarios reales.
-   El 2026-12-14 se demostró que el protocolo funciona entre dos
-   dispositivos físicos distintos en una misma red local (ver fila "Red"
-   arriba) — un paso real, pero todavía no es una red pública: falta
-   alcanzabilidad por internet (NAT/port-forward real o un VPS con IP
-   pública), más de dos operadores, y cualquier usuario ajeno al proyecto.
-   Lanzar eso es, explícitamente, la fase que este proyecto decidió **no**
-   hacer todavía (fondos reales, red pública). *Acción: decisión tuya, con
-   todo lo que implica (operación 24/7, soporte, riesgo legal/regulatorio).*
-3. **Auditoría externa.** Nadie ajeno a este chat revisó el código.
-   *Acción: contratar una firma de auditoría — tiene costo real.*
-4. **Explorador de bloques público.** No existe. Es construible, pero no
-   trivial, y depende de que primero exista una red pública a la que
-   apunte.
-5. **Entidad legal / cumplimiento.** Listar un activo exige típicamente una
-   entidad identificable detrás (para KYC/AML del proyecto, acuerdos con
-   el exchange, y — en el caso de Kraken para la UE — un whitepaper MiCA
-   presentado a un regulador). Nada de esto existe todavía para este
-   proyecto.
-6. **Market maker / liquidez.** Ninguno de los dos exchanges provee
-   liquidez: la espera del proyecto. Sin mercado real, no hay a quién
-   designar como market maker. Ver `docs/LIQUIDITY_PLAN.md` para las
-   opciones (market maker contratado, uno propio, o ninguno al inicio) y
-   qué tendría que existir antes de cualquiera de las tres -- un plan para
-   evaluar, no un compromiso de liquidez.
+1. ~~Código fuente público. Hoy vive solo en esta máquina...~~ **Resuelto
+   el 2026-12-17/18**: publicado en `github.com/AINSIDME/sixcoin`.
+2. **Una red real más allá de localhost — parcialmente resuelto.**
+   Mainnet lanzado el 2026-12-15, con nodo semilla alcanzable por
+   internet. Lo que falta todavía: más de un operador independiente
+   verificado (solo el dueño del proyecto corre un nodo hoy, hasta donde
+   se sabe), y cualquier usuario ajeno al proyecto. *Acción: decisión
+   tuya — invitar o esperar a otros operadores es un paso distinto de
+   haber lanzado la red.*
+3. **Auditoría externa.** Sigue pendiente. Existe ahora una auto-auditoría
+   interna con 20 hallazgos reales corregidos (ver fila "Auditorías" en
+   la sección 1) — útil como preparación, no un sustituto de una auditoría
+   independiente. *Acción: contratar una firma de auditoría — tiene costo
+   real.*
+4. ~~Explorador de bloques público. No existe...~~ **Resuelto el
+   2026-12-17/18**: `https://sixc.org/explorer.html`, desplegado y
+   funcionando.
+5. **Entidad legal / cumplimiento.** Sigue sin existir. Ver
+   `docs/LEGAL_BRIEFING_ISRAEL.md` (actualizado 2026-12-18) para el estado
+   exacto de lo que se necesita decidir, ahora que el mainnet ya está
+   lanzado — ese documento marca explícitamente que esto ya no es
+   hipotético.
+6. **Market maker / liquidez.** Sin cambios: ninguno de los dos exchanges
+   provee liquidez, y sin mercado real no hay a quién designar. Ver
+   `docs/LIQUIDITY_PLAN.md`.
 
-Ninguno de estos seis puntos se resuelve escribiendo más código. Son,
-todos, decisiones y recursos que dependen de vos, no de este repositorio.
+De los seis puntos originales, los dos que SÍ dependían solo de este
+repositorio (publicar el código, construir y publicar un explorador) ya
+están resueltos. Los cuatro restantes siguen siendo decisiones y recursos
+que dependen de vos, no de más código.
 
 ## 5. Lo que explícitamente NO se hizo (y no se va a hacer sin tu aprobación)
 
 - No se envió ninguna solicitud a Kraken ni a Coinbase.
 - No se firmó ningún acuerdo.
-- No se lanzó ninguna red pública ni mainnet.
+- No se vendió, prometió ni distribuyó ningún coin a un tercero. (El
+  mainnet en sí **sí se lanzó**, el 2026-12-15 — ver sección 1, fila
+  "Red" — pero lanzar la red no es lo mismo que vender o prometer el
+  activo a nadie, y esto último sigue sin ocurrir.)
 - No se usó, movió ni prometió ningún fondo real.
 
 El borrador de la sección 3 de `docs/LISTING_APPLICATION_DRAFT_KRAKEN.md`
