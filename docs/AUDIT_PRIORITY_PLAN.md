@@ -24,7 +24,7 @@ complete.
 - [ ] Phase 2: re-validate each of the 20 findings' *current* status against the code as it stands today (not restated from memory) — in progress, next.
 - [ ] Phase 4: monetary policy / supply math audit (`MONETARY_POLICY_SPEC.md`, `SUPPLY_AUDIT.md`) — pure code+arithmetic, no production risk, high value. Next after Phase 2.
 - [ ] Phase 3: consensus specification, drafted from the actual validation code (`CONSENSUS_SPECIFICATION.md`) — large but tractable from reading code; no production risk to write it.
-- [ ] Add `.github/dependabot.yml` (version-update config) as a committed file — reversible, doesn't touch production, closes a real gap found in Phase 1.
+- [x] `.github/dependabot.yml` already existed locally from an earlier session (corrected in `SYSTEM_INVENTORY.md`, which initially said it didn't) — nothing to add; it just has no effect until the branch is pushed.
 - [ ] Phase 5: cryptographic review of what's actually implemented (SLH-DSA usage, key/address derivation, signature verification) using the existing code and any bundled test vectors — no external vector sourcing beyond what's already vendored.
 
 ## P1 — needs your explicit authorization before acting, but is otherwise ready

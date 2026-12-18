@@ -240,6 +240,25 @@ class Transaction:
     inputs: list[TxIn]
     outputs: list[TxOut]
     locktime: int = 0
+    # DO NOT "fix" this to read params.NETWORK_MAGIC fresh on every
+    # construction. A dataclass field default is evaluated once, at class
+    # body execution (module import) time -- so this is always whatever
+    # NETWORK_MAGIC was at that moment, never a live read of the current
+    # network profile, no matter how many times apply_network_profile() is
+    # called afterward. new_coinbase() below relies on exactly this to
+    # *not* pass network= explicitly, which is how every coinbase ever
+    # mined -- including the committed, launched mainnet genesis itself,
+    # confirmed by direct inspection of the live chain 2026-12-18, see
+    # docs/ROADMAP_PENDING.md's "known quirks" section and finding #21 in
+    # docs/SECURITY_AUDIT_2026-12-16.md -- ended up permanently stamped
+    # "sixcoin-local-testnet-1" regardless of profile. It is harmless only
+    # because coinbase transactions never go through verify_transaction's
+    # network check. Changing this now would make a freshly mined coinbase
+    # hash differently than every historical one already on disk and in
+    # Rust's own faithfully-matching new_coinbase (rust/core/src/tx.rs) --
+    # that is a fork, not a fix. Real sends are unaffected: wallet.py's
+    # approve_and_sign() always passes network=request.network explicitly,
+    # built from a fresh params.NETWORK_MAGIC read in build_signing_request().
     network: str = params.NETWORK_MAGIC
 
     def is_coinbase(self) -> bool:
@@ -251,6 +270,8 @@ class Transaction:
 
     @classmethod
     def new_coinbase(cls, height: int, reward_address: str, total_value: int, extra: str = "") -> "Transaction":
+        # Deliberately NOT passing network= here -- see the long comment on
+        # the `network` field's default above before "fixing" this.
         txin = TxIn(
             prev_txid=COINBASE_PREV_TXID,
             prev_index=COINBASE_PREV_INDEX,

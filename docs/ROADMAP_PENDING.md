@@ -216,6 +216,17 @@ autor, no una afirmación implícita de que está cubierto.
   más; un minero externo mal configurado podría seguir disparando la misma
   carrera, aunque ahora ya no pierde transacciones cuando lo hace.
 
+## Quirk conocido y aceptado: el génesis real de mainnet (y todo coinbase desde entonces) lleva `network="sixcoin-local-testnet-1"`, no `"sixcoin-mainnet"` (hallado 2026-12-18, permanente, sin corrección posible)
+
+Ver `docs/SECURITY_AUDIT_2026-12-16.md` hallazgo #21 para la evidencia completa (inspección directa del nodo semilla en vivo, del archivo committeado `network/mainnet_genesis.json`, y prueba en caliente contra `/submit_tx`). Resumen:
+
+- Causa raíz: `Transaction.network: str = params.NETWORK_MAGIC` (`sixcoin/transaction.py`) es un default de dataclass, evaluado una sola vez al importar el módulo -- nunca se vuelve a leer, sin importar cuántas veces se llame después a `apply_network_profile()`. `new_coinbase()` nunca pasa `network=` explícito, así que todo coinbase (incluido el génesis real de mainnet, lanzado 2026-12-15) quedó con el valor que tenía `NETWORK_MAGIC` en el momento de ese primer import: el default de `local-dev`, `"sixcoin-local-testnet-1"`.
+- Sin impacto en fondos ni en consenso tal como existe hoy: las transacciones coinbase nunca pasan por el chequeo `tx.network != params.NETWORK_MAGIC` de `verify_transaction` (están explícitamente excluidas), y la cadena real nunca tuvo una sola transacción no-coinbase. El camino de envío real (`wallet.py`) arma `network=` fresco en cada llamada y no está afectado.
+- `rust/core/src/tx.rs::new_coinbase` reproduce el mismo comportamiento **a propósito**, con un comentario explícito y una prueba dedicada (`coinbase_txid_matches_network_quirk`) -- cambiarlo ahí o en Python calcularía un hash de coinbase distinto al que ya existe en el disco de la cadena real, lo cual es un fork, no una corrección.
+- **No se puede corregir retroactivamente** sin recrear el génesis (prohibido por las reglas de esta auditoría: no reiniciar la cadena ni modificar el bloque génesis) o sin invalidar cada coinbase ya minado. Queda así permanentemente.
+- Lo único que se hizo esta sesión: documentar esto en ambos lenguajes con comentarios explícitos, agregar `test_finding21_new_coinbase_always_carries_the_local_dev_network_quirk` del lado Python (Rust ya tenía la suya) para que una "corrección" accidental futura falle un test en vez de romper el consenso en silencio, y completar esta sección (el comentario de Rust ya la citaba, sin contenido correspondiente hasta ahora).
+- **Pendiente real, no resuelto:** cualquier documento de preparación institucional o para exchanges que describa cómo re-verificar el génesis de forma independiente debe advertir esto explícitamente -- correr `genesis-init --network-profile mainnet` desde un checkout limpio hoy produce un génesis con `network="sixcoin-mainnet"` (correcto según el perfil, pero no igual al génesis real distribuido), así que **no va a hashear igual** al génesis oficial, y eso por sí solo no debe interpretarse como evidencia de manipulación.
+
 ## Pruebas no ejecutadas en esta fase
 - Rendimiento bajo carga sostenida con múltiples perfiles de ancho de banda
   de nodo (sección 2 del pedido de escalabilidad). Sigue **[PENDIENTE]**.

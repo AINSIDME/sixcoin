@@ -52,8 +52,8 @@ Since `security-audit-2026-12-16` has never been pushed, **none of this session'
 | Feature | Status |
 |---|---|
 | Branch protection on `master` | **None.** `GET /branches/master/protection` → 404 "Branch not protected." Anyone with push access can push directly to `master`, force-push, or delete it; there is no required review, no required status check. |
-| Dependabot vulnerability alerts | **Disabled.** `GET /vulnerability-alerts` → 404 "Vulnerability alerts are disabled." |
-| `.github/dependabot.yml` | Does not exist. |
+| Dependabot vulnerability alerts (the GitHub-side feature toggle) | **Disabled on GitHub.** `GET /vulnerability-alerts` → 404 "Vulnerability alerts are disabled." This is a repo setting, separate from the file below, and nothing in this repo can flip it without pushing something and then toggling it in GitHub's settings. |
+| `.github/dependabot.yml` (the version-update config file) | **Already exists locally** on this branch (added in an earlier session, per `RISK_REGISTER.md` R-OPS-1) — pip, cargo, and github-actions ecosystems, weekly. Like everything else on this branch, it has no effect until pushed: Dependabot only reads this file from whatever's on GitHub. |
 | Code scanning (CodeQL or other) | **No analysis has ever run.** `GET /code-scanning/alerts` → 404 "no analysis found." |
 | Secret scanning alerts | Query succeeded with an empty list (`[]`) — either enabled with nothing found, or returning empty because the feature isn't on; this token's scope wasn't enough to query the enablement setting itself, only alerts. Not resolved further without additional scope. |
 | Repository visibility | Public. |

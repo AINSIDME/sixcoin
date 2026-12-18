@@ -1334,3 +1334,40 @@ def test_finding20_mempool_and_block_validation_both_independently_reject_it():
     assert found is not None, "miner exhausted max_attempts; lower difficulty_bits for tests"
     with pytest.raises(ConsensusError, match="m=0"):
         chain.accept_block(found)
+
+
+def test_finding21_new_coinbase_always_carries_the_local_dev_network_quirk():
+    """Finding #21 (2026-12-18): confirmed by direct inspection of the live
+    seed node that the committed, launched mainnet genesis -- and every
+    coinbase mined since, height 0 through the current tip -- carries
+    network="sixcoin-local-testnet-1" in its coinbase transaction, even
+    though the node runs under --network-profile mainnet
+    (network_magic="sixcoin-mainnet" confirmed live via /info and the P2P
+    hello handshake) and correctly rejects a real (non-coinbase) submitted
+    transaction stamped with the local-dev magic as "wrong network magic".
+
+    Root cause: Transaction.network's dataclass default
+    (`network: str = params.NETWORK_MAGIC`) is evaluated once at module
+    import time, not fresh on each construction, and new_coinbase() never
+    overrides it. This is harmless in practice -- coinbase transactions
+    never go through verify_transaction's network check at all -- and it
+    is now permanently baked into the real chain's history, so it must
+    NOT be fixed: doing so would change the hash of every future coinbase
+    relative to what Rust's own, deliberately-matching new_coinbase
+    (rust/core/src/tx.rs, see its own test
+    coinbase_txid_matches_network_quirk) and the already-mined chain on
+    disk produce, which is a fork, not a fix.
+
+    This test exists so that behavior stays pinned: if someone "fixes" the
+    dataclass default or new_coinbase to read the live profile, this test
+    fails loudly instead of the change silently shipping as a consensus
+    break. See the long comment on Transaction.network and
+    docs/ROADMAP_PENDING.md's "known quirks" section."""
+    try:
+        params.apply_network_profile("mainnet")
+        assert params.NETWORK_MAGIC == "sixcoin-mainnet"
+        kp = crypto.KeyPair.generate()
+        coinbase = Transaction.new_coinbase(0, kp.address, params.subsidy_at_height(0), extra="genesis")
+        assert coinbase.network == "sixcoin-local-testnet-1"
+    finally:
+        params.apply_network_profile("local-dev")
