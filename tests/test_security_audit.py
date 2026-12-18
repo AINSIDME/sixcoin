@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 from sixcoin import crypto, miner, params
-from sixcoin.block import genesis_block
+from sixcoin.block import Block, genesis_block
 from sixcoin.chainstate import Blockchain, ConsensusError
 from sixcoin.mempool import Mempool, MempoolRejectError
 from sixcoin.node import Node
@@ -1289,3 +1289,48 @@ def test_finding20_an_m_equals_zero_multisig_output_can_no_longer_be_spent_with_
 
     with pytest.raises(TxValidationError, match="m=0"):
         verify_transaction(tx, chain.utxo.get, require_hybrid_pq=False)
+
+
+def test_finding20_mempool_and_block_validation_both_independently_reject_it():
+    """Finding #20 follow-up (2026-12-18): the two tests above call
+    verify_transaction() directly or in isolation. This one confirms the
+    fix is reachable from both real-world entry points a transaction can
+    take into a running node: Mempool.accept() (the normal path, for any
+    honest or dishonest peer broadcasting a transaction) and
+    Blockchain.accept_block() (the path a miner who skips the mempool
+    entirely and hand-builds a block would hit instead) -- so there is no
+    route into either consensus-visible state (the mempool or the chain)
+    that misses this check, not just the single call site exercised above."""
+    chain, kp = fresh_chain()
+    mempool = Mempool(chain)
+    mine_n(chain, mempool, params.COINBASE_MATURITY + 1, kp.address)
+    utxo = mature_utxos(chain, kp.address)[0]
+
+    attacker_kp = crypto.KeyPair.generate()
+    evil_script = {"type": "p2ms", "m": 0, "pubkeys": [attacker_kp.pubkey_hex]}
+    txin = TxIn(prev_txid=utxo.txid, prev_index=utxo.index, witness={})
+    txout = TxOut(value=utxo.value - 10, script=evil_script)
+    tx = Transaction(inputs=[txin], outputs=[txout])
+    tx.sign_input_p2pkh(0, kp)
+
+    with pytest.raises(MempoolRejectError, match="m=0"):
+        mempool.accept(tx)
+
+    # A miner bypassing the mempool: hand-build a block containing the
+    # malicious tx directly (never calling mempool.accept at all) and feed
+    # it straight to accept_block, the same way a received block from a
+    # peer would be.
+    height = chain.tip_height + 1
+    coinbase = Transaction.new_coinbase(height, kp.address, params.subsidy_at_height(height))
+    template = Block(
+        height=height,
+        prev_hash=chain.tip_hash,
+        timestamp=int(time.time()),
+        target=chain.next_target(chain.blocks[chain.tip_hash]),
+        nonce=0,
+        txs=[coinbase, tx],
+    )
+    found = miner.mine(template)
+    assert found is not None, "miner exhausted max_attempts; lower difficulty_bits for tests"
+    with pytest.raises(ConsensusError, match="m=0"):
+        chain.accept_block(found)
