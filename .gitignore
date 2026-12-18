@@ -24,6 +24,12 @@ cross_machine_b/
 cross_machine_a2/
 local_mining/
 local_mainnet_ready/
+local_mainnet_rust/
 sixcoin.code-workspace
 dist/
 pilot_results/
+
+# Local-only scratch scripts/data, not part of any tracked work.
+scripts/iniciar_panel_wallet.vbs
+scripts/ver_clave_rust.py
+chain-web-mainnet.json
