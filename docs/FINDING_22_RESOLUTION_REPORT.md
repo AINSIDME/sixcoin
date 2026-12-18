@@ -91,10 +91,11 @@ Full Python suite (553 tests) run 4 times across this work with zero
 failures and zero flakiness. `cargo test -p sixcoin-node` (every test in
 the Rust node crate, including the new ones) passed cleanly. A full
 `cargo test --workspace` run (covering `sixcoin-core`/`sixcoin-crypto`/
-`sixcoin-wallet` too, unmodified by this work) was run once before these
-changes and completed cleanly. A second full-workspace run, started
-after these changes, had not finished at the time this report was first
-written; this section will be corrected once its actual result is known.
-**Do not treat the `sixcoin-core`/`sixcoin-crypto`/`sixcoin-wallet`
-portion of the suite as independently re-confirmed after this work until
-that second run's pass/fail result is recorded here.**
+`sixcoin-wallet` too, unmodified by this work) was run twice: once before
+these changes, and once after, confirmed complete with exit code 0 —
+every crate's tests passed, including both new finding #22 Rust tests
+(`security_audit_sync_reconciliation.rs`'s
+`periodic_reconciliation_retries_and_recovers_after_a_lost_first_sync_response`
+and the pre-existing `security_audit_inv_block_resync.rs`), the Rust↔Python
+wallet interop tests, and zero doctests/zero failures anywhere in the
+workspace. No cross-crate regression from this work.

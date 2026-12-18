@@ -85,17 +85,25 @@ recomputation, and Rust's own pre-existing pinning test) — see
 left unfixed, since "fixing" it would itself break determinism relative to
 the chain already on disk.
 
-**"Disponibilidad ante compañeros P2P reales" (finding #22, NOT fully met).**
-**Not met.** A real, reproducible gap exists: an already-connected peer can
-fall permanently behind the chain tip with no symptom and no self-healing,
-under specific (currently rare on real mainnet, but not impossible)
-burst-mining conditions — see `docs/SECURITY_AUDIT_2026-12-16.md` §3's #22
-section and `docs/RISK_REGISTER.md` R-25. A partial, verified mitigation
-exists in both languages (local, unmerged, undeployed, see
-`docs/DEPLOYMENT_VERSION_MATRIX.md`), but the real fix — removing
-`inv_block`'s single point of failure through rate-limiting exemption or a
-periodic reconciliation loop — was not attempted this session, deliberately,
-given the design-level change it would require in the P2P layer.
+**"Disponibilidad ante compañeros P2P reales" (finding #22, fixed locally,
+NOT deployed).**
+**Fixed in code, not yet met in production.** The original gap — an
+already-connected peer could fall permanently behind the chain tip with no
+symptom and no self-healing once `inv_block` gossip was lost — now has a
+complete, gossip-independent fix in both languages: a periodic
+reconciliation loop (`sixcoin/node.py::_sync_reconcile_loop`,
+`rust/node/src/node.rs::sync_reconcile_loop`) that pings peers for their
+current height on a fixed timer and proactively requests missing blocks,
+independent of whether any `inv_block` ever arrives — see
+`docs/P2P_SYNCHRONIZATION_SPEC.md`, `docs/FINDING_22_RESOLUTION_REPORT.md`,
+and `docs/RISK_REGISTER.md` R-25 (now `Fixed (local, unmerged)`). Verified
+to recover even under a total, permanent `inv_block` blackout, and verified
+cross-language over a real live Python↔Rust P2P connection in both
+directions. Still local to `security-audit-2026-12-16`, unmerged, not
+deployed to the live seed node (see `docs/DEPLOYMENT_VERSION_MATRIX.md`);
+and still missing a dedicated adversarial-peer load test, a multi-node
+partition simulation, and a sustained-load resource measurement — tracked
+for the pending network stress test report.
 
 **"Se haya realizado una revisión independiente antes de recomendar el uso
 con fondos reales."**
@@ -132,11 +140,13 @@ independent external review.
 5. The remaining findings (#6–#19) merged and deployed, with the
    maintenance-window coordination `docs/SECURITY_AUDIT_2026-12-16.md` §8
    already describes for the behavior-changing ones.
-6. Finding #22's real fix (not the partial mitigation already written):
-   either exempt `inv_block` from the per-peer rate limiter or add a
-   periodic P2P reconciliation/heartbeat loop that doesn't depend on
-   gossip delivery — currently the single biggest open availability gap
-   found this session.
+6. ~~Finding #22's real fix~~ — **done, local/unmerged** (periodic
+   gossip-independent reconciliation loop, both languages; see
+   `docs/P2P_SYNCHRONIZATION_SPEC.md` and
+   `docs/FINDING_22_RESOLUTION_REPORT.md`). Next: a dedicated
+   adversarial-peer load test, a multi-node partition simulation, a
+   sustained-load CPU/RAM/bandwidth measurement, and merging/deploying it
+   to the live seed node (currently still running the old logic).
 7. The separately-authorized, controlled real-mainnet transaction
    validation described in `docs/MAINNET_TRANSACTION_VALIDATION_PLAN.md`
    — the first real non-coinbase transaction this chain would ever see,
