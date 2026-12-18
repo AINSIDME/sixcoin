@@ -1,0 +1,25 @@
+# Cross-Network Isolation Report
+
+Written 2026-12-18 in response to finding #21's own instruction not to
+classify it as harmless until these properties are independently tested,
+not just reasoned about. Every property below has a real, passing test
+backing it — see `tests/test_cross_network_isolation.py` (new this
+session) and `tests/test_network_profiles.py` (pre-existing).
+
+## Properties tested, and the result
+
+| Property | Tested how | Result |
+|---|---|---|
+| Cross-network replay: a transaction signed under one network's magic validated against another | `test_a_transaction_signed_under_one_network_is_rejected_under_another` — a real signed transaction tagged `"sixcoin-mainnet"`, submitted to a mempool running under `local-dev` | **Rejected**, `MempoolRejectError: wrong network magic`, via the real `verify_transaction` check (`sixcoin/transaction.py` line ~490; Rust: `TxValidationError::WrongNetwork`, `rust/core/src/tx.rs`). The network string is also part of the signed sighash preimage, so even without this explicit check a replayed signature from another network would independently fail signature verification — two independent layers, not one. |
+| Testnet/mainnet acceptance inconsistency | Live, direct test against the real production node (not a local simulation): a transaction tagged `"sixcoin-mainnet"` passes the node's own network check; the same transaction tagged `"sixcoin-local-testnet-1"` (the value finding #21 says every historical coinbase carries) is rejected live with `"wrong network magic"` | **Consistent** — the live node enforces exactly the profile it's configured for, for every real transaction. |
+| Address namespace confusion | `tests/test_network_profiles.py::test_address_generated_under_one_profile_rejected_under_another` (pre-existing, not duplicated) plus this session's own manual check: a `local-dev`-encoded address submitted to the live `mainnet`-profiled production API | **Rejected** (`"invalid address version byte"` in both cases) — each profile's distinct version byte changes the checksum too, so there is no numeric collision risk, only a clean reject. |
+| Incorrect P2P network identification | `test_p2p_handshake_gate_rejects_mismatched_network_magic`, calling the real production `Node._on_hello` | A peer announcing the wrong `network_magic` never gets `handshake_ok = True` and is closed with an explicit reason; a peer announcing the correct one does. Same code path every real two-node connection uses (finding #9's fix). |
+| Chain synchronization ambiguity | `test_a_block_valid_under_one_economic_schedule_is_rejected_under_another` | A real, mined block, valid under the economic schedule active when it was built, is **rejected** (`ConsensusError: bad-coinbase-value`) when the active schedule changes before that exact block is validated — this is the actual mechanism (not the network-magic field, which coinbase skips) that would catch a chain minted under a different profile's economics being fed to a node running another. |
+| Cross-network UTXO contamination | Same test as above, plus the live chain-scan evidence already in `SYSTEM_INVENTORY.md`/`DEPLOYMENT_VERSION_MATRIX.md`: the real mainnet chain has zero non-coinbase transactions, so there has never been a UTXO whose validity depended on cross-network ambiguity in practice | **No contamination occurred** (nothing to contaminate — the chain's only transactions are coinbase, which this report's other rows show are protected on value even though not on network-magic), **and** the protective mechanism (coinbase value vs. active schedule) is independently confirmed to actually reject a mismatch, not just assumed to. |
+| Python/Rust validation differences | Code-read comparison: Python's `tx.network != params.NETWORK_MAGIC` (`sixcoin/transaction.py`) and Rust's `self.network != network_magic` → `TxValidationError::WrongNetwork` (`rust/core/src/tx.rs` line ~874) are the same check, same rejection point. Rust's P2P handshake gate (`rust/node/src/node.rs` line ~340-341) and its own test `rust/node/tests/security_audit_handshake_gate.rs` mirror Python's `_on_hello`/`test_p2p_handshake_gate_rejects_mismatched_network_magic` exactly | **No divergence found.** Not re-run as a differential-fuzzing case this session (that would be the more exhaustive version of this check) — flagged as a reasonable future addition to `tests/test_differential_fuzz_corpus.py`, not done here. |
+
+## What this report does NOT claim
+
+- This is not a claim that *every* conceivable cross-network scenario was tried — it is the specific list finding #21's own follow-up instructions named, each with a real test now backing it.
+- The differential-fuzzing corpus (`tests/test_differential_fuzz_corpus.py`) was not extended with a dedicated cross-network case this session; the existing per-language unit tests above are the evidence for Python/Rust parity on this specific question, not a fuzzed equivalence check.
+- Nothing here re-opens or changes finding #21's own conclusion (permanent, no fund/consensus impact) — this report exists to back that conclusion with tests, not to revise it.

@@ -1371,3 +1371,31 @@ def test_finding21_new_coinbase_always_carries_the_local_dev_network_quirk():
         assert coinbase.network == "sixcoin-local-testnet-1"
     finally:
         params.apply_network_profile("local-dev")
+
+
+def test_real_mainnet_genesis_hash_matches_published_value():
+    """Golden-vector regression test, Python side -- the exact counterpart
+    of Rust's real_mainnet_genesis_hash_matches_published_value
+    (rust/core/src/block.rs). Loads the real, committed
+    network/mainnet_genesis.json (never to be regenerated -- see
+    docs/MAINNET_JOIN_GUIDE.md) and confirms this Python implementation
+    computes the exact same hash the live seed node itself reports for its
+    own height-0 block, confirmed directly against its RPC 2026-12-18:
+    b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a.
+
+    This, together with the Rust test above and
+    docs/GENESIS_REPRODUCIBILITY_REPORT.md's documented `genesis-init`
+    re-run (which reproduces the file byte-for-byte, not just the hash),
+    is the three-way, implementation-independent confirmation that finding
+    #21's quirk is really what's in the official genesis, not a
+    transcription error in this audit's own documentation -- and that an
+    auditor never has to trust the live seed node's own self-report to
+    verify this."""
+    repo_root = Path(__file__).resolve().parent.parent
+    raw = json.loads((repo_root / "network" / "mainnet_genesis.json").read_text())
+    assert raw["network_profile"] == "mainnet"
+    block = Block.from_dict(raw["genesis"])
+    assert block.block_hash() == "b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a"
+    # And, per finding #21: the quirk really is in this exact file, not
+    # just asserted about it elsewhere.
+    assert raw["genesis"]["txs"][0]["network"] == "sixcoin-local-testnet-1"
