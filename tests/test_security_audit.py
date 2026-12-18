@@ -1399,3 +1399,72 @@ def test_real_mainnet_genesis_hash_matches_published_value():
     # And, per finding #21: the quirk really is in this exact file, not
     # just asserted about it elsewhere.
     assert raw["genesis"]["txs"][0]["network"] == "sixcoin-local-testnet-1"
+
+
+def test_finding22_on_inv_block_falls_back_to_a_batched_request_once_the_gap_is_large():
+    """Finding #22 (2026-12-18): reproduced directly by mining 105 blocks
+    in quick succession on one node while a second, already-connected peer
+    tried to keep up purely via one-inv_block-per-block gossip -- it
+    stalled partway through every run (exact stall height varied: 59, 65,
+    66, 92, 94, 103 across repeated trials), with no error, no rejected
+    block, no orphan -- just a height that silently stopped advancing.
+    Root cause: PEER_RATE_LIMIT_BURST/_MSGS_PER_SEC (sixcoin/p2p.py's
+    _recv_loop) silently drops inv_block messages once a burst exceeds the
+    token bucket, and nothing re-announces a dropped one -- inv_block is
+    the ONLY mechanism by which an already-connected, already-caught-up
+    peer learns about new blocks (the batched get_blocks catch-up in
+    _on_hello only ever fires once, at initial handshake time).
+
+    _on_inv_block's partial mitigation: once the just-announced height is
+    more than MAX_ORPHAN_BLOCKS // 2 ahead of the local tip, request a
+    batch via get_blocks (the same bounded path _on_hello already uses)
+    instead of trusting single-block orphan-chaining to ever catch up.
+    This test exercises that branch directly and deterministically --
+    real end-to-end bursts are exactly the kind of timing-dependent
+    scenario that makes a flaky CI test, and the lifecycle test
+    (tests/test_mainnet_lifecycle_isolated.py) already demonstrates, with
+    a real two-node P2P burst, that gossip alone can still get a peer
+    stuck even with this mitigation in place (it had to add its own
+    reconnect-triggered resync on top, via the untouched, pre-existing
+    _on_hello catch-up path) -- so this mitigation is a real improvement,
+    NOT a complete fix. See docs/SECURITY_AUDIT_2026-12-16.md's #22
+    section for the honest severity assessment and what remains open."""
+    class _FakePeer:
+        def __init__(self):
+            self.sent: list[dict] = []
+
+        def send(self, msg: dict) -> None:
+            self.sent.append(msg)
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", _free_port(), genesis, name="finding22-test-node")
+    mine_n(node.chain, node.mempool, 10, kp.address)
+    assert node.chain.tip_height == 10
+
+    # A nearby announcement (gap=5, well under the MAX_ORPHAN_BLOCKS//2
+    # threshold) must still use the original, cheap single-block request --
+    # the mitigation must not change behavior for the normal, non-bursty case.
+    peer_near = _FakePeer()
+    node._on_inv_block(peer_near, {"hash": "deadbeef" * 8, "height": 15})
+    assert peer_near.sent == [{"t": "get_block", "hash": "deadbeef" * 8}]
+
+    # A far announcement (gap well past MAX_ORPHAN_BLOCKS//2) must trigger
+    # the batched fallback instead -- this is the actual fix for finding #22's
+    # "stuck permanently with no symptom" failure mode: it gives a stalled
+    # peer a real way to notice and recover, as long as at least one
+    # inv_block for a sufficiently-far-ahead height gets through.
+    assert params.MAX_ORPHAN_BLOCKS >= 10  # sanity: the gap below must exceed half of it
+    far_height = node.chain.tip_height + params.MAX_ORPHAN_BLOCKS
+    peer_far = _FakePeer()
+    node._on_inv_block(peer_far, {"hash": "cafebabe" * 8, "height": far_height})
+    assert peer_far.sent == [{"t": "get_blocks", "from_height": node.chain.tip_height}]
+
+    # A block hash the node already has (in chain.blocks) or already has as
+    # an orphan must still be a complete no-op either way -- the mitigation
+    # must not re-request anything already known.
+    known_hash = node.chain.tip_hash
+    peer_known = _FakePeer()
+    node._on_inv_block(peer_known, {"hash": known_hash, "height": node.chain.tip_height})
+    assert peer_known.sent == []

@@ -251,7 +251,31 @@ class Node:
     def _on_inv_block(self, peer: Peer, msg: dict) -> None:
         with self.lock:
             known = msg["hash"] in self.chain.blocks or msg["hash"] in self.orphans
-        if not known:
+            tip_height = self.chain.tip_height
+        if known:
+            return
+        # Security audit finding #22 (2026-12-18): a burst of individually
+        # gossiped blocks -- one inv_block/get_block round trip each --
+        # that outpaces how fast this peer can request and receive them
+        # one at a time builds up orphans (see params.MAX_ORPHAN_BLOCKS)
+        # faster than this node can resolve them. Once eviction starts
+        # dropping orphans still waiting on their real parent, nothing
+        # ever re-requests the evicted one, and this peer is stuck below
+        # the tip permanently -- reproduced directly by mining 105 blocks
+        # in quick succession on one node while a second, already-
+        # connected peer tried to keep up purely via gossip; it stalled
+        # partway through every time, with no symptom beyond a height
+        # that stopped advancing (see
+        # tests/test_security_audit.py::test_finding22_...). If the gap
+        # to the just-announced height is already large, request a batch
+        # via get_blocks instead -- the same safe, bounded catch-up path
+        # a reconnecting or newly-joining peer already uses in
+        # _on_hello -- rather than trusting single-block orphan-chaining
+        # to ever catch up on its own.
+        announced_height = msg.get("height")
+        if announced_height is not None and announced_height - tip_height > params.MAX_ORPHAN_BLOCKS // 2:
+            peer.send({"t": "get_blocks", "from_height": tip_height})
+        else:
             peer.send({"t": "get_block", "hash": msg["hash"]})
 
     def _on_get_block(self, peer: Peer, msg: dict) -> None:

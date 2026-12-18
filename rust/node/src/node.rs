@@ -391,14 +391,44 @@ impl Node {
         }
     }
 
+    /// Security audit finding #22 (2026-12-18, Python side; ported here for
+    /// parity): a burst of individually gossiped blocks -- one
+    /// inv_block/get_block round trip each -- that outpaces how fast a peer
+    /// can request and receive them one at a time builds up orphans faster
+    /// than they can be resolved, and once this node's per-peer rate
+    /// limiter starts silently dropping excess inv_block messages (the real
+    /// root cause, not fixed here -- see sixcoin/p2p.py's _recv_loop and
+    /// docs/SECURITY_AUDIT_2026-12-16.md's #22 section), nothing ever
+    /// re-requests the one that got dropped: this peer is then stuck below
+    /// the tip permanently, with no symptom beyond a height that stops
+    /// advancing. If the gap to the just-announced height is already large,
+    /// request a batch via get_blocks instead -- the same bounded catch-up
+    /// path a reconnecting or newly-joining peer already uses in on_hello --
+    /// rather than trusting single-block orphan-chaining to ever catch up on
+    /// its own. A real, partial improvement, not a complete fix: this only
+    /// helps for an inv_block that actually arrives and announces a
+    /// sufficiently-far height; it does nothing for the still-open gap of a
+    /// single dropped message near an otherwise-caught-up tip.
     fn on_inv_block(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
         let Some(hash) = msg.get("hash").and_then(|v| v.as_str()) else { return };
-        let known = {
+        let (known, tip_height) = {
             let state = self.state.lock().unwrap();
-            state.chain.get_block(hash).is_some() || state.orphans.contains_key(hash)
+            (
+                state.chain.get_block(hash).is_some() || state.orphans.contains_key(hash),
+                state.chain.tip_height(),
+            )
         };
-        if !known {
-            peer.send(&serde_json::json!({"t": "get_block", "hash": hash}));
+        if known {
+            return;
+        }
+        let announced_height = msg.get("height").and_then(|v| v.as_u64());
+        match announced_height {
+            Some(h) if h > tip_height && (h - tip_height) as usize > MAX_ORPHAN_BLOCKS / 2 => {
+                peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
+            }
+            _ => {
+                peer.send(&serde_json::json!({"t": "get_block", "hash": hash}));
+            }
         }
     }
 
