@@ -347,7 +347,7 @@ impl SigningRequest {
             format!(
                 "Inputs:      {} UTXO(s) totalling {}",
                 self.inputs.len(),
-                self.inputs.iter().map(|u| u.value).sum::<u64>()
+                self.inputs.iter().fold(0u64, |acc, u| acc.saturating_add(u.value))
             ),
         ];
         if let Some(change_address) = &self.change_address {
@@ -368,7 +368,16 @@ pub fn prepare_send(
     if amount == 0 {
         return Err(WalletError::NonPositiveAmount);
     }
-    let target = amount + fee;
+    // Security audit finding #23 family (2026-12-18): client-side only --
+    // this never touches consensus, and the real chain-side validation
+    // (Transaction::verify, via a u128 accumulator) is the actual backstop
+    // against a corrupted amount ever being accepted. Hardened anyway: an
+    // attacker-sized `fee` (self-supplied by this wallet's own owner, not
+    // exploitable against anyone else) overflowing `amount + fee` would
+    // otherwise make this function under-select UTXOs against a wrapped,
+    // too-small target -- a robustness bug for the wallet's own user, not
+    // a monetary-integrity one.
+    let target = amount.saturating_add(fee);
     let mut sorted: Vec<&SpendableUtxo> = available_utxos.iter().collect();
     sorted.sort_by(|a, b| b.value.cmp(&a.value));
     let mut chosen = Vec::new();
@@ -378,7 +387,7 @@ pub fn prepare_send(
             break;
         }
         chosen.push(u.clone());
-        total += u.value;
+        total = total.saturating_add(u.value);
     }
     if total < target {
         return Err(WalletError::InsufficientFunds { have: total, need: target });

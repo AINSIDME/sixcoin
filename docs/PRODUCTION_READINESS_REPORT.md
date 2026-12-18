@@ -105,6 +105,28 @@ and still missing a dedicated adversarial-peer load test, a multi-node
 partition simulation, and a sustained-load resource measurement — tracked
 for the pending network stress test report.
 
+**"Integridad monetaria bajo condiciones adversariales y de límite"
+(added 2026-12-18, final monetary-integrity verification pass, finding
+#23).**
+**Met for what was tested, with remaining gaps documented, not hidden.**
+A code-audit finding (#23: unguarded `u64` fee/subsidy-ceiling arithmetic
+in Rust, and a real logical gap in the first `saturating_add` fix, caught
+during review) was corrected to `checked_add` with explicit rejection,
+proven mathematically unreachable on any valid chain under the real
+emission schedule, and verified identical in debug and release builds —
+see `docs/MONETARY_INVARIANTS_REPORT.md` §3. Atomic-rejection regression
+tests (item B: 6 new Rust tests plus 1 restart-consistency test) confirm
+a rejected block leaves UTXO state, chain tip, block indexes, and
+persistent storage byte-for-byte unchanged, including the specific
+partially-validated-multi-block-batch scenario. Supply reconciliation was
+re-run against a freshly-fetched mainnet snapshot (6,101 blocks, tip
+height 6100 — 9 blocks newer than the session's earlier snapshot),
+independently in Python and Rust, with identical results. **Not fully
+exhaustive**: no coverage-guided/mutation fuzzer exists for either
+language yet; a real, separate O(UTXO-set-size) scalability observation
+in `accept_block`'s snapshot/backup was found and documented, not fixed
+(non-trivial consensus refactor, out of scope without authorization).
+
 **"Se haya realizado una revisión independiente antes de recomendar el uso
 con fondos reales."**
 **Not met, explicitly.** No external party has reviewed any of this —

@@ -44,6 +44,8 @@ pub enum ConsensusError {
     TxInvalid(String, TxValidationError),
     #[error("bad-coinbase-value: claimed {claimed}, max allowed {max_allowed} (subsidy {subsidy} + fees {fees})")]
     BadCoinbaseValue { claimed: u64, max_allowed: u64, subsidy: u64, fees: u64 },
+    #[error("fee-ceiling-overflow: an accumulated-fee or subsidy+fees computation would exceed u64::MAX; not reachable by any value legitimately issued under the real emission schedule (total circulating supply is capped far below u64::MAX), so the block is rejected rather than silently saturated -- see tests/security_audit_fee_overflow.rs")]
+    FeeCeilingOverflow,
     #[error("duplicate-txid-reuses-live-output: {txid} output {index} already exists as an unspent output from an earlier block")]
     DuplicateTxidReusesLiveOutput { txid: String, index: i64 },
     #[error("block descends from a previously-rejected invalid block")]
@@ -248,7 +250,40 @@ impl Blockchain {
                     self.params.max_tx_size_bytes,
                 )
                 .map_err(|e| ConsensusError::TxInvalid(tx.txid(), e))?;
-            total_fees += fee;
+            // Security audit finding #23 (2026-12-18, corrected): a plain
+            // `+=` here wraps silently in a release build if a block's
+            // total fees ever approached u64::MAX. Saturating would avoid
+            // the wrap but is NOT safe at this specific site: this value
+            // feeds a ceiling that `claimed` (coinbase.total_output_value(),
+            // itself saturating per finding #1) is checked against below.
+            // If BOTH sides of that `claimed > max_allowed` comparison
+            // independently saturated to u64::MAX for different true
+            // reasons/magnitudes, the comparison would read
+            // `u64::MAX > u64::MAX` = false and wrongly ACCEPT a genuine
+            // over-claim -- saturation on both sides of an inequality can
+            // mask a real violation, since it collapses every true value
+            // above u64::MAX to the same representable maximum. This exact
+            // overflow is proven unreachable on any chain built only through
+            // valid accept_block calls from genesis (total fees in a block
+            // are bounded by total circulating supply, itself bounded by
+            // max_future_supply ~= 2.1e15 base units -- about 8,800x smaller
+            // than u64::MAX ~= 1.8e19), so failing closed here costs zero
+            // liveness on the real chain while closing that latent masking
+            // gap as defense-in-depth. See
+            // tests/security_audit_fee_overflow.rs and
+            // docs/MONETARY_INVARIANTS_REPORT.md.
+            total_fees = match total_fees.checked_add(fee) {
+                Some(v) => v,
+                None => {
+                    for (op, entry) in removed.into_iter().rev() {
+                        self.utxo.restore_entry(op, entry);
+                    }
+                    for op in added {
+                        self.utxo.spend(&op.0, op.1);
+                    }
+                    return Err(ConsensusError::FeeCeilingOverflow);
+                }
+            };
             for txin in &tx.inputs {
                 let op = txin.outpoint();
                 spent_in_block.insert(op.clone());
@@ -282,7 +317,24 @@ impl Blockchain {
         let coinbase = &block.txs[0];
         let expected_subsidy = self.params.subsidy_at_height(height);
         let claimed = coinbase.total_output_value();
-        if claimed > expected_subsidy + total_fees {
+        // See the comment on the total_fees accumulation above: this
+        // ceiling must fail closed on overflow, not saturate, or a
+        // genuinely-overflowed `claimed` and a genuinely-overflowed
+        // `max_allowed` could both collapse to u64::MAX and wrongly compare
+        // equal.
+        let max_allowed = match expected_subsidy.checked_add(total_fees) {
+            Some(v) => v,
+            None => {
+                for (op, entry) in removed.into_iter().rev() {
+                    self.utxo.restore_entry(op, entry);
+                }
+                for op in added {
+                    self.utxo.spend(&op.0, op.1);
+                }
+                return Err(ConsensusError::FeeCeilingOverflow);
+            }
+        };
+        if claimed > max_allowed {
             for (op, entry) in removed.into_iter().rev() {
                 self.utxo.restore_entry(op, entry);
             }
@@ -291,7 +343,7 @@ impl Blockchain {
             }
             return Err(ConsensusError::BadCoinbaseValue {
                 claimed,
-                max_allowed: expected_subsidy + total_fees,
+                max_allowed,
                 subsidy: expected_subsidy,
                 fees: total_fees,
             });
@@ -436,9 +488,21 @@ impl Blockchain {
                     self.params.max_tx_size_bytes,
                 )
                 .map_err(|e| ConsensusError::TxInvalid(tx.txid(), e))?;
-            total_fees += fee;
+            // Security audit finding #23 (2026-12-18, corrected): fail
+            // closed on overflow here too, for the same reason as the
+            // matching site in _apply_block above. This mempool_txs set is
+            // whatever the local node chooses to include in its own
+            // candidate block, so checked_add here just means "refuse to
+            // build a block whose fee total doesn't fit," which cannot
+            // happen with a real wallet-spendable fee total bounded by the
+            // real circulating supply.
+            total_fees = total_fees.checked_add(fee).ok_or(ConsensusError::FeeCeilingOverflow)?;
         }
-        let subsidy = self.params.subsidy_at_height(height) + total_fees;
+        let subsidy = self
+            .params
+            .subsidy_at_height(height)
+            .checked_add(total_fees)
+            .ok_or(ConsensusError::FeeCeilingOverflow)?;
         let coinbase = Transaction::new_coinbase(height, reward_address, subsidy, "", self.params.address_version_byte)?;
         let mut txs = vec![coinbase];
         txs.extend(mempool_txs);

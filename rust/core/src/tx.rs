@@ -895,7 +895,22 @@ impl Transaction {
         if total_out > total_in {
             return Err(TxValidationError::NegativeFee);
         }
-        Ok((total_in - total_out) as u64)
+        // Security audit finding #23 family (2026-12-18): total_in/total_out
+        // are u128 specifically so the SUBTRACTION above can never itself
+        // overflow -- but if total_in legitimately exceeds u64::MAX (needs
+        // 2+ inputs each near u64::MAX, unreachable at the real chain's
+        // current total supply, ~3*10^13 base units out of u64::MAX's
+        // ~1.8*10^19), `total_in - total_out` can still exceed u64::MAX, and
+        // a plain `as u64` cast truncates silently rather than saturating.
+        // This can only ever make the reported fee SMALLER than the true
+        // value (truncation drops high bits), which can only make
+        // downstream ceilings (mempool fee ordering, the coinbase subsidy
+        // cap in chainstate.rs) more conservative, never permit an
+        // over-claim -- same safe direction as every other site in this
+        // family. Saturating the cast anyway, for defense-in-depth and to
+        // avoid a deceptively-small truncated value being mistaken for a
+        // small legitimate fee.
+        Ok((total_in - total_out).min(u64::MAX as u128) as u64)
     }
 }
 
