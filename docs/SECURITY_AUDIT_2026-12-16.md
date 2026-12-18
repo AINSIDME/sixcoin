@@ -278,6 +278,7 @@ La regresión intermitente de `test_p2p_resilience.py` (hallazgo #11) se verific
 | `6dd3195` | `sixcoin/node.py` (sin cambios en Rust) | finding #19, 2 tests en `test_security_audit.py` |
 | `6732fb0` | `sixcoin/transaction.py`, `rust/core/src/tx.rs` | finding #20 (CRÍTICO), `rust/core/tests/security_audit_differential_corpus.rs`, 2 tests en `test_security_audit.py`, 2 casos nuevos en `test_differential_fuzz_corpus.py` |
 | `a6f680f` | `sixcoin/transaction.py` (solo comentarios, sin cambio de comportamiento) | finding #21 (informativo/permanente), 1 test nuevo en `test_security_audit.py`, `docs/ROADMAP_PENDING.md` |
+| `be75a4b` | `sixcoin/node.py`, `rust/node/src/node.rs`, `tests/test_mainnet_lifecycle_isolated.py` (nuevo) | finding #22 (ALTO, parcialmente mitigado), 1 test nuevo en `test_security_audit.py`, `rust/node/tests/security_audit_inv_block_resync.rs` (nuevo) |
 
 ---
 
