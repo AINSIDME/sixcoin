@@ -10,8 +10,10 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use sixcoin_core::block::{Block, BlockError};
 use sixcoin_core::chainstate::{AcceptResult, Blockchain, ConsensusError};
@@ -37,6 +39,22 @@ use crate::p2p::{Dispatch, P2PNode, Peer};
 /// `MAX_ORPHAN_BLOCKS` and `tests/test_security_audit.py`'s
 /// `test_finding8_...` for the Python regression test this mirrors.
 pub const MAX_ORPHAN_BLOCKS: usize = 50;
+
+// Security audit finding #22 (2026-12-18) / Rust parity with
+// sixcoin/params.py's identical constants, added for the same reason:
+// inv_block gossip alone has no self-healing mechanism, and this node's
+// own per-peer rate limiter can silently drop it during a burst, leaving
+// a peer stuck below the tip with nothing ever re-announcing the dropped
+// block. See Node::sync_reconcile_loop for the periodic, gossip-
+// independent fix these constants bound.
+pub const SYNC_RECONCILE_INTERVAL: Duration = Duration::from_secs(2);
+pub const PING_INTERVAL: Duration = Duration::from_secs(5);
+pub const SYNC_REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
+pub const SYNC_INITIAL_BACKOFF_SECS: u64 = 1;
+pub const SYNC_MAX_BACKOFF_SECS: u64 = 30;
+pub const SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE: u32 = 5;
+pub const MAX_GET_BLOCKS_REQUESTS_PER_PEER_PER_MINUTE: usize = 60;
+pub const MAX_PLAUSIBLE_PEER_HEIGHT_AHEAD: i64 = 1_000_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum NodeError {
@@ -94,6 +112,22 @@ pub struct Node {
     // any) began.
     mining_hashes: std::sync::atomic::AtomicU64,
     mining_started_at: Mutex<Option<std::time::Instant>>,
+    // Security audit finding #22 (2026-12-18): see sync_reconcile_loop.
+    sync_stop: AtomicBool,
+    sync_stats: Mutex<SyncStats>,
+}
+
+/// Synchronization monitoring (finding #22's follow-up requirements, §6):
+/// a running count of what `Node::sync_reconcile_loop` has done over this
+/// node's lifetime, for RPC/operator visibility -- see `Node::sync_status`.
+#[derive(Default, Clone)]
+pub struct SyncStats {
+    pub reconcile_ticks: u64,
+    pub get_blocks_sent: u64,
+    pub get_blocks_timed_out: u64,
+    pub retries: u64,
+    pub stale_peers_detected: u64,
+    pub implausible_heights_ignored: u64,
 }
 
 struct NodeDispatch(Weak<Node>);
@@ -181,6 +215,8 @@ impl Node {
             mining_lock: Mutex::new(()),
             mining_hashes: std::sync::atomic::AtomicU64::new(0),
             mining_started_at: Mutex::new(None),
+            sync_stop: AtomicBool::new(false),
+            sync_stats: Mutex::new(SyncStats::default()),
         });
         node.p2p.set_dispatch(Arc::new(NodeDispatch(Arc::downgrade(&node))));
         Ok(node)
@@ -203,11 +239,15 @@ impl Node {
     }
 
     // -- lifecycle --------------------------------------------------------
-    pub fn start(&self) -> std::io::Result<()> {
-        self.p2p.start()
+    pub fn start(self: &Arc<Self>) -> std::io::Result<()> {
+        self.p2p.start()?;
+        let this = Arc::clone(self);
+        thread::spawn(move || this.sync_reconcile_loop());
+        Ok(())
     }
 
     pub fn stop(&self) {
+        self.sync_stop.store(true, Ordering::SeqCst);
         self.p2p.stop();
     }
 
@@ -217,6 +257,137 @@ impl Node {
 
     pub fn connect_peer_with_retry(&self, host: &str, port: u16) {
         self.p2p.connect_with_retry(host, port);
+    }
+
+    // -- synchronization reconciliation (security audit finding #22) --------
+    /// Rust parity with `sixcoin/node.py`'s identical method -- see its
+    /// docstring for the full mechanism and why it's the real fix (not
+    /// just a better guess at how big an inv_block-announced gap to
+    /// tolerate, which is what on_inv_block's own, still-present
+    /// mitigation below is). Runs until `Node::stop()` sets `sync_stop`.
+    /// Never lets an error handling one peer stop reconciliation for
+    /// every other peer, or for future ticks.
+    fn sync_reconcile_loop(self: Arc<Self>) {
+        let mut last_tick = Instant::now()
+            .checked_sub(SYNC_RECONCILE_INTERVAL)
+            .unwrap_or_else(Instant::now); // run the first tick immediately
+        while !self.sync_stop.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(100));
+            if self.sync_stop.load(Ordering::SeqCst) {
+                return;
+            }
+            let now = Instant::now();
+            if now.duration_since(last_tick) < SYNC_RECONCILE_INTERVAL {
+                continue;
+            }
+            last_tick = now;
+            let tip_height = self.state.lock().unwrap().chain.tip_height();
+            self.sync_stats.lock().unwrap().reconcile_ticks += 1;
+            for peer in self.p2p.peers_snapshot() {
+                if !peer.handshake_ok() {
+                    continue;
+                }
+                self.reconcile_one_peer(&peer, tip_height);
+            }
+        }
+    }
+
+    fn reconcile_one_peer(&self, peer: &Arc<Peer>, tip_height: u64) {
+        let now = Instant::now();
+        let mut sync = peer.sync.lock().unwrap();
+
+        let should_ping = sync.last_ping_sent.map_or(true, |t| now.duration_since(t) >= PING_INTERVAL);
+        if should_ping {
+            sync.last_ping_sent = Some(now);
+            let tip_hash = self.state.lock().unwrap().chain.tip_hash().to_string();
+            drop(sync);
+            peer.send(&serde_json::json!({"t": "ping", "height": tip_height, "hash": tip_hash}));
+            sync = peer.sync.lock().unwrap();
+        }
+
+        if let Some(requested_at) = sync.sync_requested_at {
+            if now.duration_since(requested_at) <= SYNC_REQUEST_TIMEOUT {
+                return; // still within its timeout -- let it resolve or expire naturally
+            }
+            // Timed out: no "blocks" response arrived in time. Back off and
+            // count the failure.
+            sync.sync_in_flight_from = None;
+            sync.sync_requested_at = None;
+            sync.consecutive_failures += 1;
+            let backoff_secs =
+                (SYNC_INITIAL_BACKOFF_SECS.saturating_mul(1 << (sync.consecutive_failures - 1).min(10))).min(SYNC_MAX_BACKOFF_SECS);
+            sync.backoff_until = Some(now + Duration::from_secs(backoff_secs));
+            self.sync_stats.lock().unwrap().get_blocks_timed_out += 1;
+            if sync.consecutive_failures >= SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE && !sync.stale {
+                sync.stale = true;
+                self.sync_stats.lock().unwrap().stale_peers_detected += 1;
+                self.logmsg(format!(
+                    "peer {} marked stale: {} consecutive sync timeouts", peer.addr, sync.consecutive_failures
+                ));
+            }
+        }
+
+        let best_height = peer.best_height.load(Ordering::SeqCst);
+        if best_height <= tip_height as i64 {
+            return; // not behind this peer (or no plausible height for them at all)
+        }
+        if let Some(until) = sync.backoff_until {
+            if now < until {
+                return; // still in this peer's backoff window since the last failure
+            }
+        }
+        if sync.sync_in_flight_from.is_some() {
+            return; // a fresh request was just sent above this tick; never double up
+        }
+
+        sync.sync_in_flight_from = Some(tip_height);
+        sync.sync_requested_at = Some(now);
+        let was_retry = sync.consecutive_failures > 0;
+        drop(sync);
+        peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
+        let mut stats = self.sync_stats.lock().unwrap();
+        stats.get_blocks_sent += 1;
+        if was_retry {
+            stats.retries += 1;
+        }
+    }
+
+    /// Synchronization monitoring (finding #22's follow-up requirements,
+    /// §6): a point-in-time snapshot of what sync_reconcile_loop currently
+    /// knows, for RPC/operator visibility.
+    pub fn sync_status(&self) -> serde_json::Value {
+        let tip_height = self.state.lock().unwrap().chain.tip_height();
+        let peers: Vec<serde_json::Value> = self
+            .p2p
+            .peers_snapshot()
+            .into_iter()
+            .map(|peer| {
+                let best_height = peer.best_height.load(Ordering::SeqCst);
+                let sync = peer.sync.lock().unwrap();
+                serde_json::json!({
+                    "addr": peer.addr,
+                    "handshake_ok": peer.handshake_ok(),
+                    "best_height": best_height,
+                    "behind_by": if best_height >= 0 { (best_height - tip_height as i64).max(0) } else { 0 },
+                    "sync_in_flight": sync.sync_in_flight_from,
+                    "consecutive_failures": sync.consecutive_failures,
+                    "stale": sync.stale,
+                })
+            })
+            .collect();
+        let stats = self.sync_stats.lock().unwrap();
+        serde_json::json!({
+            "tip_height": tip_height,
+            "peers": peers,
+            "stats": {
+                "reconcile_ticks": stats.reconcile_ticks,
+                "get_blocks_sent": stats.get_blocks_sent,
+                "get_blocks_timed_out": stats.get_blocks_timed_out,
+                "retries": stats.retries,
+                "stale_peers_detected": stats.stale_peers_detected,
+                "implausible_heights_ignored": stats.implausible_heights_ignored,
+            }
+        })
     }
 
     // -- persistence --------------------------------------------------------
@@ -326,7 +497,8 @@ impl Node {
             "inv_tx" => self.on_inv_tx(peer, msg),
             "get_tx" => self.on_get_tx(peer, msg),
             "tx" => self.on_tx(peer, msg),
-            "ping" => peer.send(&serde_json::json!({"t": "pong"})),
+            "ping" => self.on_ping(peer, msg),
+            "pong" => self.on_pong(peer, msg),
             _ => {}
         }
     }
@@ -346,18 +518,69 @@ impl Node {
             return;
         }
         peer.mark_handshake_ok();
-        let best_height = msg.get("best_height").and_then(|v| v.as_i64()).unwrap_or(-1);
+        let best_height = msg.get("best_height").and_then(|v| v.as_i64());
         let best_hash = msg.get("best_hash").and_then(|v| v.as_str()).map(str::to_string);
-        peer.best_height.store(best_height, Ordering::SeqCst);
-        *peer.best_hash.lock().unwrap() = best_hash;
-
-        let tip_height = self.state.lock().unwrap().chain.tip_height();
-        if best_height > tip_height as i64 {
-            peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
+        let tip_height = self.update_peer_height(peer, best_height, best_hash);
+        if let Some(h) = best_height {
+            if h > tip_height as i64 {
+                peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
+            }
         }
     }
 
+    /// Security audit finding #22 (2026-12-18) / Rust parity with
+    /// `sixcoin/node.py`'s `_update_peer_height`: a peer's self-reported
+    /// height is never trusted for consensus (every block is
+    /// independently validated and chain selection is by cumulative
+    /// chainwork, not announced height -- see `Blockchain::accept_block`)
+    /// -- but it IS used to decide whether this node should bother asking
+    /// that peer for more blocks at all (see `sync_reconcile_loop`). An
+    /// implausible claim is ignored for that purpose rather than trusted,
+    /// so a peer that simply lies about being far ahead can waste at most
+    /// one bounded, timed-out sync attempt, never an unbounded one.
+    /// Returns this node's own current tip height, read under the same
+    /// lock, so callers never need a second lock acquisition just to get it.
+    fn update_peer_height(&self, peer: &Arc<Peer>, height: Option<i64>, hash: Option<String>) -> u64 {
+        let tip_height = self.state.lock().unwrap().chain.tip_height();
+        let Some(h) = height else { return tip_height };
+        if h - tip_height as i64 > MAX_PLAUSIBLE_PEER_HEIGHT_AHEAD {
+            self.sync_stats.lock().unwrap().implausible_heights_ignored += 1;
+            self.logmsg(format!("ignoring implausible height {h} claimed by {} (own tip is {tip_height})", peer.addr));
+            return tip_height;
+        }
+        peer.best_height.store(h, Ordering::SeqCst);
+        *peer.best_hash.lock().unwrap() = hash;
+        tip_height
+    }
+
+    fn on_ping(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let height = msg.get("height").and_then(|v| v.as_i64());
+        let hash = msg.get("hash").and_then(|v| v.as_str()).map(str::to_string);
+        let tip_height = self.update_peer_height(peer, height, hash);
+        let tip_hash = self.state.lock().unwrap().chain.tip_hash().to_string();
+        peer.send(&serde_json::json!({"t": "pong", "height": tip_height, "hash": tip_hash}));
+    }
+
+    fn on_pong(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        let height = msg.get("height").and_then(|v| v.as_i64());
+        let hash = msg.get("hash").and_then(|v| v.as_str()).map(str::to_string);
+        self.update_peer_height(peer, height, hash);
+    }
+
     fn on_get_blocks(&self, peer: &Arc<Peer>, msg: &serde_json::Value) {
+        // Security audit finding #22 (2026-12-18): bound how many of these
+        // requests this node will *answer* from a single peer, independent
+        // of the generic per-message token bucket (which counts every
+        // message type together). See sixcoin/node.py's identical guard.
+        {
+            let now = Instant::now();
+            let mut sync = peer.sync.lock().unwrap();
+            sync.incoming_get_blocks_times.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+            if sync.incoming_get_blocks_times.len() >= MAX_GET_BLOCKS_REQUESTS_PER_PEER_PER_MINUTE {
+                return;
+            }
+            sync.incoming_get_blocks_times.push(now);
+        }
         let from_height = msg.get("from_height").and_then(|v| v.as_u64()).unwrap_or(0);
         let out = {
             let state = self.state.lock().unwrap();
@@ -386,6 +609,17 @@ impl Node {
         }
         let tip_height = self.state.lock().unwrap().chain.tip_height();
         let best_height = peer.best_height.load(Ordering::SeqCst);
+        // Security audit finding #22: this response (however partial --
+        // even zero accepted blocks, e.g. all duplicates) is real progress
+        // on an outstanding sync request to this peer: clear it so
+        // sync_reconcile_loop can issue the next bounded batch immediately
+        // instead of waiting out a timeout that already didn't happen.
+        {
+            let mut sync = peer.sync.lock().unwrap();
+            sync.sync_in_flight_from = None;
+            sync.consecutive_failures = 0;
+            sync.backoff_until = None;
+        }
         if (tip_height as i64) < best_height {
             peer.send(&serde_json::json!({"t": "get_blocks", "from_height": tip_height}));
         }
@@ -552,6 +786,17 @@ impl Node {
                 }
             }
             Outcome::Accepted(result) => {
+                // Security audit finding #22: any real block accepted from
+                // a peer -- even a single one via the old inv_block/
+                // get_block path, not just a batched "blocks" response --
+                // is evidence that peer is actually responsive. Reset its
+                // failure count so a brief, resolved hiccup doesn't count
+                // toward "stale" (see sync_reconcile_loop).
+                if let Some(peer) = from_peer {
+                    let mut sync = peer.sync.lock().unwrap();
+                    sync.consecutive_failures = 0;
+                    sync.stale = false;
+                }
                 if let Err(e) = self.persist_chain() {
                     self.logmsg(format!("failed to persist chain: {e}"));
                 }

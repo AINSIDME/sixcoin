@@ -66,6 +66,24 @@ pub struct PeerStats {
     pub disconnected_reason: Option<String>,
 }
 
+/// Security audit finding #22 (2026-12-18) / Rust parity with
+/// `sixcoin/node.py`'s `_PeerSyncState`: per-peer bookkeeping for
+/// `Node::sync_reconcile_loop`'s periodic, gossip-independent catch-up
+/// mechanism. Kept directly on `Peer` (unlike the Python port, which keeps
+/// it in `Node` to preserve `sixcoin/p2p.py`'s protocol-agnostic design) to
+/// match this crate's own existing convention of keeping `best_height`/
+/// `best_hash` on `Peer` itself rather than in a separate `Node`-side map.
+#[derive(Default)]
+pub struct PeerSyncState {
+    pub last_ping_sent: Option<Instant>,
+    pub sync_in_flight_from: Option<u64>,
+    pub sync_requested_at: Option<Instant>,
+    pub consecutive_failures: u32,
+    pub backoff_until: Option<Instant>,
+    pub stale: bool,
+    pub incoming_get_blocks_times: Vec<Instant>,
+}
+
 pub struct Peer {
     writer: Mutex<TcpStream>,
     pub addr: String,
@@ -90,6 +108,9 @@ pub struct Peer {
     /// overtake our own hello on the wire -- see finding #11, the ordering
     /// bug that made overtaking possible in the first place.
     our_hello_sent: AtomicBool,
+    /// Security audit finding #22 (2026-12-18): see `PeerSyncState`'s
+    /// docstring.
+    pub sync: Mutex<PeerSyncState>,
 }
 
 impl Peer {
@@ -181,6 +202,14 @@ impl P2PNode {
         self.peers.lock().unwrap().iter().filter(|p| p.is_alive()).count()
     }
 
+    /// Security audit finding #22 (2026-12-18): lets `Node::sync_reconcile_loop`
+    /// iterate every currently-alive, handshaken peer without this module
+    /// exposing its internal `Vec` directly -- same encapsulation the
+    /// existing `peer_count`/`broadcast` already keep.
+    pub fn peers_snapshot(&self) -> Vec<Arc<Peer>> {
+        self.peers.lock().unwrap().iter().filter(|p| p.is_alive()).cloned().collect()
+    }
+
     pub fn start(self: &Arc<Self>) -> std::io::Result<()> {
         let listener = TcpListener::bind((self.host.as_str(), self.port))?;
         let this = Arc::clone(self);
@@ -215,6 +244,7 @@ impl P2PNode {
                 best_hash: Mutex::new(None),
                 handshake_ok: AtomicBool::new(false),
                 our_hello_sent: AtomicBool::new(false),
+                sync: Mutex::new(PeerSyncState::default()),
             });
             peers.push(Arc::clone(&peer));
             drop(peers);
@@ -272,6 +302,7 @@ impl P2PNode {
             best_hash: Mutex::new(None),
             handshake_ok: AtomicBool::new(false),
             our_hello_sent: AtomicBool::new(false),
+            sync: Mutex::new(PeerSyncState::default()),
         });
         peers.push(Arc::clone(&peer));
         drop(peers);

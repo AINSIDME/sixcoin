@@ -134,6 +134,41 @@ MEMPOOL_MAX_TXS = 10_000
 # exceeded -- see Node._try_accept_block.
 MAX_ORPHAN_BLOCKS = 50
 
+# Security audit finding #22 (2026-12-18): inv_block gossip, by itself, has
+# no self-healing mechanism -- it is the ONLY way an already-connected,
+# already-handshaken peer learns about a new block, and this node's own
+# per-peer rate limiter (PEER_RATE_LIMIT_MSGS_PER_SEC/_BURST above) can
+# silently drop an inv_block during a mining burst, with nothing ever
+# re-announcing the dropped one. A peer could then fall permanently behind
+# the tip with zero symptom. The real fix (see Node._sync_reconcile_loop)
+# is a periodic reconciliation loop that compares this node's own tip
+# against each peer's last-known height -- refreshed independently of
+# inv_block, via the height/hash now piggybacked on ping/pong -- and
+# proactively (re-)requests a bounded batch whenever it's behind, on a
+# fixed timer that keeps running even if no further block is ever mined
+# or announced. These constants bound that loop so it can never itself
+# become a new amplification or resource-exhaustion vector.
+SYNC_RECONCILE_INTERVAL_SECONDS = 2.0  # how often the reconciliation loop re-checks every peer
+PING_INTERVAL_SECONDS = 5.0  # how often this node proactively pings each peer, refreshing its last-known height
+SYNC_REQUEST_TIMEOUT_SECONDS = 8.0  # how long to wait for a get_blocks response before treating the request as failed
+SYNC_INITIAL_BACKOFF_SECONDS = 1.0  # first retry delay after a failed/timed-out sync request to one peer
+SYNC_MAX_BACKOFF_SECONDS = 30.0  # retry backoff is capped here -- a stuck peer is retried forever, just slowly
+SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE = 5  # this many failed-in-a-row syncs marks a peer "stale" (see sync_stats)
+# Rate-limits on the *sync protocol itself* (get_blocks/get_block requests
+# THIS node answers from a peer), independent of the general per-message
+# token bucket -- so a peer legitimately retrying a timed-out sync request
+# (bounded above by backoff) is never itself mistaken for request
+# amplification, while a peer spamming sync requests well beyond anything
+# legitimate retry/backoff would ever produce is still bounded.
+MAX_GET_BLOCKS_REQUESTS_PER_PEER_PER_MINUTE = 60
+# A peer's self-reported best_height is never trusted for consensus (every
+# block is independently validated and chain selection is by cumulative
+# chainwork, not by announced height -- see Blockchain.accept_block) --
+# but an absurd claimed height is still rejected as a sync target before
+# spending even one request chasing it, bounding the cost of a peer that
+# simply lies about being far ahead.
+MAX_PLAUSIBLE_PEER_HEIGHT_AHEAD = 1_000_000
+
 
 def target_from_bits(bits: int) -> int:
     bits = max(MIN_DIFFICULTY_BITS, min(MAX_DIFFICULTY_BITS, bits))

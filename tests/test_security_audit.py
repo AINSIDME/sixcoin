@@ -1468,3 +1468,196 @@ def test_finding22_on_inv_block_falls_back_to_a_batched_request_once_the_gap_is_
     peer_known = _FakePeer()
     node._on_inv_block(peer_known, {"hash": known_hash, "height": node.chain.tip_height})
     assert peer_known.sent == []
+
+
+def test_finding22_periodic_reconciliation_recovers_even_with_total_gossip_blackout():
+    """Finding #22's REAL fix (2026-12-18, follow-up to the partial
+    inv_block-gap mitigation tested above): Node._sync_reconcile_loop is a
+    periodic, gossip-INDEPENDENT backstop. This test proves that
+    independence directly and deterministically, rather than trying to
+    reproduce a real, timing-dependent rate-limiter drop (which the
+    now-superseded partial mitigation's own test already covers at the
+    unit level, and which is inherently flaky as an end-to-end
+    reproduction): node_a's P2P broadcast is patched to drop 100% of
+    inv_block messages -- a total gossip blackout, strictly worse than
+    anything the real rate limiter would ever actually do -- and node_b
+    must still converge, using nothing but the periodic ping/pong height
+    refresh and bounded get_blocks requests _sync_reconcile_loop sends on
+    its own fixed timer, independent of whether a single block is ever
+    announced to it."""
+    import sixcoin.params as params_module
+
+    with pytest.MonkeyPatch.context() as mp:
+        # Fast timers so this test runs in well under a second of real
+        # reconciliation activity, not the production defaults (2s/5s/8s).
+        mp.setattr(params_module, "SYNC_RECONCILE_INTERVAL_SECONDS", 0.05)
+        mp.setattr(params_module, "PING_INTERVAL_SECONDS", 0.05)
+        mp.setattr(params_module, "SYNC_REQUEST_TIMEOUT_SECONDS", 0.3)
+
+        kp = crypto.KeyPair.generate()
+        target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+        genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+
+        node_a = Node("127.0.0.1", _free_port(), genesis, name="finding22-blackout-a")
+        node_b = Node("127.0.0.1", _free_port(), genesis, name="finding22-blackout-b")
+        node_a.start()
+        node_b.start()
+        peer = node_b.connect_peer(node_a.p2p.host, node_a.p2p.port)
+        assert peer is not None and peer.alive
+
+        try:
+            # Total blackout: every inv_block broadcast from node_a is
+            # silently swallowed, forever -- node_b's recv loop will never
+            # see a single one, for any block mined below. Every OTHER
+            # message type (hello, ping/pong, get_blocks/blocks) is passed
+            # through unmodified -- this isolates the one mechanism under
+            # test (periodic reconciliation) from the one being bypassed
+            # (gossip), rather than blocking all P2P traffic.
+            real_broadcast = node_a.p2p.broadcast
+
+            def broadcast_dropping_inv_block(msg, exclude=None):
+                if msg.get("t") == "inv_block":
+                    return
+                real_broadcast(msg, exclude=exclude)
+
+            node_a.p2p.broadcast = broadcast_dropping_inv_block
+
+            # The real production mining path (the same one RPC's /mine
+            # endpoint calls) -- not the test-only mine_n helper, which
+            # never touches P2P at all and so wouldn't actually exercise
+            # the patched broadcast above.
+            mined = node_a.mine_blocks(10, kp.address)
+            assert len(mined) == 10
+
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline and node_b.chain.tip_height != node_a.chain.tip_height:
+                time.sleep(0.02)
+
+            assert node_b.chain.tip_height == node_a.chain.tip_height, (
+                f"node_b never converged via periodic reconciliation alone "
+                f"(stuck at {node_b.chain.tip_height}, node_a at {node_a.chain.tip_height}) "
+                f"-- sync_status: {node_b.sync_status()}"
+            )
+            assert node_b.chain.tip_hash == node_a.chain.tip_hash
+            # And it really did go through the reconciliation loop's own
+            # get_blocks path, not some other mechanism -- confirms this
+            # test is actually exercising what it claims to.
+            assert node_b.sync_status()["stats"]["get_blocks_sent"] >= 1
+        finally:
+            node_a.stop()
+            node_b.stop()
+
+
+def test_finding22_sync_requests_to_one_peer_are_deduplicated_not_doubled():
+    """Finding #22: Node._reconcile_one_peer must never have two
+    get_blocks requests outstanding to the same peer at once -- a second
+    reconciliation tick arriving before the first request resolves (or
+    times out) must be a no-op for that peer, not a duplicate request.
+    This is the request-deduplication property from the finding #22
+    follow-up requirements, tested directly and deterministically rather
+    than by timing a real double-tick."""
+    class _FakePeer:
+        def __init__(self):
+            self.sent: list[dict] = []
+            self.best_height = 999
+            self.addr = ("127.0.0.1", 1)
+
+        def send(self, msg: dict) -> None:
+            self.sent.append(msg)
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", _free_port(), genesis, name="finding22-dedup-test-node")
+
+    peer = _FakePeer()
+    now = time.monotonic()
+    node._reconcile_one_peer(peer, now, 0, genesis.block_hash())
+    get_blocks_sent = [m for m in peer.sent if m["t"] == "get_blocks"]
+    assert len(get_blocks_sent) == 1
+
+    # A second tick, a moment later, well within SYNC_REQUEST_TIMEOUT_SECONDS:
+    # the first request is still outstanding -- must not send a second one
+    # (a ping may still be sent again once PING_INTERVAL_SECONDS has
+    # elapsed, which is fine and unrelated to this dedup property).
+    node._reconcile_one_peer(peer, now + 0.01, 0, genesis.block_hash())
+    get_blocks_sent = [m for m in peer.sent if m["t"] == "get_blocks"]
+    assert len(get_blocks_sent) == 1, "a sync request already in flight must not be duplicated"
+
+
+def test_finding22_repeated_timeouts_mark_a_peer_stale_with_growing_backoff():
+    """Finding #22: a peer that never responds (stale-but-connected) must
+    be detected -- marked 'stale' in sync_stats/sync_status after
+    SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE consecutive timeouts -- and
+    retried with a growing (capped) backoff, never abandoned outright and
+    never retried faster and faster. Driven with synthetic, monotonically
+    increasing timestamps so this test is instant and exact, not a real
+    multi-second wait."""
+    class _FakePeer:
+        def __init__(self):
+            self.sent: list[dict] = []
+            self.best_height = 999
+            self.addr = ("127.0.0.1", 2)
+
+        def send(self, msg: dict) -> None:
+            self.sent.append(msg)
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", _free_port(), genesis, name="finding22-stale-test-node")
+    peer = _FakePeer()
+
+    t = time.monotonic()
+    state = node._get_sync_state(peer)
+    seen_backoffs = []
+    for i in range(params.SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE + 1):
+        node._reconcile_one_peer(peer, t, 0, genesis.block_hash())  # sends (or finds already-sent) a request
+        assert state.sync_in_flight_from is not None
+        # Jump past the timeout without any response ever arriving --
+        # the next tick must detect and count this as a failure.
+        t += params.SYNC_REQUEST_TIMEOUT_SECONDS + 0.01
+        node._reconcile_one_peer(peer, t, 0, genesis.block_hash())
+        assert state.sync_in_flight_from is None, "a timed-out request must be cleared, not left dangling"
+        seen_backoffs.append(state.backoff_until - t)
+        t += state.backoff_until - t + 0.01  # advance past this peer's own backoff window before the next attempt
+
+    assert state.stale is True, "repeated timeouts must eventually mark the peer stale"
+    assert state.consecutive_failures >= params.SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE
+    # Backoff must grow (not stay flat, not shrink) and stay bounded.
+    assert seen_backoffs == sorted(seen_backoffs), f"backoff must be non-decreasing across failures: {seen_backoffs}"
+    assert max(seen_backoffs) <= params.SYNC_MAX_BACKOFF_SECONDS
+
+
+def test_finding22_an_implausible_peer_height_is_never_chased():
+    """Finding #22's follow-up requirement: "do not trust peer-reported
+    height... without validating the corresponding chain" / "protection
+    against malicious height announcements." A peer claiming a height far
+    beyond anything plausible must not be recorded as this node's picture
+    of that peer at all -- so _reconcile_one_peer never spends even one
+    bounded sync attempt chasing a lie, and sync_status never reports a
+    wildly incorrect 'behind_by' figure for it either."""
+    class _FakePeer:
+        def __init__(self):
+            self.sent: list[dict] = []
+            self.best_height = -1
+            self.addr = ("127.0.0.1", 3)
+
+        def send(self, msg: dict) -> None:
+            self.sent.append(msg)
+
+    kp = crypto.KeyPair.generate()
+    target = params.target_from_bits(TEST_DIFFICULTY_BITS)
+    genesis = genesis_block(kp.address, target, params.GENESIS_TIMESTAMP)
+    node = Node("127.0.0.1", _free_port(), genesis, name="finding22-implausible-test-node")
+    peer = _FakePeer()
+
+    with node.lock:
+        node._update_peer_height(peer, node.chain.tip_height + params.MAX_PLAUSIBLE_PEER_HEIGHT_AHEAD + 1, "whatever")
+    assert peer.best_height == -1, "an implausible height claim must be ignored, not stored"
+    assert node.sync_stats["implausible_heights_ignored"] == 1
+
+    # A real peer's genuinely-ahead-but-plausible height must still work normally.
+    with node.lock:
+        node._update_peer_height(peer, node.chain.tip_height + 5, "a-real-looking-hash")
+    assert peer.best_height == node.chain.tip_height + 5

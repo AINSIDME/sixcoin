@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import threading
+import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -18,6 +20,22 @@ from .chainstate import Blockchain, ConsensusError
 from .mempool import Mempool, MempoolRejectError
 from .p2p import P2PNode, Peer
 from .transaction import Transaction
+
+
+@dataclass
+class _PeerSyncState:
+    """Per-peer bookkeeping for Node._sync_reconcile_loop (security audit
+    finding #22's real fix -- see that method's docstring). Lives in Node,
+    not in Peer itself: sixcoin/p2p.py is deliberately protocol-agnostic
+    (see its own docstring), and all of this is specific to the
+    block-sync protocol Node layers on top of it."""
+    last_ping_sent: float = 0.0
+    sync_in_flight_from: Optional[int] = None  # the from_height of an outstanding get_blocks request, or None
+    sync_requested_at: float = 0.0
+    consecutive_failures: int = 0
+    backoff_until: float = 0.0
+    stale: bool = False
+    incoming_get_blocks_times: list = field(default_factory=list)  # for this node's own request-amplification guard
 
 
 class Node:
@@ -40,6 +58,21 @@ class Node:
         self._txid_index_height = -1
         self._txid_index_hash_at: Optional[str] = None
 
+        # Security audit finding #22 (2026-12-18): see _sync_reconcile_loop's
+        # docstring for the full mechanism. _peer_sync_state is keyed by the
+        # Peer object itself (identity, not value, equality -- the default
+        # for a plain object -- which is exactly what's wanted: each live
+        # TCP connection gets its own independent bookkeeping, even if two
+        # successive connections happen to be to the same host:port).
+        # Pruned of dead peers once per reconciliation tick, not on every
+        # disconnect, to avoid adding a new P2PNode-level callback for it.
+        self._peer_sync_state: dict[Peer, _PeerSyncState] = {}
+        self._sync_stop = threading.Event()
+        self.sync_stats = {
+            "reconcile_ticks": 0, "get_blocks_sent": 0, "get_blocks_timed_out": 0,
+            "retries": 0, "stale_peers_detected": 0, "implausible_heights_ignored": 0,
+        }
+
         self.p2p.on_peer_connected = self._on_peer_connected
         self.p2p.on("hello", self._on_hello)
         self.p2p.on("get_blocks", self._require_handshake(self._on_get_blocks))
@@ -50,7 +83,8 @@ class Node:
         self.p2p.on("inv_tx", self._require_handshake(self._on_inv_tx))
         self.p2p.on("get_tx", self._require_handshake(self._on_get_tx))
         self.p2p.on("tx", self._require_handshake(self._on_tx))
-        self.p2p.on("ping", self._require_handshake(lambda peer, msg: peer.send({"t": "pong"})))
+        self.p2p.on("ping", self._require_handshake(self._on_ping))
+        self.p2p.on("pong", self._require_handshake(self._on_pong))
 
     @staticmethod
     def _require_handshake(handler):
@@ -80,8 +114,10 @@ class Node:
     # -- lifecycle ------------------------------------------------------
     def start(self) -> None:
         self.p2p.start()
+        threading.Thread(target=self._sync_reconcile_loop, daemon=True).start()
 
     def stop(self) -> None:
+        self._sync_stop.set()
         self.p2p.stop()
 
     def connect_peer(self, host: str, port: int) -> Optional[Peer]:
@@ -90,6 +126,140 @@ class Node:
     def connect_peer_with_retry(self, host: str, port: int, initial_delay: float = 1.0,
                                  max_delay: float = 30.0) -> threading.Thread:
         return self.p2p.connect_with_retry(host, port, initial_delay, max_delay)
+
+    # -- synchronization reconciliation (security audit finding #22) ------
+    def _sync_reconcile_loop(self) -> None:
+        """The real fix for finding #22 (2026-12-18), not just the partial
+        inv_block-gap mitigation that preceded it (still in place, as a
+        fast path -- this loop is the self-healing backstop underneath it).
+
+        Gossip (inv_block) is fundamentally a best-effort, fire-and-forget
+        mechanism: this node's own per-peer rate limiter can silently drop
+        a message, and until now nothing ever re-checked "am I actually
+        caught up?" independent of whatever gossip happened to arrive. This
+        loop does, on a fixed timer, for as long as this node runs --
+        completely independent of whether any new block is ever announced
+        or mined again, which is exactly what makes it a real fix rather
+        than a better guess at how big a gap to tolerate:
+
+          1. Every PING_INTERVAL_SECONDS, ping each peer with this node's
+             own current height/hash piggybacked -- and (see _on_ping/
+             _on_pong) use whatever height/hash a peer sends back (or pings
+             us with) to refresh our otherwise-stale picture of them,
+             independent of inv_block entirely.
+          2. Every SYNC_RECONCILE_INTERVAL_SECONDS, compare this node's own
+             tip against each peer's last-known height. If behind, and no
+             sync request is already outstanding to that peer (dedup) and
+             any backoff window has elapsed, send exactly one bounded
+             get_blocks request (capped at 50 blocks per response by
+             _on_get_blocks, same as ever) and record it as in-flight.
+          3. If a request has been in-flight past SYNC_REQUEST_TIMEOUT_SECONDS
+             with no progress, it's timed out: clear it, double this peer's
+             backoff (capped at SYNC_MAX_BACKOFF_SECONDS), and count the
+             failure. SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE such
+             failures in a row marks the peer "stale" for monitoring (see
+             sync_status()) -- still retried forever, just slowly, never
+             given up on outright (a real but temporarily-struggling peer
+             should not be permanently abandoned over a transient issue).
+
+        Runs until Node.stop() sets self._sync_stop. Never raises out of
+        the loop body itself: an unexpected error talking to one peer must
+        not stop reconciliation for every other peer, forever, for the
+        rest of this node's life."""
+        last_tick = 0.0
+        while not self._sync_stop.is_set():
+            self._sync_stop.wait(0.1)
+            now = time.monotonic()
+            if now - last_tick < params.SYNC_RECONCILE_INTERVAL_SECONDS:
+                continue
+            last_tick = now
+            try:
+                # Held for the whole tick, not just the snapshot: every
+                # other mutation of self._peer_sync_state (_on_get_blocks,
+                # _on_blocks, _try_accept_block) already happens under
+                # self.lock, and peer.send() is already called while
+                # holding it elsewhere in this file (_on_peer_connected) --
+                # matching that existing, deliberately coarse-locking
+                # pattern here too, rather than introducing a second,
+                # narrower locking scheme just for this loop.
+                with self.lock:
+                    peers_snapshot = list(self.p2p.peers)
+                    tip_height, tip_hash = self.chain.tip_height, self.chain.tip_hash
+                    self.sync_stats["reconcile_ticks"] += 1
+                    # Prune sync state for peers no longer connected, rather
+                    # than hooking a new P2PNode-level disconnect callback --
+                    # bounded by how often this loop runs, not by how many
+                    # peers have ever connected over this node's lifetime.
+                    alive = set(peers_snapshot)
+                    for stale_peer in list(self._peer_sync_state):
+                        if stale_peer not in alive:
+                            del self._peer_sync_state[stale_peer]
+                    for peer in peers_snapshot:
+                        if not peer.alive or not peer.handshake_ok:
+                            continue
+                        self._reconcile_one_peer(peer, now, tip_height, tip_hash)
+            except Exception:
+                import traceback
+                traceback.print_exc()
+
+    def _reconcile_one_peer(self, peer: Peer, now: float, tip_height: int, tip_hash: str) -> None:
+        state = self._get_sync_state(peer)
+        if now - state.last_ping_sent >= params.PING_INTERVAL_SECONDS:
+            state.last_ping_sent = now
+            peer.send({"t": "ping", "height": tip_height, "hash": tip_hash})
+
+        if state.sync_in_flight_from is not None:
+            if now - state.sync_requested_at <= params.SYNC_REQUEST_TIMEOUT_SECONDS:
+                return  # still within its timeout -- let it resolve or expire naturally
+            # Timed out: no "blocks" response (not even an empty/duplicate
+            # one) arrived in time. Back off and count the failure.
+            state.sync_in_flight_from = None
+            state.consecutive_failures += 1
+            state.backoff_until = now + min(
+                params.SYNC_INITIAL_BACKOFF_SECONDS * (2 ** (state.consecutive_failures - 1)),
+                params.SYNC_MAX_BACKOFF_SECONDS,
+            )
+            self.sync_stats["get_blocks_timed_out"] += 1
+            if state.consecutive_failures >= params.SYNC_MAX_CONSECUTIVE_FAILURES_BEFORE_STALE and not state.stale:
+                state.stale = True
+                self.sync_stats["stale_peers_detected"] += 1
+                self._logmsg(f"peer {peer.addr} marked stale: "
+                             f"{state.consecutive_failures} consecutive sync timeouts")
+
+        if peer.best_height <= tip_height:
+            return  # not behind this peer (or we have no plausible height for them at all)
+        if now < state.backoff_until:
+            return  # still in this peer's backoff window since the last failure
+        if state.sync_in_flight_from is not None:
+            return  # a fresh request was just sent above this tick; never double up
+
+        peer.send({"t": "get_blocks", "from_height": tip_height})
+        state.sync_in_flight_from = tip_height
+        state.sync_requested_at = now
+        self.sync_stats["get_blocks_sent"] += 1
+        if state.consecutive_failures > 0:
+            self.sync_stats["retries"] += 1
+
+    def sync_status(self) -> dict:
+        """Synchronization monitoring (finding #22's follow-up
+        requirements, §6): a point-in-time snapshot of what
+        _sync_reconcile_loop currently knows, for RPC/operator visibility
+        -- see sixcoin/rpc.py's /sync_status endpoint."""
+        with self.lock:
+            tip_height = self.chain.tip_height
+            peers = []
+            for peer in self.p2p.peers:
+                state = self._peer_sync_state.get(peer)
+                peers.append({
+                    "addr": f"{peer.addr[0]}:{peer.addr[1]}" if peer.addr else None,
+                    "handshake_ok": peer.handshake_ok,
+                    "best_height": peer.best_height,
+                    "behind_by": max(0, peer.best_height - tip_height) if peer.best_height >= 0 else 0,
+                    "sync_in_flight": state.sync_in_flight_from if state else None,
+                    "consecutive_failures": state.consecutive_failures if state else 0,
+                    "stale": state.stale if state else False,
+                })
+            return {"tip_height": tip_height, "peers": peers, "stats": dict(self.sync_stats)}
 
     # -- persistence ------------------------------------------------------
     # Deliberately simple and auditable: the whole active chain is stored as
@@ -224,14 +394,66 @@ class Node:
         # setting this flag, which _dispatch now checks for every message
         # type except "hello" itself.
         peer.handshake_ok = True
-        peer.best_height = msg["best_height"]
-        peer.best_hash = msg["best_hash"]
         with self.lock:
+            self._update_peer_height(peer, msg.get("best_height"), msg.get("best_hash"))
             if peer.best_height > self.chain.tip_height:
                 peer.send({"t": "get_blocks", "from_height": self.chain.tip_height})
 
-    def _on_get_blocks(self, peer: Peer, msg: dict) -> None:
+    def _get_sync_state(self, peer: Peer) -> _PeerSyncState:
+        state = self._peer_sync_state.get(peer)
+        if state is None:
+            state = _PeerSyncState()
+            self._peer_sync_state[peer] = state
+        return state
+
+    def _update_peer_height(self, peer: Peer, height, block_hash) -> None:
+        """Security audit finding #22 (2026-12-18): a peer's self-reported
+        height is never trusted for consensus (every block is independently
+        validated and chain selection is by cumulative chainwork, not by
+        announced height -- see Blockchain.accept_block) -- but it IS used
+        to decide whether this node should bother asking that peer for more
+        blocks at all (see _sync_reconcile_loop). An implausible claim (far
+        beyond anything a real chain at this node's own tip could have
+        produced) is ignored for that purpose rather than trusted, so a
+        peer that simply lies about being far ahead can waste at most one
+        bounded, timed-out sync attempt, never an unbounded one. Must be
+        called with self.lock held."""
+        if height is None:
+            return
+        if height - self.chain.tip_height > params.MAX_PLAUSIBLE_PEER_HEIGHT_AHEAD:
+            self.sync_stats["implausible_heights_ignored"] += 1
+            self._logmsg(f"ignoring implausible height {height} claimed by {peer.addr} "
+                         f"(own tip is {self.chain.tip_height})")
+            return
+        peer.best_height = height
+        peer.best_hash = block_hash
+
+    def _on_ping(self, peer: Peer, msg: dict) -> None:
         with self.lock:
+            self._update_peer_height(peer, msg.get("height"), msg.get("hash"))
+            tip_height, tip_hash = self.chain.tip_height, self.chain.tip_hash
+        peer.send({"t": "pong", "height": tip_height, "hash": tip_hash})
+
+    def _on_pong(self, peer: Peer, msg: dict) -> None:
+        with self.lock:
+            self._update_peer_height(peer, msg.get("height"), msg.get("hash"))
+
+    def _on_get_blocks(self, peer: Peer, msg: dict) -> None:
+        # Security audit finding #22 (2026-12-18): bound how many of these
+        # requests this node will *answer* from a single peer, independent
+        # of the generic per-message token bucket in p2p.py (which counts
+        # every message type together and would otherwise let a burst of
+        # legitimate inv_block gossip crowd out this node's own budget for
+        # noticing a sync-request flood). A legitimate peer's own retry/
+        # backoff schedule (_sync_reconcile_loop) never comes close to this
+        # limit; a peer sending far more than that is bounded, not served.
+        now = time.monotonic()
+        with self.lock:
+            state = self._get_sync_state(peer)
+            state.incoming_get_blocks_times = [t for t in state.incoming_get_blocks_times if now - t < 60.0]
+            if len(state.incoming_get_blocks_times) >= params.MAX_GET_BLOCKS_REQUESTS_PER_PEER_PER_MINUTE:
+                return
+            state.incoming_get_blocks_times.append(now)
             h = msg["from_height"] + 1
             out = []
             while h <= self.chain.tip_height and len(out) < 50:
@@ -245,6 +467,16 @@ class Node:
             self._try_accept_block(Block.from_dict(bd), peer)
         with self.lock:
             caught_up = self.chain.tip_height >= peer.best_height
+            # Security audit finding #22: this response (however partial --
+            # even zero accepted blocks, e.g. all duplicates) is real
+            # progress on an outstanding sync request to this peer: clear
+            # it so _sync_reconcile_loop can issue the next bounded batch
+            # immediately instead of waiting out a timeout that already
+            # didn't happen.
+            state = self._get_sync_state(peer)
+            state.sync_in_flight_from = None
+            state.consecutive_failures = 0
+            state.backoff_until = 0.0
         if not caught_up:
             peer.send({"t": "get_blocks", "from_height": self.chain.tip_height})
 
@@ -342,6 +574,17 @@ class Node:
 
         with self.lock:
             self._sync_mempool_after_accept(old_chain, result)
+            # Security audit finding #22: any real block accepted from a
+            # peer -- even a single one via the old inv_block/get_block
+            # path, not just a batched "blocks" response -- is evidence
+            # that peer is actually responsive, independent of whether a
+            # batched sync request happens to be in flight to it right
+            # now. Reset its failure count so a brief, resolved hiccup
+            # doesn't count toward "stale" (see _sync_reconcile_loop).
+            if from_peer is not None:
+                state = self._get_sync_state(from_peer)
+                state.consecutive_failures = 0
+                state.stale = False
         # Security audit finding #19 (2026-12-17): _persist_chain() used to be
         # called unguarded here. A disk I/O error (full disk, revoked
         # permissions, a flaky mount) would propagate out of this method,
