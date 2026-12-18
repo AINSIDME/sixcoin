@@ -20,13 +20,51 @@ The two formats are **interoperable at the plaintext-payload layer**: both
 wrap the exact same inner JSON (`{"keys":[...],"pq_keys":{...}}`, the shape
 `sixcoin/wallet.py`'s cleartext `Wallet.save()` has always used). A wallet
 decrypted in the browser can be saved as a CLI `wallet.json` and vice versa.
-They are **not** interoperable at the outer envelope layer: the CLI's
-`wallet-encrypt` output cannot be opened by `wallet.html` today, and a
-browser-wallet `.json` file cannot be opened by the CLI's `wallet-decrypt`
-path today. Teaching the CLI to also read `format: "sixc-wallet-web"` is
-straightforward (same primitives, no new dependency for the Python side
-either — `cryptography`'s `PBKDF2HMAC` already exists there) but has not been
-done; see Known limitations below.
+**Update, 2026-12-18: the CLI now reads and writes this format too.**
+`sixcoin/wallet.py` gained `_decrypt_web_wallet_payload` (so `Wallet(path,
+passphrase=...)` transparently opens a `sixc-wallet-web` file, detected via
+its `format` field, the same way it already auto-detects its own cleartext
+vs. scrypt-encrypted formats) and `export_web_wallet(path, new_passphrase,
+...)` (so any existing CLI wallet — cleartext or scrypt-encrypted — can be
+written out as a `sixc-wallet-web` file a browser can open). Both use
+`cryptography`'s `PBKDF2HMAC`, already available in the same library the CLI
+already depends on for scrypt and AES-GCM — no new dependency. This was
+verified as *real* cross-implementation interop, not just "the same field
+names in both languages": a wallet created by the Python CLI, exported with
+`export_web_wallet`, was opened successfully by `docs/wallet.html` running in
+an actual browser (Playwright/Chromium), recovering the identical private
+key and, once both sides were configured for the same network (see the
+caveat immediately below), the identical address. The reverse direction (a
+browser-created wallet opened by the CLI) was verified the same way in the
+opposite order. See `tests/test_wallet_encryption.py`'s
+`test_export_web_wallet_*`/`test_web_wallet_file_*` tests for the
+Python-side half of this; the browser-side half was a manual scripted
+browser-automation pass, not yet an automated test in CI.
+
+**Caveat found while verifying this, worth knowing before relying on the
+`address` field:** the exported envelope's `address` is computed using
+whichever network profile is active in the Python process at export time
+(`params.ACTIVE_NETWORK_PROFILE`, which sets `params.ADDRESS_VERSION_BYTE`).
+`docs/wallet.html` always assumes mainnet's version byte (`0x1e`) when it
+independently recomputes an address from a decrypted key. Export a wallet
+without first calling `params.apply_network_profile("mainnet")` (the CLI's
+own default profile is `local-dev`, version byte `0x3f`) and the `address`
+field in the file will not match what the browser shows after unlocking it
+— even though the underlying private key is byte-identical and fully
+functional either way, since `address` is purely informational (see "What
+this field is for" above) and the browser never trusts it for anything
+beyond display. Any script or operator exporting a real wallet for mainnet
+use must apply the mainnet profile first.
+
+They are **not** interoperable for every operation yet: `Wallet.save()`
+refuses outright (raising `WalletError`) if the currently-loaded wallet came
+from a `sixc-wallet-web` file — saving would otherwise silently convert it
+to this module's own scrypt format, which the module's existing design
+philosophy (every other format transition is explicit, never silent)
+forbids. A CLI operator who wants to keep working with a browser-created
+wallet via commands that call `.save()` internally (e.g. `wallet-newaddress`,
+which adds a key) must first decide explicitly to convert it — there is no
+command for that today; see Known limitations below.
 
 ## Envelope shape
 
@@ -92,7 +130,12 @@ it (that is the point of PBKDF2 at 600,000 iterations).
 
 ## Known limitations of this spec (2026-12-18)
 
-- No cross-format reader: see above.
+- No CLI command exposes `export_web_wallet`/the new read path yet — they
+  exist as library functions in `sixcoin/wallet.py`, callable from a Python
+  shell or a future `cli.py` subcommand, but `sixcoin/cli.py`'s argparse
+  surface has not been extended with e.g. `wallet-export-web` or taught to
+  accept a `sixc-wallet-web` file for existing commands like `wallet-send`
+  without the caller constructing a `Wallet` object directly.
 - No key-stretching parameter negotiation beyond iteration count — algorithm
   is fixed to PBKDF2-SHA256; there is no fallback to Argon2id or scrypt if a
   future audit decides PBKDF2 is no longer adequate. Bumping `iterations` for

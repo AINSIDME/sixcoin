@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from sixcoin.wallet import StoredKey, Wallet, WalletError, migrate_to_encrypted
+from sixcoin import params
+from sixcoin.wallet import StoredKey, Wallet, WalletError, export_web_wallet, migrate_to_encrypted
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -155,3 +156,95 @@ def test_cli_wallet_encrypt_subcommand_migrates_and_reports_backup(tmp_path):
     assert json.loads(wallet_path.read_text()).get("encrypted") is True
     backup_path = wallet_path.with_name(wallet_path.name + ".cleartext.bak")
     assert backup_path.exists()
+
+
+# ---------------------------------------------------------------------------
+# Interop with docs/wallet.html's own format ("sixc-wallet-web" v1), added
+# 2026-12-18 alongside that page's new client-side encryption. See
+# docs/WALLET_FORMAT_SPEC.md for the envelope shape these tests exercise.
+
+def test_export_web_wallet_round_trips_through_a_real_wallet_json(tmp_path):
+    path = tmp_path / "wallet.json"
+    original = params.ACTIVE_NETWORK_PROFILE
+    try:
+        params.apply_network_profile("mainnet")  # must match docs/wallet.html's hardcoded address version byte
+        w = Wallet(str(path))
+        addr = w.new_address(label="alice")
+        secret_hex = w.keypair_for(addr).secret_hex
+
+        out_path = export_web_wallet(str(path), new_passphrase="a brand new export passphrase")
+        assert out_path.exists()
+        envelope = json.loads(out_path.read_text())
+        assert envelope["format"] == "sixc-wallet-web"
+        assert envelope["version"] == 1
+        assert envelope["address"] == addr  # only true when the exporter's active network profile matches the reader's
+
+        reopened = Wallet(str(out_path), passphrase="a brand new export passphrase")
+        assert reopened.addresses() == [addr]
+        assert reopened.keypair_for(addr).secret_hex == secret_hex
+    finally:
+        params.apply_network_profile(original)
+
+
+def test_web_wallet_file_wrong_password_rejected(tmp_path):
+    path = tmp_path / "wallet.json"
+    Wallet(str(path)).new_address()
+    out_path = export_web_wallet(str(path), new_passphrase="right one")
+
+    with pytest.raises(WalletError, match="wrong passphrase, or the web wallet file is corrupted"):
+        Wallet(str(out_path), passphrase="wrong one")
+
+
+def test_web_wallet_file_tampered_ciphertext_rejected(tmp_path):
+    path = tmp_path / "wallet.json"
+    Wallet(str(path)).new_address()
+    out_path = export_web_wallet(str(path), new_passphrase="a passphrase")
+
+    raw = json.loads(out_path.read_text())
+    tampered = bytearray(bytes.fromhex(raw["ciphertext"]))
+    tampered[0] ^= 0xFF
+    raw["ciphertext"] = tampered.hex()
+    out_path.write_text(json.dumps(raw))
+
+    with pytest.raises(WalletError, match="wrong passphrase, or the web wallet file is corrupted"):
+        Wallet(str(out_path), passphrase="a passphrase")
+
+
+def test_web_wallet_file_secret_and_passphrase_never_appear_in_its_bytes(tmp_path):
+    path = tmp_path / "wallet.json"
+    w = Wallet(str(path))
+    addr = w.new_address()
+    secret_hex = w.keypair_for(addr).secret_hex
+    passphrase = "an export passphrase nobody should see on disk"
+
+    out_path = export_web_wallet(str(path), new_passphrase=passphrase)
+    raw_bytes = out_path.read_bytes()
+    assert passphrase.encode() not in raw_bytes
+    assert secret_hex.encode() not in raw_bytes
+
+
+def test_export_web_wallet_requires_explicit_address_for_a_multi_key_wallet(tmp_path):
+    path = tmp_path / "wallet.json"
+    w = Wallet(str(path))
+    addr1 = w.new_address(label="one")
+    addr2 = w.new_address(label="two")
+
+    with pytest.raises(WalletError, match="holds 2 addresses"):
+        export_web_wallet(str(path), new_passphrase="x")
+
+    out_path = export_web_wallet(str(path), new_passphrase="x", address=addr2)
+    reopened = Wallet(str(out_path), passphrase="x")
+    assert reopened.addresses() == [addr2]
+    assert reopened.keypair_for(addr2).secret_hex == w.keypair_for(addr2).secret_hex
+
+
+def test_a_web_wallet_file_opened_by_the_cli_refuses_to_silently_change_format_on_save(tmp_path):
+    path = tmp_path / "wallet.json"
+    Wallet(str(path)).new_address()
+    out_path = export_web_wallet(str(path), new_passphrase="a passphrase")
+
+    reopened = Wallet(str(out_path), passphrase="a passphrase")
+    with pytest.raises(WalletError, match="export_web_wallet"):
+        reopened.save()
+    # the file on disk must be completely unchanged by the attempted save
+    assert json.loads(out_path.read_text())["format"] == "sixc-wallet-web"

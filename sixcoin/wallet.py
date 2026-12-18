@@ -65,10 +65,13 @@ import getpass
 import json
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from . import crypto, params
@@ -144,6 +147,92 @@ def _decrypt_payload(raw: dict, passphrase: str) -> dict:
     return json.loads(plaintext)
 
 
+# ---------------------------------------------------------------------------
+# Interop with docs/wallet.html's own encrypted format ("sixc-wallet-web" v1,
+# see docs/WALLET_FORMAT_SPEC.md). That page uses AES-256-GCM + PBKDF2-SHA256
+# via the browser's native Web Crypto API instead of this module's scrypt,
+# specifically because scrypt has no native Web Crypto implementation (see
+# docs/WALLET_SECURITY.md's KDF section for the full reasoning -- this is a
+# deliberate difference, not a bug in either format). The two formats share
+# the same inner plaintext payload shape, so interop only requires an
+# outer-envelope translation, implemented here: _decrypt_web_wallet_payload
+# lets the CLI *open* a browser-created wallet file; export_web_wallet lets
+# it *produce* one a browser can open. Neither touches this module's own
+# WALLET_FORMAT_VERSION=2 scrypt format, which is unchanged.
+_WEB_FORMAT_NAME = "sixc-wallet-web"
+_WEB_FORMAT_VERSION = 1
+_WEB_AAD = b"sixc-wallet-web-v1"
+_WEB_PBKDF2_ITERATIONS = 600_000  # must match docs/wallet.html's PBKDF2_ITERATIONS when *writing*; reads honor whatever the file itself specifies
+
+
+def _derive_web_key(passphrase: str, salt: bytes, iterations: int) -> bytes:
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=iterations).derive(passphrase.encode("utf-8"))
+
+
+def _decrypt_web_wallet_payload(raw: dict, passphrase: str) -> dict:
+    if raw.get("format") != _WEB_FORMAT_NAME or raw.get("version") != _WEB_FORMAT_VERSION:
+        raise WalletError(f"not a recognized {_WEB_FORMAT_NAME} v{_WEB_FORMAT_VERSION} file")
+    kdf = raw["kdf"]
+    if kdf.get("algorithm") != "PBKDF2-SHA256":
+        raise WalletError(f"unsupported KDF algorithm in web wallet file: {kdf.get('algorithm')!r}")
+    key = _derive_web_key(passphrase, bytes.fromhex(kdf["salt"]), kdf["iterations"])
+    try:
+        plaintext = AESGCM(key).decrypt(bytes.fromhex(raw["cipher"]["iv"]), bytes.fromhex(raw["ciphertext"]), _WEB_AAD)
+    except Exception as e:
+        raise WalletError("wrong passphrase, or the web wallet file is corrupted/tampered") from e
+    return json.loads(plaintext)
+
+
+def export_web_wallet(
+    path: str,
+    new_passphrase: str,
+    source_passphrase: Optional[str] = None,
+    address: Optional[str] = None,
+    network_id: Optional[str] = None,
+) -> Path:
+    """Writes a `.json` file next to `path` in docs/wallet.html's own
+    encrypted format, so a browser can import a wallet this CLI created.
+    Only ever reads `path` -- never mutates the CLI wallet itself. Exports
+    exactly one key (the web format's `keys` array is read by the browser
+    as a single-element list; see WALLET_FORMAT_SPEC.md): `address` picks
+    which one for a multi-key wallet, and is required unless the wallet
+    holds exactly one address. PQ keys are not carried over -- the browser
+    page has never generated or displayed one (see WALLET_SECURITY.md).
+
+    `source_passphrase` opens `path` if it is itself already encrypted
+    (this module's own scrypt format, or even an already-exported web
+    file); `new_passphrase` is always the password the *new* exported file
+    gets encrypted with, deliberately a separate argument so a passphrase
+    is never silently reused across two different files."""
+    w = Wallet(path, passphrase=source_passphrase)
+    addresses = w.addresses()
+    if address is None:
+        if len(addresses) != 1:
+            raise WalletError(f"{path} holds {len(addresses)} addresses; pass address= to pick which one to export")
+        address = addresses[0]
+    key = w.keypair_for(address)
+    payload = {"keys": [{"label": "cli-exported", "secret_hex": key.secret_hex}], "pq_keys": {}}
+
+    salt = os.urandom(16)
+    nonce = os.urandom(12)
+    derived = _derive_web_key(new_passphrase, salt, _WEB_PBKDF2_ITERATIONS)
+    ciphertext = AESGCM(derived).encrypt(nonce, json.dumps(payload).encode("utf-8"), _WEB_AAD)
+    envelope = {
+        "format": _WEB_FORMAT_NAME,
+        "version": _WEB_FORMAT_VERSION,
+        "wallet_id": os.urandom(8).hex(),
+        "network_id": network_id or params.ACTIVE_NETWORK_PROFILE,
+        "address": address,
+        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z",
+        "kdf": {"algorithm": "PBKDF2-SHA256", "iterations": _WEB_PBKDF2_ITERATIONS, "salt": salt.hex()},
+        "cipher": {"algorithm": "AES-256-GCM", "iv": nonce.hex()},
+        "ciphertext": ciphertext.hex(),
+    }
+    out_path = Path(path).with_name(f"sixc-wallet-web-{address}.json")
+    _write_owner_only(out_path, json.dumps(envelope, indent=2))
+    return out_path
+
+
 @dataclass
 class StoredKey:
     label: str
@@ -170,12 +259,19 @@ class Wallet:
         # written to disk, logged, or included in any to_dict()-style output.
         self._passphrase = passphrase
         self.is_encrypted = False
+        self._loaded_format = "cleartext"  # or "scrypt" (this module's own v2) or "web" (docs/wallet.html's)
         if self.path.exists():
             self._load()
 
     def _load(self) -> None:
         raw = json.loads(self.path.read_text())
-        if raw.get("encrypted"):
+        if raw.get("format") == _WEB_FORMAT_NAME:
+            if self._passphrase is None:
+                raise WalletError(f"{self.path} is a passphrase-encrypted web wallet file; a passphrase is required to open it")
+            data = _decrypt_web_wallet_payload(raw, self._passphrase)
+            self.is_encrypted = True
+            self._loaded_format = "web"
+        elif raw.get("encrypted"):
             if self._passphrase is None:
                 raise WalletError(f"{self.path} is passphrase-encrypted; a passphrase is required to open it")
             data = _decrypt_payload(raw, self._passphrase)
@@ -187,6 +283,13 @@ class Wallet:
         self.pq_keys = {addr: StoredPQKey(**k) for addr, k in data.get("pq_keys", {}).items()}
 
     def save(self) -> None:
+        if self._loaded_format == "web":
+            raise WalletError(
+                f"{self.path} was loaded from docs/wallet.html's own format (sixc-wallet-web) -- "
+                "saving here would silently convert it to this module's scrypt-based format instead. "
+                "Use export_web_wallet() to write back a sixc-wallet-web file explicitly, or move the "
+                "key to a new plain wallet.json path if you want this module's own format on purpose."
+            )
         data = {
             "keys": [{"label": k.label, "secret_hex": k.secret_hex} for k in self.keys],
             "pq_keys": {addr: {"label": k.label, "pub_hex": k.pub_hex, "sec_hex": k.sec_hex}
