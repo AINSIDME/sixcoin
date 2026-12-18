@@ -1,0 +1,7 @@
+[Unit]
+Description=SixCoin seed node health check (one-shot)
+
+[Service]
+Type=oneshot
+User=sixcoin
+ExecStart=/bin/bash /home/sixcoin/sixcoin/scripts/health/healthcheck.sh

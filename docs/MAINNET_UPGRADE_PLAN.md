@@ -265,3 +265,105 @@ explicit authorization per the standing instruction governing this work
 ("nunca desplegar cambios de consenso sin autorización explícita"). This
 document exists so that authorization, when given, is an informed decision
 rather than a blind "yes, deploy it."
+
+## 5. Executed: full-branch deployment (2026-12-18/19) — supersedes the §0 hotfix
+
+Status: **done**, with explicit authorization, after the `security-audit-
+2026-12-16` branch was merged with `origin/master` (commit `b9d70a7`) and
+fully retested. This section is the formal deployment procedure referenced
+by `docs/CODEBASE_DRIFT_REPORT.md` and `docs/INCIDENT_RESPONSE_PLAN.md` —
+future deployments to this node should follow it rather than hand-patching
+files over SSH the way finding #20's hotfix (§0 above) had to, for lack of
+this procedure at the time.
+
+**Why a hand-patch was needed in the first place:** the live server's
+`sixcoin/transaction.py` had drifted to a commit (`f2d8083`) nobody could
+`git pull` their way back from, because the branch with the real fix
+depended on refactors never pushed anywhere the server could reach. The
+procedure below closes that gap structurally: it gets the server onto an
+*exact, named commit* that fully exists in this repository's own history,
+not a file patched in place against whatever the server happened to be
+running.
+
+**Procedure:**
+1. **Pre-deployment protection** (on the workstation, before touching the
+   server): record the server's current tip height/hash/peer count via its
+   read-only `/info` RPC (localhost-only, reached over SSH). Back up, as the
+   `sixcoin` user, the chain store, genesis file, and a tarball of the
+   server's entire current repo working tree (code only — `--exclude=
+   .venv --exclude=seed_data`) to `/home/sixcoin/pre-upgrade-backups/`,
+   each with a recorded SHA-256. Pull a copy of all three off the server
+   entirely (a second machine's disk), and verify its checksums match
+   before trusting it as a real backup.
+2. **Diff the server's actual working tree against its last known commit**
+   before assuming `git reset --hard` is safe — a prior session's
+   hand-patches (like finding #20's) may have added real, undocumented
+   fixes that the incoming commit must already a superset of. Confirm this
+   file-by-file (we found three: `scripts/public_api.py`, already
+   byte-identical to the incoming commit; `sixcoin/rpc.py`/`node.py`, a
+   strict subset of the incoming commit's P2P/RPC hardening; `sixcoin/
+   transaction.py`, a hand-rolled version of the exact fix the incoming
+   commit already has in full, built on a refactor the server never had).
+   If anything in the server's working tree is NOT a subset of the incoming
+   commit, stop and reconcile it first — do not silently discard it.
+3. **Transfer the target commit via a self-contained git bundle**, not a
+   `git pull` (the server has no network path to an unpushed branch) and
+   not a blind file copy (loses history, breaks `git log`/`git blame` on
+   the server forever): `git bundle create out.bundle <branch-or-commit>`
+   locally, `gcloud compute scp` it over, verify its SHA-256 survived the
+   transfer, `git bundle verify` it on the server, then `git fetch
+   <bundle> <ref>:refs/heads/incoming-<short-hash>` into the server's
+   existing repo (a bundle built this way "records a complete history",
+   so no prior shared history is required on the server side).
+4. **Dry-run in a disposable `git worktree`** checked out to the incoming
+   commit, *before touching the live working tree*: confirm every changed
+   module still parses (`ast.parse`) and imports cleanly under the
+   server's actual venv, then replay the server's real, current chain
+   store through the new code's own consensus validation (`scripts/
+   reconcile_supply.py <chain-store>`, not a synthetic test fixture) and
+   confirm it reaches the same tip with issuance still equal to UTXO
+   value. This is the direct, most convincing proof of consensus
+   compatibility there is: not an argument about the diff, but the new
+   code actually re-validating every real block that exists.
+5. **Cut over**: stop both services (public API first, since it depends on
+   the node's RPC — order matters less going down than coming back up),
+   remove the now-redundant worktree, `git reset --hard` the main checkout
+   to the incoming commit (this only touches *tracked* files — `seed_data/`
+   is untracked and is never touched by this step), delete the temporary
+   branch ref, re-verify parse/import *in place*, then restart the node
+   service first and the public API second (reverse order from shutdown,
+   since the API depends on the node's RPC being up).
+6. **Verify immediately after cutover**: tip height and hash identical to
+   the pre-deployment recording (no reorg, no resync-from-scratch). Re-run
+   the independent supply reconciliation against a *fresh* post-deploy copy
+   of the chain store, in both Python and Rust, and confirm they agree with
+   each other and with the pre-deploy numbers modulo whatever new blocks
+   arrived in between. Check `journalctl` for both services since the
+   restart for any error/exception/traceback line — there should be none.
+7. **Prove the fixes are actually active in production, not just present
+   in the diff**: for a validation-tightening fix (finding #20), submit the
+   exact attack payload to the node's own `/submit_tx` RPC (localhost-only,
+   zero external exposure, and structurally incapable of touching real
+   state since the rejecting check runs before any UTXO lookup) and confirm
+   it is rejected. For a background-behavior fix (finding #22's
+   reconciliation loop), a live thread count is necessary but not
+   sufficient evidence — what actually proves it is **a second, disposable
+   node, connected to the live server as an ordinary peer, with its own
+   copy of `_on_inv_block` deliberately disabled**, catching up to a real
+   new block anyway. If it does, gossip could not have been the mechanism;
+   only the timer-driven reconciliation loop could have.
+8. **Monitor for a sustained window (this deployment: 60 minutes) before
+   calling it done**, watching for tip-height stalls, peer-count drops,
+   resource exhaustion, or any error in the logs — not just a single
+   point-in-time check immediately after cutover.
+9. **Only then** merge/push the now-production-proven commit to the public
+   GitHub repository, so the published code and the running code are
+   always the same named, auditable commit — never "the branch, plus
+   whatever got hand-patched on the server since."
+
+**What this procedure deliberately does not cover:** a *coordinated*
+upgrade across multiple independent operators (moot today — see §0's note
+that this node is still the only known public operator) and automatic
+rollback (this deployment's rollback plan, like §0's, remained "restore the
+backed-up chain store/repo tarball and restart," manual and only ever
+needed if a verification step failed — none did).

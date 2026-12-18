@@ -1,0 +1,7 @@
+[Unit]
+Description=SixCoin daily independent monetary supply reconciliation (one-shot)
+
+[Service]
+Type=oneshot
+User=sixcoin
+ExecStart=/bin/bash /home/sixcoin/sixcoin/scripts/health/supply-reconcile-check.sh

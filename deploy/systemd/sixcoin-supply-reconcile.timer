@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the SixCoin independent supply reconciliation once a day
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=24h
+Unit=sixcoin-supply-reconcile.service
+
+[Install]
+WantedBy=timers.target
