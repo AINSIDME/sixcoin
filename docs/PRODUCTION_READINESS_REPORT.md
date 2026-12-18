@@ -67,6 +67,36 @@ encryption have **not** been deployed anywhere (no live site change, no
 `master` merge) — only finding #20 was authorized and deployed this
 session.
 
+**"La política monetaria esté verificada" (added 2026-12-18, finding #21's follow-up, §4).**
+**Met.** A complete historical supply reconciliation against the real live
+chain (all 6,087 blocks) found authorized issuance, actual issuance, and
+total UTXO value all equal to the base unit, zero discrepancy — see
+`docs/MONETARY_INTEGRITY_REPORT.md`. The max future supply (the 21M-style
+cap) was independently derived from the halving schedule and confirmed
+against every real coinbase value observed, not just reasoned about.
+
+**"El consenso sea determinista" (finding #21, genesis reproducibility).**
+**Met for what was actually tested.** The real mainnet genesis was
+independently reproduced three ways without trusting the live node's own
+self-report (a from-scratch `genesis-init` re-run, an independent hash
+recomputation, and Rust's own pre-existing pinning test) — see
+`docs/GENESIS_REPRODUCIBILITY_REPORT.md`. Finding #21 itself (the coinbase
+`network` field quirk) is confirmed harmless to consensus and deliberately
+left unfixed, since "fixing" it would itself break determinism relative to
+the chain already on disk.
+
+**"Disponibilidad ante compañeros P2P reales" (finding #22, NOT fully met).**
+**Not met.** A real, reproducible gap exists: an already-connected peer can
+fall permanently behind the chain tip with no symptom and no self-healing,
+under specific (currently rare on real mainnet, but not impossible)
+burst-mining conditions — see `docs/SECURITY_AUDIT_2026-12-16.md` §3's #22
+section and `docs/RISK_REGISTER.md` R-25. A partial, verified mitigation
+exists in both languages (local, unmerged, undeployed, see
+`docs/DEPLOYMENT_VERSION_MATRIX.md`), but the real fix — removing
+`inv_block`'s single point of failure through rate-limiting exemption or a
+periodic reconciliation loop — was not attempted this session, deliberately,
+given the design-level change it would require in the P2P layer.
+
 **"Se haya realizado una revisión independiente antes de recomendar el uso
 con fondos reales."**
 **Not met, explicitly.** No external party has reviewed any of this —
@@ -102,3 +132,12 @@ independent external review.
 5. The remaining findings (#6–#19) merged and deployed, with the
    maintenance-window coordination `docs/SECURITY_AUDIT_2026-12-16.md` §8
    already describes for the behavior-changing ones.
+6. Finding #22's real fix (not the partial mitigation already written):
+   either exempt `inv_block` from the per-peer rate limiter or add a
+   periodic P2P reconciliation/heartbeat loop that doesn't depend on
+   gossip delivery — currently the single biggest open availability gap
+   found this session.
+7. The separately-authorized, controlled real-mainnet transaction
+   validation described in `docs/MAINNET_TRANSACTION_VALIDATION_PLAN.md`
+   — the first real non-coinbase transaction this chain would ever see,
+   not run this session.
