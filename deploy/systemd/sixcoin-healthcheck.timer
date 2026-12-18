@@ -4,6 +4,7 @@ Description=Run the SixCoin seed node health check every 5 minutes
 [Timer]
 OnBootSec=2min
 OnUnitActiveSec=5min
+Persistent=true
 Unit=sixcoin-healthcheck.service
 
 [Install]

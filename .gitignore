@@ -33,3 +33,8 @@ pilot_results/
 scripts/iniciar_panel_wallet.vbs
 scripts/ver_clave_rust.py
 chain-web-mainnet.json
+
+# Real monitoring credentials (Telegram bot token / email recipient) must
+# live only on the server, outside this repo. Only notify.env.example
+# (blank values) is ever tracked.
+scripts/health/notify.env
