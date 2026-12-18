@@ -8,11 +8,14 @@ ready, and no scorecard here should be read that way.
 ## Acceptance conditions, checked one by one
 
 **"No existan vulnerabilidades críticas o altas conocidas sin resolver."**
-**Not met.** Finding #20 (critical, direct fund theft) has a fix committed
-and tested on `security-audit-2026-12-16` but **is not merged to `master`
-or deployed to the public seed node**. Until it is, the live mainnet runs
-unpatched code. See `docs/MAINNET_UPGRADE_PLAN.md`. Findings #6–#19 (various
-severities) are in the same unmerged/undeployed state.
+**Partially met.** Finding #20 (critical, direct fund theft) — the only
+critical finding — **was deployed to the live public seed node on
+2026-12-18**, as a standalone hotfix, authorized and verified live against
+production (see `docs/MAINNET_UPGRADE_PLAN.md`'s "Executed" section). The
+git-committed fix (`6732fb0`) itself is still unmerged; what's actually
+running on the server is a separately hand-written, functionally-equivalent
+patch, because the server's code predated the refactor `6732fb0` depends on.
+Findings #6–#19 (various, lower severities) remain unmerged and undeployed.
 
 **"La interoperabilidad de wallets esté demostrada."**
 **Partially met, for CLI ↔ browser specifically.** Demonstrated with a real
@@ -56,11 +59,13 @@ coordination. No maintenance window has been scheduled; no deployment has
 happened as part of this session.
 
 **"El despliegue haya sido verificado."**
-**Not applicable / not met** — nothing from this session (the finding #20
-fix, the CLI interop code, or the new wallet.html encryption) has been
-deployed to the live public seed node or pushed to `master`. The *previous*
-session's block-explorer deployment was verified (see this repo's commit
-history around 2026-12-17/18) but that is unrelated to this session's work.
+**Partially met.** The finding #20 hotfix's deployment *was* verified: tip
+height/hash unchanged across the restart, both services `active`, and a
+live `/submit_tx` call against production confirming the fix actually
+rejects the attack. The CLI interop code and the new `wallet.html`
+encryption have **not** been deployed anywhere (no live site change, no
+`master` merge) — only finding #20 was authorized and deployed this
+session.
 
 **"Se haya realizado una revisión independiente antes de recomendar el uso
 con fondos reales."**
@@ -71,21 +76,25 @@ for that.
 
 ## Overall
 
-**Not production ready**, by the acceptance bar this session's own request
-set. What changed concretely this session: finding #20 is understood more
-thoroughly (real-chain scan confirms no existing stolen funds, mempool/block
-paths both confirmed to reject it, a deployment plan exists), and
-`docs/wallet.html` went from "shows a cleartext private key" to "encrypts
-client-side with a password, self-verifies the backup, and now
-interoperates with the CLI's own wallet format" — a real, tested
-improvement, not a cosmetic one. Neither of those closes the gap to
-production readiness by itself; both still require explicit authorization
-to deploy, and the project still has zero independent external review.
+**Still not production ready**, by the acceptance bar this session's own
+request set — but the single most urgent item (finding #20, direct fund
+theft, the only critical finding) is now actually closed in production, not
+just in a local branch: deployed 2026-12-18 with explicit authorization,
+verified live against the real `/submit_tx` endpoint, with the real chain
+confirmed to hold zero already-stolen UTXOs of this kind. `docs/wallet.html`
+also went from "shows a cleartext private key" to "encrypts client-side
+with a password, self-verifies the backup, and now interoperates with the
+CLI's own wallet format" — a real, tested improvement, not deployed anywhere
+public yet. Neither closes the full gap to production readiness: 19 of 20
+findings remain unmerged/undeployed, and the project still has zero
+independent external review.
 
 ## What would need to happen next, roughly in order
 
-1. Explicit authorization to merge and deploy at least finding #20's fix
-   (highest urgency, lowest risk — see `MAINNET_UPGRADE_PLAN.md`).
+1. ~~Explicit authorization to merge and deploy at least finding #20's fix~~
+   — **done, 2026-12-18** (see `MAINNET_UPGRADE_PLAN.md`). Next: decide
+   whether/when to also merge the committed `6732fb0` to `master`, so the
+   git history and the live server agree on what's actually running there.
 2. A real external security review, even a limited-scope one, before any
    claim of fund-custody readiness.
 3. CI coverage for the browser wallet code (currently zero).

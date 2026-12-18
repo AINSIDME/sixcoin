@@ -4,7 +4,7 @@
 
 ## Deployment status (the limitation that overrides all others)
 
-The `security-audit-2026-12-16` branch — 20 security findings, all fixed and tested locally — is **not merged to `master` and not deployed** to the public seed node (`35.253.143.175`). Every limitation below that says "fixed" means fixed *in that unmerged branch*, not in what is actually running in production today. Separately, the public block explorer (`docs/explorer.html`) and its backend routes **are** deployed and live, pushed directly to `master` on 2026-12-17/18 — that work was scoped independently of the security-audit branch specifically so it would not carry any unauthorized consensus change along with it.
+The `security-audit-2026-12-16` branch — 20 security findings, all fixed and tested locally — is **not merged to `master`**. 19 of the 20 fixes are also **not deployed** to the public seed node (`35.253.143.175`); every limitation below that says "fixed" for one of those means fixed *in that unmerged branch*, not in what is actually running in production today. **Finding #20 is the exception**: deployed to the live seed node on 2026-12-18 as a standalone hand-written hotfix (not the git-committed `6732fb0` itself — see `docs/MAINNET_UPGRADE_PLAN.md`'s "Executed" section for why and exactly what is running there now), with the deployed fix verified live against the production `/submit_tx` endpoint. Separately, the public block explorer (`docs/explorer.html`) and its backend routes **are** deployed and live, pushed directly to `master` on 2026-12-17/18 — that work was scoped independently of the security-audit branch specifically so it would not carry any unauthorized consensus change along with it.
 
 ## Consensus & protocol
 

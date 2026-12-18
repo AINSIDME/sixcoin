@@ -1,11 +1,141 @@
 # Mainnet upgrade plan: deploying the `security-audit-2026-12-16` branch
 
-Status as of 2026-12-18. This plan has **not been executed** — it describes
-what deploying this branch to the live public seed node would require, so
-that doing so is a deliberate, authorized decision, not an improvisation.
-Nothing in this document should be read as "already deployed"; cross-check
-against `docs/EXCHANGE_LISTING_STATUS.md` and `docs/RISK_REGISTER.md` for
-current deployment state before relying on any claim here.
+Status as of 2026-12-18. **Finding #20's fix was deployed to the live
+public seed node on 2026-12-18**, with explicit authorization, as a
+standalone hotfix — see "Executed: finding #20 hotfix" below for exactly
+what that means and does not mean. Everything else in this plan (findings
+#6–#19, merging this branch to `master`) **has not been executed** — it
+still describes what deploying the rest would require, not something
+already done. Cross-check against `docs/EXCHANGE_LISTING_STATUS.md` and
+`docs/RISK_REGISTER.md` for current deployment state before relying on any
+claim here.
+
+## Executed: finding #20 hotfix (2026-12-18)
+
+**What was actually deployed is not the git-committed fix (`6732fb0`).**
+That commit's `validate_script_shape` depends on a refactor
+(finding #17, `e2b183f`) the live seed node did not have — its deployed
+`sixcoin/transaction.py` turned out to match commit `f2d8083`, a much
+older version of the file, predating `p2ms_hybrid`, `validate_script_shape`,
+and several other audit-branch commits entirely. Deploying `6732fb0`'s
+actual diff as-is was not possible without also pulling in that refactor
+(and whatever *it* depends on), which was not authorized today — only
+finding #20 was.
+
+Instead, a **hand-written, functionally-equivalent minimal patch** was
+built directly against the server's actual deployed file: a new
+`_validate_p2ms_shape` function (same `1 <= m <= len(pubkeys)` check, same
+rejection of a `bool` `m` and an empty `pubkeys` list) called from
+`verify_transaction` right after the existing output-value check — the
+exact chokepoint this older file already uses for every other
+output/input check, so it inherits the same `TxValidationError` →
+`MempoolRejectError`/`ConsensusError` handling every other rejection here
+already has, with no new unhandled-exception path. The complete patch is
+saved at `docs/deployed-hotfixes/transaction.py.seed-node-2026-12-18.py`
+(the full file as deployed, for the record — this is not importable
+package code, just a saved copy) and the diff is reproduced in full below.
+
+**Verification performed before touching the server:**
+1. Re-scanned both local chain copies (6074 blocks) immediately before
+   deploying — still zero `p2ms`/`p2ms_hybrid` outputs, confirmed again
+   directly against the server's own `seed_data/chain.json` via SSH (6075
+   blocks including genesis, tip height 6074, zero `p2ms` outputs, zero
+   out-of-range).
+2. Built the exact same file state in a disposable `git worktree` at
+   `f2d8083` (confirmed byte-identical to the server's real file, modulo
+   line endings, via `diff --strip-trailing-cr`), applied the patch there,
+   and ran the full finding #20 theft reproduction: confirmed the exploit
+   succeeds against the unpatched file (`fee=10`, stolen) and is rejected
+   against the patched one, through **three** separate call paths —
+   `verify_transaction` directly, `Mempool.accept()`, and
+   `Blockchain.accept_block()` fed a hand-built block that bypassed the
+   mempool entirely (the same three-path coverage this session added to
+   the committed regression test).
+3. Ran that commit's own existing test suite (40 tests) against the
+   patched file — all pass, no regressions.
+
+**Deployment steps actually taken:**
+1. `gcloud compute scp` the patched file to the server's `/tmp`.
+2. Diffed it against the server's live file over SSH — confirmed the diff
+   was exactly the intended ~35 lines, nothing else.
+3. Backed up the live file in place
+   (`sixcoin/transaction.py.pre-finding20-backup`, owned `sixcoin:sixcoin`,
+   same directory) before overwriting it.
+4. Copied the patched file into place, fixed ownership
+   (`sixcoin:sixcoin`)/permissions (`644`), verified it parses
+   (`ast.parse`) and imports cleanly as `sixcoin.transaction` under the
+   server's own venv, before restarting anything.
+5. `sudo systemctl restart sixcoin-seed.service`, confirmed `active`,
+   then the same for `sixcoin-public-api.service` (both import this
+   module; restarted both for consistency, per this plan's original §3
+   item 4).
+6. Confirmed the tip was unchanged across the restart: height 6074, hash
+   `00000005c90eebcd...`, identical before and after — no reorg, no
+   resync-from-scratch, nothing lost.
+7. **Verified the fix live, without touching any real funds**: submitted a
+   transaction with a fabricated, never-real input (an all-zero
+   `prev_txid` that is never looked up, since the finding #20 check runs
+   on outputs before any input lookup) and a `p2ms` output with `m=0` to
+   the node's own `/submit_tx` RPC endpoint. Response: `HTTP 400
+   {"error": "p2ms output has an out-of-range multisig threshold: m=0 for
+   1 pubkeys"}` — the live production node, right now, rejects this exact
+   attack.
+8. Cleaned up all temporary files from `/tmp` on the server afterward.
+
+**Rollback, if ever needed:** `sudo cp
+sixcoin/transaction.py.pre-finding20-backup sixcoin/transaction.py &&
+sudo systemctl restart sixcoin-seed.service
+sixcoin-public-api.service` restores the exact pre-hotfix file. Not
+exercised (the deploy succeeded), but the backup is still in place on the
+server as of this writing.
+
+**What this hotfix does not do:** it does not merge anything to `master`
+or to this git branch's history — the live server now runs code that
+exists nowhere in this repository's git history (only in
+`docs/deployed-hotfixes/`). It does not deploy findings #6–#19. It does
+not cover a malicious *coinbase* output with an out-of-range `m` (a much
+lower-severity, self-inflicted variant — see finding #20's own writeup in
+`docs/SECURITY_AUDIT_2026-12-16.md`). The server's `transaction.py` is now
+in a state that matches no single commit in this repository: old baseline
+(`f2d8083`) plus this one hotfix — whoever eventually merges and deploys
+the rest of this branch needs to know that starting point, not assume the
+server is still running unmodified `f2d8083` code.
+
+### The exact deployed diff
+
+```diff
+--- sixcoin/transaction.py (f2d8083, as the server ran it before 2026-12-18)
++++ sixcoin/transaction.py (as deployed 2026-12-18)
+@@ -37,6 +37,37 @@
+     return {"type": "p2ms", "m": m, "pubkeys": sorted(pubkeys)}
+ 
+ 
++def _validate_p2ms_shape(script: dict) -> None:
++    """Security hotfix (finding #20, deployed 2026-12-18): ...
++    [full docstring in docs/deployed-hotfixes/transaction.py.seed-node-2026-12-18.py]"""
++    if script.get("type") != "p2ms":
++        return
++    m = script.get("m")
++    pubkeys = script.get("pubkeys")
++    if not isinstance(pubkeys, list) or not pubkeys:
++        raise TxValidationError("p2ms output has no pubkeys")
++    if not isinstance(m, int) or isinstance(m, bool) or not (1 <= m <= len(pubkeys)):
++        raise TxValidationError(f"p2ms output has an out-of-range multisig threshold: m={m!r} for {len(pubkeys)} pubkeys")
++
++
+ @dataclass
+ class TxOut:
+     value: int
+@@ -240,6 +271,8 @@
+         raise TxValidationError("transaction too large")
+     if any(o.value <= 0 for o in tx.outputs):
+         raise TxValidationError("output value must be positive")
++    for o in tx.outputs:  # finding #20 hotfix -- see _validate_p2ms_shape's docstring
++        _validate_p2ms_shape(o.script)
+ 
+     seen_outpoints = set()
+     total_in = 0
+```
 
 ## 0. The one finding that changes the urgency calculus: #20
 
