@@ -39,12 +39,24 @@ mitigated* — `'unsafe-inline'` is strictly weaker than a strict CSP with a
 nonce or hash per script block; migrating to that is a known, undone
 improvement (see Known limitations).
 
-**T3 — Clickjacking.** No `X-Frame-Options`/`frame-ancestors` directive is
-set in this page's CSP meta tag (a `<meta>` CSP cannot set
-`frame-ancestors` — that requires an HTTP response header, which a static
-GitHub Pages / custom-domain site does not control). *Not mitigated* at the
-page level; would need a server-side header from whatever serves
-`sixc.org`, which is outside this repository's control today.
+**T3 — Clickjacking, and missing HTTP security headers generally.**
+Measured directly against the live site 2026-12-18 (`curl -sI
+https://sixc.org/wallet.html`): GitHub Pages (behind Fastly/Varnish, serving
+this repo's `docs/CNAME` custom domain) sends no
+`Strict-Transport-Security`, no `X-Frame-Options`/`frame-ancestors`, no
+`X-Content-Type-Options`, no `Referrer-Policy`, and no `Permissions-Policy`
+header on any response. Plain HTTP *is* redirected to HTTPS (confirmed: `curl
+-sI http://sixc.org/wallet.html` → `301` to the `https://` URL — GitHub
+Pages' "Enforce HTTPS" is on), but without an HSTS header a browser that has
+never visited before can still be downgrade-attacked on that very first
+request, and a `<meta>`-tag CSP cannot set `frame-ancestors` at all (that
+directive is HTTP-header-only by spec). *Not mitigated* at the page level —
+none of this can be fixed by changing `docs/wallet.html` or any other file
+in this repo; it needs either a response header GitHub Pages does not let a
+repository configure, or moving hosting to a provider that does (e.g.
+Cloudflare Pages' `_headers` file, or a reverse proxy in front of GitHub
+Pages). This is a real, outstanding infrastructure gap, not something this
+session's work could close from inside the repository.
 
 **T4 — Wrong password / tampered or corrupted wallet file.** AES-GCM's
 authentication tag makes both cases cryptographically indistinguishable from
