@@ -948,25 +948,28 @@ impl Node {
         self.state.lock().unwrap().chain.utxo.balance_of_hash160(hash160_hex)
     }
 
-    /// Mirrors `sixcoin/rpc.py`'s `spendable_utxos_for`: every p2pkh UTXO
-    /// for this hash160, excluding an immature coinbase output.
+    /// Mirrors `sixcoin/rpc.py`'s `spendable_utxos_for`: every p2pkh (and
+    /// p2pkh_hybrid -- see UTXOSet::balance_of_hash160's comment) UTXO for
+    /// this hash160, excluding an immature coinbase output. Each entry's
+    /// "type" field lets a caller (wallet-send) tell a genuinely PQ-bound
+    /// input apart from a plain one, since spending the former requires a
+    /// matching ML-DSA signature unconditionally.
     pub fn spendable_utxos_for(&self, hash160_hex: &str) -> Vec<serde_json::Value> {
         let state = self.state.lock().unwrap();
         let next_height = state.chain.tip_height() + 1;
         let maturity = state.chain.params.coinbase_maturity;
         let mut out = Vec::new();
         for ((txid, idx), entry) in state.chain.utxo.iter() {
-            let matches = match &entry.script {
-                sixcoin_core::tx::Script::P2pkh { hash160 } => hash160 == hash160_hex,
-                _ => false,
+            let script_type = match &entry.script {
+                sixcoin_core::tx::Script::P2pkh { hash160 } if hash160 == hash160_hex => Some("p2pkh"),
+                sixcoin_core::tx::Script::P2pkhHybrid { hash160, .. } if hash160 == hash160_hex => Some("p2pkh_hybrid"),
+                _ => None,
             };
-            if !matches {
-                continue;
-            }
+            let Some(script_type) = script_type else { continue };
             if entry.is_coinbase && next_height.saturating_sub(entry.height) < maturity {
                 continue;
             }
-            out.push(serde_json::json!({"txid": txid, "index": idx, "value": entry.value}));
+            out.push(serde_json::json!({"txid": txid, "index": idx, "value": entry.value, "type": script_type}));
         }
         out
     }

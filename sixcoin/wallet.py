@@ -77,6 +77,37 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from . import crypto, params
 from .transaction import Transaction, TxIn, TxOut
 
+HYBRID_DESCRIPTOR_PREFIX = "sixc-hybrid:1:"
+
+
+def parse_hybrid_descriptor(descriptor: str) -> tuple[str, bytes]:
+    """Inverse of Wallet.hybrid_receive_descriptor. Raises WalletError on
+    anything that doesn't look like a well-formed descriptor -- this is
+    parsing attacker-reachable input (whatever a sender pastes into
+    wallet-send/wallet.html), not a trusted internal value."""
+    if not descriptor.startswith(HYBRID_DESCRIPTOR_PREFIX):
+        raise WalletError(f"not a hybrid receive descriptor (expected prefix {HYBRID_DESCRIPTOR_PREFIX!r})")
+    rest = descriptor[len(HYBRID_DESCRIPTOR_PREFIX):]
+    parts = rest.split(":")
+    if len(parts) != 2:
+        raise WalletError("malformed hybrid receive descriptor")
+    address, pq_pub_hex = parts
+    if not address:
+        raise WalletError("malformed hybrid receive descriptor: empty address")
+    try:
+        pq_pubkey = bytes.fromhex(pq_pub_hex)
+    except ValueError as exc:
+        raise WalletError("malformed hybrid receive descriptor: PQ public key is not valid hex") from exc
+    if len(pq_pubkey) != 1312:  # ML-DSA-44 (FIPS 204) public key size
+        raise WalletError(
+            f"malformed hybrid receive descriptor: PQ public key is {len(pq_pubkey)} bytes, expected 1312"
+        )
+    try:
+        crypto.address_to_hash160(address)
+    except Exception as exc:
+        raise WalletError(f"malformed hybrid receive descriptor: invalid address {address!r}") from exc
+    return address, pq_pubkey
+
 
 def _write_owner_only(path: Path, text: str) -> None:
     """Writes `text` to `path`, readable/writable by its owner only.
@@ -314,7 +345,7 @@ class Wallet:
         self.save()
         return kp.address
 
-    def add_pq_key(self, address: str, label: str = "") -> None:
+    def add_pq_key(self, address: str, label: str = "", force: bool = False) -> None:
         """Generates and attaches a fresh ML-DSA keypair to an address this
         wallet already holds the classical key for -- the only way an
         address imported from elsewhere (e.g. docs/wallet.html's generator,
@@ -325,16 +356,48 @@ class Wallet:
         launched via docs/sixcoin-web.py), because nothing in this codebase
         offered a way to add a PQ key to an address after the fact.
 
-        This does NOT close security audit finding #2 (plain "p2pkh" plus
-        require_hybrid_pq accepts *any* valid ML-DSA signature, not
-        specifically this one) -- it only restores the ability to send at
-        all. Real post-quantum binding requires moving funds to a
-        "p2pkh_hybrid" address instead (see TxOut.to_hybrid_address)."""
+        This does NOT by itself close security audit finding #2 (plain
+        "p2pkh" plus require_hybrid_pq accepts *any* valid ML-DSA signature,
+        not specifically this one) -- it only restores the ability to send
+        at all. Real post-quantum binding requires receiving funds at a
+        "p2pkh_hybrid" output in the first place (see
+        TxOut.to_hybrid_address, hybrid_receive_descriptor below, and
+        approve_and_sign's to_pq_pubkey handling), which commits to
+        whichever PQ key is attached *at receipt time*.
+
+        Overwriting an address's PQ key (force=True) is refused by default:
+        if that address ever received a "p2pkh_hybrid" output committed to
+        the *old* key, overwriting it would make that specific UTXO
+        permanently unspendable (the new key can never produce a signature
+        matching the old commitment). This wallet has no way to check the
+        chain for such a UTXO on its own, so the safe default is to refuse
+        and let the caller confirm explicitly."""
         if address not in self.addresses():
             raise WalletError(f"{address} is not one of this wallet's own addresses")
+        if address in self.pq_keys and not force:
+            raise WalletError(
+                f"{address} already has a PQ key attached. Overwriting it risks permanently "
+                "losing the ability to spend any 'p2pkh_hybrid' funds already received under "
+                "the old key -- pass force=True (CLI: --force) only once you've confirmed no "
+                "such funds exist, or after moving them out first."
+            )
         pub, sec = crypto.pq_generate_keypair()
         self.pq_keys[address] = StoredPQKey(label=label, pub_hex=pub.hex(), sec_hex=sec.hex())
         self.save()
+
+    def hybrid_receive_descriptor(self, address: str) -> str:
+        """A compact string this address's owner shares with a sender so the
+        sender can build a genuinely post-quantum-bound 'p2pkh_hybrid'
+        output (see TxOut.to_hybrid_address) instead of a plain one. Format:
+        "sixc-hybrid:1:<address>:<pq_pubkey_hex>" -- plain, versioned,
+        colon-delimited; parsed back by parse_hybrid_descriptor. This is a
+        client-side convenience encoding only: it is never written to the
+        chain and changing it would not be a consensus change."""
+        pq = self.pq_keypair_for(address)
+        if pq is None:
+            raise WalletError(f"{address} has no PQ key attached yet -- run wallet-addpq for it first")
+        pub, _sec = pq
+        return f"{HYBRID_DESCRIPTOR_PREFIX}{address}:{pub.hex()}"
 
     def addresses(self) -> list[str]:
         return [k.keypair.address for k in self.keys]
@@ -394,6 +457,7 @@ class SpendableUTXO:
     index: int
     value: int
     address: str
+    script_type: str = "p2pkh"  # "p2pkh" or "p2pkh_hybrid" -- see /utxos' "type" field
 
 
 @dataclass
@@ -408,15 +472,27 @@ class SigningRequest:
     inputs: list[SpendableUTXO]
     change_address: Optional[str]
     change_amount: int
+    to_pq_pubkey: Optional[bytes] = None  # set => output is genuinely PQ-bound ("p2pkh_hybrid")
+
+    def requires_hybrid_pq_signing(self) -> bool:
+        """True if ANY input being spent is itself a 'p2pkh_hybrid' UTXO --
+        verify_non_coinbase_input requires a matching PQ signature for those
+        unconditionally, regardless of the node's require_hybrid_pq setting,
+        so signing must attach one even if the caller didn't ask for it."""
+        return any(u.script_type == "p2pkh_hybrid" for u in self.inputs)
 
     def human_summary(self) -> str:
+        dest_note = " (p2pkh_hybrid -- genuine post-quantum binding)" if self.to_pq_pubkey else ""
         lines = [
             f"Network:     {self.network}",
-            f"Destination: {self.to_address}",
+            f"Destination: {self.to_address}{dest_note}",
             f"Amount:      {self.amount} ({self.amount / params.COIN:.8f} coins)",
             f"Fee:         {self.fee} ({self.fee / params.COIN:.8f} coins)",
             f"Inputs:      {len(self.inputs)} UTXO(s) totalling {sum(u.value for u in self.inputs)}",
         ]
+        if self.requires_hybrid_pq_signing():
+            lines.append("Note:        at least one input is a p2pkh_hybrid UTXO -- a matching "
+                          "ML-DSA signature will be attached automatically, it is not optional.")
         if self.change_address:
             lines.append(f"Change:      {self.change_amount} back to {self.change_address}")
         return "\n".join(lines)
@@ -428,9 +504,12 @@ def prepare_send(
     amount: int,
     fee: int,
     change_address: str,
+    to_pq_pubkey: Optional[bytes] = None,
 ) -> SigningRequest:
     if amount <= 0:
         raise WalletError("amount must be positive")
+    if to_pq_pubkey is not None and len(to_pq_pubkey) != 1312:
+        raise WalletError(f"to_pq_pubkey must be a 1312-byte ML-DSA-44 public key, got {len(to_pq_pubkey)}")
     target = amount + fee
     chosen: list[SpendableUTXO] = []
     total = 0
@@ -450,13 +529,22 @@ def prepare_send(
         inputs=chosen,
         change_address=change_address if change > 0 else None,
         change_amount=change,
+        to_pq_pubkey=to_pq_pubkey,
     )
 
 
 def approve_and_sign(request: SigningRequest, wallet: Wallet, use_hybrid_pq: bool = False) -> Transaction:
     """Builds the transaction from exactly `request`'s fields and signs it.
-    Never reads amount/destination/fee from anywhere else."""
-    outputs = [TxOut.to_address(request.amount, request.to_address)]
+    Never reads amount/destination/fee from anywhere else.
+
+    use_hybrid_pq is a request, not the final word: if any spent input is
+    itself a 'p2pkh_hybrid' UTXO, a matching PQ signature is attached
+    regardless, because verify_non_coinbase_input requires one for that
+    script type unconditionally (see SigningRequest.requires_hybrid_pq_signing)."""
+    if request.to_pq_pubkey is not None:
+        outputs = [TxOut.to_hybrid_address(request.amount, request.to_address, request.to_pq_pubkey)]
+    else:
+        outputs = [TxOut.to_address(request.amount, request.to_address)]
     if request.change_address and request.change_amount > 0:
         outputs.append(TxOut.to_address(request.change_amount, request.change_address))
 
@@ -465,8 +553,14 @@ def approve_and_sign(request: SigningRequest, wallet: Wallet, use_hybrid_pq: boo
         outputs=outputs,
         network=request.network,
     )
+    needs_pq = use_hybrid_pq or request.requires_hybrid_pq_signing()
     for i, u in enumerate(request.inputs):
         keypair = wallet.keypair_for(u.address)
-        pq_kp = wallet.pq_keypair_for(u.address) if use_hybrid_pq else None
+        pq_kp = wallet.pq_keypair_for(u.address) if needs_pq else None
+        if needs_pq and pq_kp is None:
+            raise WalletError(
+                f"input {i} ({u.address}) needs a PQ signature but this wallet has no PQ key for "
+                "it -- run wallet-addpq for that address first"
+            )
         tx.sign_input_p2pkh(i, keypair, pq_keypair=pq_kp)
     return tx

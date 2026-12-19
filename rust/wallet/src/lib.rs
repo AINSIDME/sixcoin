@@ -47,6 +47,36 @@ fn write_owner_only(path: &Path, contents: &str) -> std::io::Result<()> {
 use sixcoin_crypto::KeyPair;
 
 const WALLET_FORMAT_VERSION: u32 = 2;
+
+pub const HYBRID_DESCRIPTOR_PREFIX: &str = "sixc-hybrid:1:";
+
+/// Inverse of `Wallet::hybrid_receive_descriptor` / `sixcoin/wallet.py`'s
+/// `parse_hybrid_descriptor`. Parses attacker-reachable input (whatever a
+/// sender pastes into wallet-send), so every field is validated.
+pub fn parse_hybrid_descriptor(descriptor: &str, version_byte: u8) -> Result<(String, Vec<u8>), WalletError> {
+    let rest = descriptor.strip_prefix(HYBRID_DESCRIPTOR_PREFIX).ok_or_else(|| {
+        WalletError::MalformedHybridDescriptor(format!("expected prefix {HYBRID_DESCRIPTOR_PREFIX:?}"))
+    })?;
+    let parts: Vec<&str> = rest.split(':').collect();
+    if parts.len() != 2 {
+        return Err(WalletError::MalformedHybridDescriptor("expected exactly two ':'-separated fields".to_string()));
+    }
+    let (address, pq_pub_hex) = (parts[0], parts[1]);
+    if address.is_empty() {
+        return Err(WalletError::MalformedHybridDescriptor("empty address".to_string()));
+    }
+    let pq_pubkey = hex::decode(pq_pub_hex)
+        .map_err(|_| WalletError::MalformedHybridDescriptor("PQ public key is not valid hex".to_string()))?;
+    if pq_pubkey.len() != 1312 {
+        return Err(WalletError::MalformedHybridDescriptor(format!(
+            "PQ public key is {} bytes, expected 1312",
+            pq_pubkey.len()
+        )));
+    }
+    sixcoin_crypto::address_to_hash160(address, version_byte)
+        .map_err(|_| WalletError::MalformedHybridDescriptor(format!("invalid address {address:?}")))?;
+    Ok((address.to_string(), pq_pubkey))
+}
 // RFC 7914's "interactive login" strength: N=2**14, r=8, p=1. Matches
 // sixcoin/wallet.py's _SCRYPT_N/_R/_P exactly -- these parameters are part
 // of the file format, not just an implementation detail.
@@ -81,6 +111,14 @@ pub enum WalletError {
     Pq(#[from] sixcoin_crypto::PqError),
     #[error("stored post-quantum key for {0} is not valid hex")]
     BadStoredPqKey(String),
+    #[error("{0} already has a PQ key attached; pass force=true only after confirming no p2pkh_hybrid funds depend on the old one")]
+    PqKeyAlreadyExists(String),
+    #[error("{0} has no PQ key attached yet -- run wallet-addpq for it first")]
+    NoPqKeyForAddress(String),
+    #[error("malformed hybrid receive descriptor: {0}")]
+    MalformedHybridDescriptor(String),
+    #[error("input {index} ({address}) needs a PQ signature but this wallet has no PQ key for it -- run wallet-addpq for that address first")]
+    MissingRequiredPqKey { index: usize, address: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -260,6 +298,40 @@ impl Wallet {
         Ok(Some((pub_bytes, sec_bytes)))
     }
 
+    /// Port of `sixcoin/wallet.py`'s `Wallet.add_pq_key`: generates and
+    /// attaches a fresh ML-DSA keypair to an address this wallet already
+    /// holds the classical key for. Refuses to overwrite an existing PQ key
+    /// unless `force` is true, for the same reason as the Python side: doing
+    /// so would permanently break spending any `p2pkh_hybrid` UTXO already
+    /// committed to the old key, which this wallet cannot check for itself.
+    pub fn add_pq_key(&mut self, address: &str, label: &str, force: bool, version_byte: u8) -> Result<(), WalletError> {
+        if !self.addresses(version_byte)?.iter().any(|a| a == address) {
+            return Err(WalletError::NoKeyForAddress(address.to_string()));
+        }
+        if self.pq_keys.contains_key(address) && !force {
+            return Err(WalletError::PqKeyAlreadyExists(address.to_string()));
+        }
+        let (pub_bytes, sec_bytes) = sixcoin_crypto::pq_generate_keypair()?;
+        self.pq_keys.insert(
+            address.to_string(),
+            StoredPqKey { label: label.to_string(), pub_hex: hex::encode(pub_bytes), sec_hex: hex::encode(sec_bytes) },
+        );
+        self.save()?;
+        Ok(())
+    }
+
+    /// Port of `sixcoin/wallet.py`'s `Wallet.hybrid_receive_descriptor`:
+    /// "sixc-hybrid:1:<address>:<pq_pubkey_hex>", shared with a sender so
+    /// they can build a genuinely post-quantum-bound `p2pkh_hybrid` output
+    /// (see `sixcoin_core::tx::TxOut::to_hybrid_address`) instead of a
+    /// plain one. Parsed back by `parse_hybrid_descriptor`.
+    pub fn hybrid_receive_descriptor(&self, address: &str) -> Result<String, WalletError> {
+        let (pub_bytes, _sec_bytes) = self
+            .pq_keypair_for(address)?
+            .ok_or_else(|| WalletError::NoPqKeyForAddress(address.to_string()))?;
+        Ok(format!("{HYBRID_DESCRIPTOR_PREFIX}{address}:{}", hex::encode(pub_bytes)))
+    }
+
     pub fn addresses(&self, version_byte: u8) -> Result<Vec<String>, WalletError> {
         self.keys.iter().map(|k| Ok(k.keypair()?.address(version_byte))).collect()
     }
@@ -316,6 +388,16 @@ pub struct SpendableUtxo {
     pub index: i64,
     pub value: u64,
     pub address: String,
+    /// "p2pkh" or "p2pkh_hybrid" -- see /utxos' "type" field (node.rs's
+    /// spendable_utxos_for). Defaults to "p2pkh" for any existing caller
+    /// that builds one without naming a type.
+    pub script_type: String,
+}
+
+impl SpendableUtxo {
+    pub fn new(txid: String, index: i64, value: u64, address: String) -> Self {
+        Self { txid, index, value, address, script_type: "p2pkh".to_string() }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -327,13 +409,23 @@ pub struct SigningRequest {
     pub inputs: Vec<SpendableUtxo>,
     pub change_address: Option<String>,
     pub change_amount: u64,
+    /// Set => the output is a genuinely PQ-bound "p2pkh_hybrid" one.
+    pub to_pq_pubkey: Option<Vec<u8>>,
 }
 
 impl SigningRequest {
+    /// True if ANY input being spent is itself a "p2pkh_hybrid" UTXO --
+    /// verify_non_coinbase_input (and its Rust port) requires a matching PQ
+    /// signature for those unconditionally, regardless of use_hybrid_pq.
+    pub fn requires_hybrid_pq_signing(&self) -> bool {
+        self.inputs.iter().any(|u| u.script_type == "p2pkh_hybrid")
+    }
+
     pub fn human_summary(&self) -> String {
+        let dest_note = if self.to_pq_pubkey.is_some() { " (p2pkh_hybrid -- genuine post-quantum binding)" } else { "" };
         let mut lines = vec![
             format!("Network:     {}", self.network),
-            format!("Destination: {}", self.to_address),
+            format!("Destination: {}{dest_note}", self.to_address),
             format!(
                 "Amount:      {} ({:.8} coins)",
                 self.amount,
@@ -350,6 +442,13 @@ impl SigningRequest {
                 self.inputs.iter().fold(0u64, |acc, u| acc.saturating_add(u.value))
             ),
         ];
+        if self.requires_hybrid_pq_signing() {
+            lines.push(
+                "Note:        at least one input is a p2pkh_hybrid UTXO -- a matching ML-DSA \
+                 signature will be attached automatically, it is not optional."
+                    .to_string(),
+            );
+        }
         if let Some(change_address) = &self.change_address {
             lines.push(format!("Change:      {} back to {}", self.change_amount, change_address));
         }
@@ -364,7 +463,16 @@ pub fn prepare_send(
     fee: u64,
     change_address: &str,
     network_magic: &str,
+    to_pq_pubkey: Option<Vec<u8>>,
 ) -> Result<SigningRequest, WalletError> {
+    if let Some(pk) = &to_pq_pubkey {
+        if pk.len() != 1312 {
+            return Err(WalletError::MalformedHybridDescriptor(format!(
+                "to_pq_pubkey must be a 1312-byte ML-DSA-44 public key, got {}",
+                pk.len()
+            )));
+        }
+    }
     if amount == 0 {
         return Err(WalletError::NonPositiveAmount);
     }
@@ -401,17 +509,22 @@ pub fn prepare_send(
         inputs: chosen,
         change_address: if change > 0 { Some(change_address.to_string()) } else { None },
         change_amount: change,
+        to_pq_pubkey,
     })
 }
 
 /// Builds the transaction from exactly `request`'s fields and signs it --
 /// never reads amount/destination/fee from anywhere else. `use_hybrid_pq`
-/// adds an ML-DSA-44 signature on each input whose address has a paired
-/// PQ key in `wallet`; an address with none still gets a classical-only
-/// signature (matches `sixcoin/wallet.py`'s `approve_and_sign`: asking for
-/// hybrid-PQ is not an error when a given address simply has no PQ key).
+/// is a request, not the final word: if any spent input is itself a
+/// "p2pkh_hybrid" UTXO, a matching PQ signature is attached regardless
+/// (see SigningRequest::requires_hybrid_pq_signing), and this now errors
+/// instead of silently building a classical-only signature for it, since
+/// such a transaction would always be rejected on broadcast.
 pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte: u8, use_hybrid_pq: bool) -> Result<Transaction, WalletError> {
-    let mut outputs = vec![TxOut::to_address(request.amount, &request.to_address, version_byte)?];
+    let mut outputs = vec![match &request.to_pq_pubkey {
+        Some(pq_pubkey) => TxOut::to_hybrid_address(request.amount, &request.to_address, version_byte, pq_pubkey)?,
+        None => TxOut::to_address(request.amount, &request.to_address, version_byte)?,
+    }];
     if let Some(change_address) = &request.change_address {
         if request.change_amount > 0 {
             outputs.push(TxOut::to_address(request.change_amount, change_address, version_byte)?);
@@ -427,11 +540,15 @@ pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte:
         locktime: 0,
         network: request.network.clone(),
     };
+    let needs_pq = use_hybrid_pq || request.requires_hybrid_pq_signing();
     for (i, u) in request.inputs.iter().enumerate() {
         let keypair = wallet.keypair_for(&u.address, version_byte)?;
-        let pq_kp = if use_hybrid_pq { wallet.pq_keypair_for(&u.address)? } else { None };
+        let pq_kp = if needs_pq { wallet.pq_keypair_for(&u.address)? } else { None };
         match &pq_kp {
             Some((pub_bytes, sec_bytes)) => tx.sign_input_p2pkh_hybrid(i, &keypair, (pub_bytes, sec_bytes))?,
+            None if needs_pq => {
+                return Err(WalletError::MissingRequiredPqKey { index: i, address: u.address.clone() });
+            }
             None => tx.sign_input_p2pkh(i, &keypair),
         }
     }
@@ -443,7 +560,7 @@ pub fn approve_and_sign(request: &SigningRequest, wallet: &Wallet, version_byte:
 /// need to reach into `sixcoin-core` themselves for the common p2pkh case.
 pub fn hash160_matches_address(script: &Script, address: &str, version_byte: u8) -> bool {
     match script {
-        Script::P2pkh { hash160 } => {
+        Script::P2pkh { hash160 } | Script::P2pkhHybrid { hash160, .. } => {
             sixcoin_crypto::address_to_hash160(address, version_byte)
                 .map(|h| hex::encode(h) == *hash160)
                 .unwrap_or(false)
@@ -537,8 +654,8 @@ mod tests {
         let mut w = Wallet::open(&path, None).unwrap();
         let from = w.new_address("from", 0x1E, false).unwrap();
 
-        let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
-        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
+        let utxos = vec![SpendableUtxo::new("a".repeat(64), 0, 1000, from.clone())];
+        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet", None).unwrap();
         assert_eq!(request.change_amount, 590);
 
         let tx = approve_and_sign(&request, &w, 0x1E, false).unwrap();
@@ -555,8 +672,8 @@ mod tests {
         let from = w.new_address("from", 0x1E, true).unwrap();
         assert!(w.pq_keypair_for(&from).unwrap().is_some(), "a --pq address should have a stored ML-DSA-44 key");
 
-        let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
-        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
+        let utxos = vec![SpendableUtxo::new("a".repeat(64), 0, 1000, from.clone())];
+        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet", None).unwrap();
         let tx = approve_and_sign(&request, &w, 0x1E, true).unwrap();
         assert!(tx.inputs[0].witness.get_str("pq_sig").is_some(), "hybrid signing should attach a pq_sig witness field");
 
@@ -567,17 +684,18 @@ mod tests {
     }
 
     #[test]
-    fn hybrid_sign_requested_but_no_pq_key_falls_back_to_classical_only() {
+    fn hybrid_sign_requested_but_no_pq_key_is_rejected_before_signing() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallet.json");
         let mut w = Wallet::open(&path, None).unwrap();
         let from = w.new_address("from", 0x1E, false).unwrap(); // no --pq
 
-        let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: from.clone() }];
-        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet").unwrap();
-        // use_hybrid_pq=true requested, but this address has no PQ key --
-        // must not error, just sign classically (matches sixcoin/wallet.py).
-        let tx = approve_and_sign(&request, &w, 0x1E, true).unwrap();
-        assert!(tx.inputs[0].witness.get_str("pq_sig").is_none());
+        let utxos = vec![SpendableUtxo::new("a".repeat(64), 0, 1000, from.clone())];
+        let request = prepare_send(&utxos, "DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et", 400, 10, &from, "sixcoin-mainnet", None).unwrap();
+        // use_hybrid_pq=true requested, but this address has no PQ key -- approve_and_sign
+        // must fail fast instead of silently producing a classical-only transaction that
+        // claims hybrid protection it does not have (matches sixcoin/wallet.py).
+        let err = approve_and_sign(&request, &w, 0x1E, true).unwrap_err();
+        assert!(matches!(err, WalletError::MissingRequiredPqKey { .. }), "unexpected error: {err:?}");
     }
 }

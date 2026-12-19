@@ -69,12 +69,44 @@ enum Command {
         wallet: String,
         #[arg(long, default_value = "")]
         label: String,
-        /// Also generate a paired ML-DSA-44 (hybrid post-quantum) key for this address.
-        #[arg(long)]
-        pq: bool,
+        /// Skip attaching a post-quantum (ML-DSA) key. By default every new address gets
+        /// one, so it can always send on a network that requires hybrid signatures
+        /// (mainnet does) without a separate 'wallet-addpq' step later.
+        #[arg(long = "no-pq")]
+        no_pq: bool,
         #[arg(long = "network-profile", default_value = "local-dev")]
         network_profile: String,
         /// Name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument.
+        #[arg(long = "passphrase-env")]
+        passphrase_env: Option<String>,
+    },
+    WalletAddpq {
+        #[arg(long)]
+        wallet: String,
+        #[arg(long)]
+        address: String,
+        #[arg(long, default_value = "")]
+        label: String,
+        /// Overwrite an existing PQ key for this address. Refused by default: this would
+        /// permanently break spending any 'p2pkh_hybrid' funds already received under the
+        /// old key, which this wallet has no way to check for on its own.
+        #[arg(long)]
+        force: bool,
+        #[arg(long = "network-profile", default_value = "local-dev")]
+        network_profile: String,
+        #[arg(long = "passphrase-env")]
+        passphrase_env: Option<String>,
+    },
+    /// Print the 'sixc-hybrid:1:...' receive descriptor for an address that already has a
+    /// PQ key -- share this (not the bare address) to receive genuinely post-quantum-bound
+    /// ('p2pkh_hybrid') funds.
+    WalletHybridAddress {
+        #[arg(long)]
+        wallet: String,
+        #[arg(long)]
+        address: String,
+        #[arg(long = "network-profile", default_value = "local-dev")]
+        network_profile: String,
         #[arg(long = "passphrase-env")]
         passphrase_env: Option<String>,
     },
@@ -148,8 +180,14 @@ fn run(command: Command) -> Result<(), String> {
             cmd_node(&host, port, &rpc_host, rpc_port, &genesis, &peers, hybrid_pq, &name, chain_store, &network_profile)
         }
         Command::NodeInfo { rpc } => cmd_node_info(&rpc),
-        Command::WalletNewaddress { wallet, label, pq, network_profile, passphrase_env } => {
-            cmd_wallet_newaddress(&wallet, &label, pq, &network_profile, passphrase_env.as_deref())
+        Command::WalletNewaddress { wallet, label, no_pq, network_profile, passphrase_env } => {
+            cmd_wallet_newaddress(&wallet, &label, no_pq, &network_profile, passphrase_env.as_deref())
+        }
+        Command::WalletAddpq { wallet, address, label, force, network_profile, passphrase_env } => {
+            cmd_wallet_addpq(&wallet, &address, &label, force, &network_profile, passphrase_env.as_deref())
+        }
+        Command::WalletHybridAddress { wallet, address, network_profile, passphrase_env } => {
+            cmd_wallet_hybrid_address(&wallet, &address, &network_profile, passphrase_env.as_deref())
         }
         Command::WalletBalance { rpc, address, network_profile } => cmd_wallet_balance(&rpc, &address, &network_profile),
         Command::WalletEncrypt { wallet, passphrase_env, no_backup } => cmd_wallet_encrypt(&wallet, &passphrase_env, no_backup),
@@ -259,11 +297,11 @@ fn wallet_passphrase_for_open(passphrase_env: Option<&str>, wallet_path: &str) -
     Ok(None)
 }
 
-fn cmd_wallet_newaddress(wallet: &str, label: &str, pq: bool, network_profile: &str, passphrase_env: Option<&str>) -> Result<(), String> {
+fn cmd_wallet_newaddress(wallet: &str, label: &str, no_pq: bool, network_profile: &str, passphrase_env: Option<&str>) -> Result<(), String> {
     let params = Params::by_name(network_profile).ok_or_else(|| format!("unknown network profile {network_profile:?}"))?;
     let passphrase = wallet_passphrase_for_open(passphrase_env, wallet)?;
     let mut w = Wallet::open(wallet, passphrase).map_err(|e| e.to_string())?;
-    let addr = w.new_address(label, params.address_version_byte, pq).map_err(|e| e.to_string())?;
+    let addr = w.new_address(label, params.address_version_byte, !no_pq).map_err(|e| e.to_string())?;
     // stdout carries exactly the address -- scripts rely on that; everything else goes to stderr
     println!("{addr}");
     if !w.is_encrypted {
@@ -271,6 +309,39 @@ fn cmd_wallet_newaddress(wallet: &str, label: &str, pq: bool, network_profile: &
             "note: this wallet file is NOT encrypted (cleartext private keys). See 'wallet-encrypt' to protect it with a passphrase."
         );
     }
+    if no_pq {
+        eprintln!(
+            "note: created with --no-pq -- this address cannot send anything on a network that requires \
+             hybrid signatures (mainnet does) until you run 'wallet-addpq' for it first."
+        );
+    } else {
+        eprintln!(
+            "hybrid receive descriptor (share this to receive genuinely PQ-bound funds): {}",
+            w.hybrid_receive_descriptor(&addr).map_err(|e| e.to_string())?
+        );
+    }
+    Ok(())
+}
+
+fn cmd_wallet_addpq(wallet: &str, address: &str, label: &str, force: bool, network_profile: &str, passphrase_env: Option<&str>) -> Result<(), String> {
+    let params = Params::by_name(network_profile).ok_or_else(|| format!("unknown network profile {network_profile:?}"))?;
+    let passphrase = wallet_passphrase_for_open(passphrase_env, wallet)?;
+    let mut w = Wallet::open(wallet, passphrase).map_err(|e| e.to_string())?;
+    w.add_pq_key(address, label, force, params.address_version_byte).map_err(|e| e.to_string())?;
+    eprintln!("attached a new ML-DSA keypair to {address}");
+    eprintln!(
+        "note: this only lets the address sign hybrid transactions at all -- for genuine post-quantum \
+         binding, share this address's hybrid receive descriptor with senders instead of the plain address:"
+    );
+    println!("{}", w.hybrid_receive_descriptor(address).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+fn cmd_wallet_hybrid_address(wallet: &str, address: &str, network_profile: &str, passphrase_env: Option<&str>) -> Result<(), String> {
+    let _params = Params::by_name(network_profile).ok_or_else(|| format!("unknown network profile {network_profile:?}"))?;
+    let passphrase = wallet_passphrase_for_open(passphrase_env, wallet)?;
+    let w = Wallet::open(wallet, passphrase).map_err(|e| e.to_string())?;
+    println!("{}", w.hybrid_receive_descriptor(address).map_err(|e| e.to_string())?);
     Ok(())
 }
 
@@ -337,11 +408,23 @@ fn cmd_wallet_send(
                 index: u.get("index")?.as_i64()?,
                 value: u.get("value")?.as_u64()?,
                 address: frm.to_string(),
+                script_type: u.get("type").and_then(|v| v.as_str()).unwrap_or("p2pkh").to_string(),
             })
         })
         .collect();
 
-    let request = prepare_send(&available, to, amount, fee, frm, params.network_magic).map_err(|e| e.to_string())?;
+    // A destination may be a plain address or a "sixc-hybrid:1:..." receive
+    // descriptor (see Wallet::hybrid_receive_descriptor) -- detect which and
+    // build a genuinely PQ-bound "p2pkh_hybrid" output for the latter.
+    let (to_address, to_pq_pubkey) = if to.starts_with(sixcoin_wallet::HYBRID_DESCRIPTOR_PREFIX) {
+        let (addr, pk) = sixcoin_wallet::parse_hybrid_descriptor(to, params.address_version_byte).map_err(|e| e.to_string())?;
+        (addr, Some(pk))
+    } else {
+        (to.to_string(), None)
+    };
+
+    let request = prepare_send(&available, &to_address, amount, fee, frm, params.network_magic, to_pq_pubkey)
+        .map_err(|e| e.to_string())?;
     println!("--- Review before approving ---");
     println!("{}", request.human_summary());
     println!("--------------------------------");

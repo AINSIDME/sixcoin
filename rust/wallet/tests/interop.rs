@@ -37,8 +37,8 @@ fn opens_a_python_made_hybrid_pq_wallet_and_signs_with_its_pq_key() {
     let address = wallet.addresses(0x3F).unwrap()[0].clone(); // local-dev's address version byte
     assert!(wallet.pq_keypair_for(&address).unwrap().is_some(), "the --pq address should have a stored ML-DSA-44 key");
 
-    let utxos = vec![SpendableUtxo { txid: "a".repeat(64), index: 0, value: 1000, address: address.clone() }];
-    let request = prepare_send(&utxos, &address, 400, 10, &address, "sixcoin-local-testnet-1").unwrap();
+    let utxos = vec![SpendableUtxo::new("a".repeat(64), 0, 1000, address.clone())];
+    let request = prepare_send(&utxos, &address, 400, 10, &address, "sixcoin-local-testnet-1", None).unwrap();
     let tx = approve_and_sign(&request, &wallet, 0x3F, true).unwrap();
     assert!(tx.inputs[0].witness.get_str("pq_sig").is_some());
 

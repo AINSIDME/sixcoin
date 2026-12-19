@@ -42,7 +42,10 @@ def scan_deposits(chain: Blockchain, address: str) -> list[DepositView]:
     hash160 = crypto.address_to_hash160(address).hex()
     out = []
     for (txid, idx), entry in chain.utxo.snapshot().items():
-        if entry.script.get("type") != "p2pkh" or entry.script.get("hash160") != hash160:
+        # "p2pkh_hybrid" shares "p2pkh"'s hash160 field (same address);
+        # excluding it would make a genuinely PQ-bound deposit invisible to
+        # an integrator watching this address -- see utxo.py's matching fix.
+        if entry.script.get("type") not in ("p2pkh", "p2pkh_hybrid") or entry.script.get("hash160") != hash160:
             continue
         out.append(DepositView(
             txid=txid,

@@ -20,7 +20,15 @@ from . import crypto, params
 from .block import Block, genesis_block
 from .node import Node
 from .rpc import run_rpc_server
-from .wallet import Wallet, migrate_to_encrypted, prepare_send, approve_and_sign, SpendableUTXO
+from .wallet import (
+    Wallet,
+    WalletError,
+    migrate_to_encrypted,
+    prepare_send,
+    approve_and_sign,
+    parse_hybrid_descriptor,
+    SpendableUTXO,
+)
 
 
 def _wallet_passphrase_for_open(passphrase_env: str | None, wallet_path: str) -> str | None:
@@ -120,17 +128,28 @@ def cmd_wallet_newaddress(args: argparse.Namespace) -> None:
         print("note: created with --no-pq -- this address cannot send anything on a "
               "network that requires hybrid signatures (mainnet does) until you run "
               "'wallet-addpq' for it first.", file=sys.stderr)
+    else:
+        print(f"hybrid receive descriptor (share this to receive genuinely PQ-bound funds): "
+              f"{w.hybrid_receive_descriptor(addr)}", file=sys.stderr)
 
 
 def cmd_wallet_addpq(args: argparse.Namespace) -> None:
     params.apply_network_profile(args.network_profile)
     passphrase = _wallet_passphrase_for_open(args.passphrase_env, args.wallet)
     w = Wallet(args.wallet, passphrase=passphrase)
-    w.add_pq_key(args.address, label=args.label or "")
+    w.add_pq_key(args.address, label=args.label or "", force=args.force)
     print(f"attached a new ML-DSA keypair to {args.address}", file=sys.stderr)
     print("note: this only lets the address sign hybrid transactions at all -- for genuine "
-          "post-quantum binding, send funds to a p2pkh_hybrid address instead of a plain one.",
-          file=sys.stderr)
+          "post-quantum binding, share this address's hybrid receive descriptor with senders "
+          "instead of the plain address:", file=sys.stderr)
+    print(w.hybrid_receive_descriptor(args.address), file=sys.stderr)
+
+
+def cmd_wallet_hybrid_address(args: argparse.Namespace) -> None:
+    params.apply_network_profile(args.network_profile)
+    passphrase = _wallet_passphrase_for_open(args.passphrase_env, args.wallet)
+    w = Wallet(args.wallet, passphrase=passphrase)
+    print(w.hybrid_receive_descriptor(args.address))
 
 
 def cmd_wallet_balance(args: argparse.Namespace) -> None:
@@ -157,9 +176,23 @@ def cmd_wallet_send(args: argparse.Namespace) -> None:
     w = Wallet(args.wallet, passphrase=passphrase)
     from_hash160 = crypto.address_to_hash160(args.frm).hex()
     utxo_data = _rpc_get(args.rpc, f"/utxos?hash160={from_hash160}")["utxos"]
-    available = [SpendableUTXO(u["txid"], u["index"], u["value"], args.frm) for u in utxo_data]
+    available = [
+        SpendableUTXO(u["txid"], u["index"], u["value"], args.frm, script_type=u.get("type", "p2pkh"))
+        for u in utxo_data
+    ]
 
-    request = prepare_send(available, args.to, args.amount, args.fee, change_address=args.frm)
+    # A destination may be a plain address or a "sixc-hybrid:1:..." receive
+    # descriptor (see Wallet.hybrid_receive_descriptor) -- detect which and
+    # build a genuinely PQ-bound "p2pkh_hybrid" output for the latter.
+    to_address, to_pq_pubkey = args.to, None
+    if args.to.startswith("sixc-hybrid:"):
+        try:
+            to_address, to_pq_pubkey = parse_hybrid_descriptor(args.to)
+        except WalletError as exc:
+            raise SystemExit(f"error: {exc}")
+
+    request = prepare_send(available, to_address, args.amount, args.fee, change_address=args.frm,
+                            to_pq_pubkey=to_pq_pubkey)
     print("--- Review before approving ---")
     print(request.human_summary())
     print("--------------------------------")
@@ -169,7 +202,10 @@ def cmd_wallet_send(args: argparse.Namespace) -> None:
             print("aborted")
             return
 
-    tx = approve_and_sign(request, w, use_hybrid_pq=args.hybrid_pq)
+    try:
+        tx = approve_and_sign(request, w, use_hybrid_pq=args.hybrid_pq)
+    except WalletError as exc:
+        raise SystemExit(f"error: {exc}")
     result = _rpc_post(args.rpc, "/submit_tx", {"tx": tx.to_dict()})
     print(f"broadcast txid {result.get('txid')} fee {result.get('fee')}")
 
@@ -230,10 +266,25 @@ def build_parser() -> argparse.ArgumentParser:
     wp.add_argument("--wallet", required=True)
     wp.add_argument("--address", required=True)
     wp.add_argument("--label", default="")
+    wp.add_argument("--force", action="store_true",
+                     help="overwrite an existing PQ key for this address. Refused by default: this would "
+                          "permanently break spending any 'p2pkh_hybrid' funds already received under the "
+                          "old key, which this wallet has no way to check for on its own.")
     wp.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
     wp.add_argument("--passphrase-env", default=None,
                      help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
     wp.set_defaults(func=cmd_wallet_addpq)
+
+    wh = sub.add_parser("wallet-hybrid-address",
+                         help="print the 'sixc-hybrid:1:...' receive descriptor for an address that already "
+                              "has a PQ key -- share this (not the bare address) to receive genuinely "
+                              "post-quantum-bound ('p2pkh_hybrid') funds")
+    wh.add_argument("--wallet", required=True)
+    wh.add_argument("--address", required=True)
+    wh.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
+    wh.add_argument("--passphrase-env", default=None,
+                     help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
+    wh.set_defaults(func=cmd_wallet_hybrid_address)
 
     wb = sub.add_parser("wallet-balance")
     wb.add_argument("--rpc", required=True)
@@ -252,7 +303,10 @@ def build_parser() -> argparse.ArgumentParser:
     ws.add_argument("--wallet", required=True)
     ws.add_argument("--rpc", required=True)
     ws.add_argument("--frm", required=True)
-    ws.add_argument("--to", required=True)
+    ws.add_argument("--to", required=True,
+                     help="a plain address, or a 'sixc-hybrid:1:<address>:<pq_pubkey_hex>' receive "
+                          "descriptor (from 'wallet-hybrid-address') to send a genuinely PQ-bound "
+                          "'p2pkh_hybrid' output instead of a plain one")
     ws.add_argument("--amount", type=int, required=True)
     ws.add_argument("--fee", type=int, default=0)
     ws.add_argument("--yes", action="store_true")

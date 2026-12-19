@@ -357,10 +357,18 @@ def test_finding5_web_wallet_address_cannot_send_against_a_hybrid_enforcing_node
     transaction with no pq_sig/pq_pubkey at all (pq_keypair_for returns None
     for an address with no pq_keys entry), and verify_transaction with
     require_hybrid_pq=True unconditionally rejects that, regardless of the
-    sender's own --hybrid-pq flag -- documented below as the first send
-    attempt, which still fails even after calling add_pq_key once, because a
-    SECOND send is required with that key actually attached.
+    sender's own --hybrid-pq flag.
+
+    Later hardening (added while wiring up genuine p2pkh_hybrid sends):
+    approve_and_sign itself now refuses to build such a transaction at all
+    when a PQ signature is required but the wallet has no PQ key for that
+    input's address, instead of silently producing one doomed to be
+    rejected on broadcast -- so the first assertion below is now a
+    WalletError raised before signing, not a TxValidationError from
+    verify_transaction. The underlying gap (and its fix via add_pq_key) is
+    unchanged; only how early it's caught improved.
     """
+    from sixcoin.wallet import WalletError
     from sixcoin.transaction import TxValidationError, verify_transaction
 
     chain, miner_kp = fresh_chain(difficulty_bits=TEST_DIFFICULTY_BITS, require_hybrid_pq=False)
@@ -401,13 +409,14 @@ def test_finding5_web_wallet_address_cannot_send_against_a_hybrid_enforcing_node
                              change_address=web_kp.address)
 
     # Before the fix: no pq_keys entry exists, so nothing can be signed with.
-    unsigned_tx = approve_and_sign(send_req, w, use_hybrid_pq=True)
+    # approve_and_sign now catches this itself (see docstring) rather than
+    # letting an unsigned-for-PQ transaction reach the network.
     try:
-        verify_transaction(unsigned_tx, _lookup, require_hybrid_pq=True)
+        approve_and_sign(send_req, w, use_hybrid_pq=True)
         rejected_before_fix = False
-    except TxValidationError:
+    except WalletError:
         rejected_before_fix = True
-    assert rejected_before_fix, "a web-wallet address with no PQ key must be rejected by a hybrid-enforcing node"
+    assert rejected_before_fix, "a web-wallet address with no PQ key must be refused before signing"
 
     # After calling add_pq_key: the exact same request, re-signed, succeeds.
     w.add_pq_key(web_kp.address, label="retrofit")

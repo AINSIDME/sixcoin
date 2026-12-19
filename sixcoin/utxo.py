@@ -49,10 +49,17 @@ class UTXOSet:
     def restore(self, snapshot: dict[tuple[str, int], UTXOEntry]) -> None:
         self._entries = dict(snapshot)
 
+    # "p2pkh_hybrid" shares "p2pkh"'s hash160 field (see transaction.py's
+    # _p2pkh_hybrid_script), so it belongs to the same address for balance
+    # purposes. Without this, funds sent to a genuinely PQ-bound address
+    # would confirm on-chain but be invisible here and in spendable_utxos_for
+    # (rpc.py) -- found while wiring up real p2pkh_hybrid sends/receives.
+    _ADDRESS_SCRIPT_TYPES = frozenset({"p2pkh", "p2pkh_hybrid"})
+
     def balance_of_address(self, address_hash160_hex: str) -> int:
         total = 0
         for entry in self._entries.values():
-            if entry.script.get("type") == "p2pkh" and entry.script.get("hash160") == address_hash160_hex:
+            if entry.script.get("type") in self._ADDRESS_SCRIPT_TYPES and entry.script.get("hash160") == address_hash160_hex:
                 total += entry.value
         return total
 

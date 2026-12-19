@@ -58,11 +58,17 @@ impl UtxoSet {
         self.entries = snapshot;
     }
 
+    // "P2pkhHybrid" shares "P2pkh"'s hash160 field (see tx.rs's
+    // Script::P2pkhHybrid and _p2pkh_hybrid_script's Python counterpart), so
+    // it belongs to the same address for balance purposes. Without this,
+    // funds sent to a genuinely PQ-bound address would confirm on-chain but
+    // be invisible here -- see sixcoin/utxo.py's matching Python fix.
     pub fn balance_of_hash160(&self, hash160_hex: &str) -> u64 {
         self.entries
             .values()
             .filter_map(|e| match &e.script {
                 Script::P2pkh { hash160 } if hash160 == hash160_hex => Some(e.value),
+                Script::P2pkhHybrid { hash160, .. } if hash160 == hash160_hex => Some(e.value),
                 _ => None,
             })
             .sum()
