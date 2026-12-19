@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Crear wallet</title><meta name="application-name" content="SixC Coin"><meta property="og:site_name" content="SixC Coin"><meta name="description" content="Generá o recuperá una wallet de SixC Coin en el navegador. La clave nunca sale de esta página."><link rel="canonical" href="https://sixc.org/wallet.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Crear wallet"><meta property="og:description" content="Generá o recuperá una wallet de SixC Coin en el navegador. La clave nunca sale de esta página."><meta property="og:url" content="https://sixc.org/wallet.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Crear wallet"><meta name="twitter:description" content="Generá o recuperá una wallet de SixC Coin en el navegador. La clave nunca sale de esta página."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Crear wallet</title><meta name="application-name" content="SixC Coin"><meta property="og:site_name" content="SixC Coin"><meta name="description" content="Generá o recuperá una wallet de SixC Coin en el navegador. La clave nunca sale de esta página."><link rel="canonical" href="https://sixc.org/wallet.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Crear wallet"><meta property="og:description" content="Generá o recuperá una wallet de SixC Coin en el navegador. La clave nunca sale de esta página."><meta property="og:url" content="https://sixc.org/wallet.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Crear wallet"><meta name="twitter:description" content="Generá o recuperá una wallet de SixC Coin en el navegador. La clave nunca sale de esta página."><style>
 
 :root{color-scheme:dark;--bg:#080f1c;--surface:#101e30;--inset:#0b1626;--line:#293c54;--fg:#f3f7ff;--muted:#b3c4d9;--mint:#6de5d5;--accent:#9dbdff;--green:#9ae9d3;--danger:#ffc0a9;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -224,6 +224,16 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 
   <div id="step-password" class="wallet-form" hidden>
     <h3 id="password-step-title">Elegí una contraseña para cifrar tu wallet</h3>
+    <div id="pq-create-fields" class="fields" hidden>
+      <label for="wallet-name">Nombre de la wallet (opcional)</label>
+      <input id="wallet-name" type="text" maxlength="60" placeholder="Mi wallet SIXC" autocomplete="off">
+      <label id="pq-config-label">Protección post-cuántica</label>
+      <div class="actions" role="group" aria-labelledby="pq-config-label">
+        <button type="button" id="pq-mode-hybrid" aria-pressed="true">Híbrida (clásica + post-cuántica) · recomendada</button>
+        <button type="button" id="pq-mode-classic" aria-pressed="false">Solo clásica</button>
+      </div>
+      <div id="pq-risk-notice" class="notice" hidden><p><strong>Advertencia:</strong> sin protección post-cuántica, esta dirección depende únicamente de criptografía clásica (secp256k1). Además, la red principal de SixC Coin ya exige una firma post-cuántica válida para poder <strong>enviar</strong> desde cualquier dirección: con esta opción vas a poder recibir y minar, pero no vas a poder enviar hasta que agregues una clave post-cuántica más adelante. Agregarla después no vincula retroactivamente esta dirección específica: para esa vinculación real hace falta generar una wallet híbrida nueva desde el principio.</p></div>
+    </div>
     <div class="fields">
       <div class="actions">
         <button type="button" id="mode-generate" aria-pressed="true">Generar contraseña segura</button>
@@ -251,9 +261,62 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
   </div>
 
   <div id="wallet-output" class="wallet-form" hidden>
-    <label for="address">Dirección pública</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
-    <div class="notice"><p>Esta dirección ya puede <strong>recibir</strong> fondos y minar. Para <strong>enviar</strong> en la red principal todavía hace falta un paso extra fuera de esta página: la red exige una firma adicional post-cuántica que este navegador aún no genera. Guardá el archivo de abajo y, cuando necesites enviar, agregale esa firma con la herramienta de línea de comandos (<code>wallet-addpq</code>, ver <a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/WALLET_MIGRATION_GUIDE.md" target="_blank" rel="noopener">docs/WALLET_MIGRATION_GUIDE.md</a>). Esto no afecta nada de lo que ya recibiste.</p></div>
+    <h3 id="wallet-name-display" hidden></h3>
+    <label for="address">Dirección pública (clásica)</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
+
+    <div id="hybrid-descriptor-box" hidden>
+      <label for="hybrid-descriptor">Descriptor híbrido post-cuántico (para recibir con vínculo real)</label>
+      <div class="copyline"><input id="hybrid-descriptor" readonly spellcheck="false"><button type="button" data-copy="hybrid-descriptor" data-status="wallet-copy-status">Copiar</button></div>
+      <p class="status">Compartí este descriptor en vez de la dirección simple para que quien te envíe pueda crear un fondo realmente vinculado a tu clave post-cuántica (script <code>p2pkh_hybrid</code>). Funciona solo si quien envía usa una wallet que lo soporte; si no, igual pueden enviarte a la dirección simple de arriba.</p>
+    </div>
+
+    <div id="pq-migration-box" class="notice" hidden>
+      <p>Esta wallet no tiene una clave post-cuántica propia. Podés seguir recibiendo y minando normalmente con la dirección clásica de arriba, pero <strong>no vas a poder enviar</strong> desde esta dirección: la red principal ya exige una firma post-cuántica válida para cualquier envío. Agregar una clave ahora <strong>no cambia tu dirección</strong> ni afecta los fondos que ya tenés; para una vinculación post-cuántica real de una dirección específica hace falta generar una wallet híbrida nueva desde el principio, no solo adjuntar una clave a esta.</p>
+      <div class="actions"><button type="button" id="add-pq-key">Agregar clave post-cuántica (recomendado)</button></div>
+    </div>
+
+    <div class="notice"><p>Esta dirección ya puede <strong>recibir</strong> fondos y minar.</p></div>
     <p id="backup-verified" class="status" role="status"></p>
+
+    <div class="panel" id="balance-box">
+      <h3>Saldo</h3>
+      <p id="balance-status" class="status" role="status">Consultando…</p>
+      <div class="numbers">
+        <div class="metric"><b id="balance-total">—</b><span>Saldo total</span></div>
+        <div class="metric"><b id="balance-spendable">—</b><span>Disponible para enviar</span></div>
+      </div>
+      <p id="protection-verify-status" class="status" role="status"></p>
+      <button type="button" id="refresh-balance">Actualizar saldo</button>
+    </div>
+
+    <div class="panel wallet-form" id="send-box" hidden>
+      <h3>Enviar SIXC</h3>
+      <div class="fields">
+        <label for="send-to">Dirección o descriptor híbrido de destino</label>
+        <input id="send-to" type="text" autocomplete="off" spellcheck="false" placeholder="D… o sixc-hybrid:1:…">
+        <label for="send-amount">Importe (SIXC)</label>
+        <input id="send-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00000000">
+        <label for="send-fee">Comisión (SIXC)</label>
+        <input id="send-fee" type="text" inputmode="decimal" value="0.0000001" autocomplete="off">
+        <p id="send-preview" class="status" role="status"></p>
+      </div>
+      <div class="actions">
+        <button class="primary" type="button" id="send-review" disabled>Revisar envío</button>
+      </div>
+      <div id="send-confirm-box" class="notice" hidden>
+        <p id="send-confirm-text"></p>
+        <div class="actions">
+          <button class="primary" type="button" id="send-confirm">Confirmar y enviar</button>
+          <button type="button" id="send-cancel">Cancelar</button>
+        </div>
+      </div>
+      <p id="send-status" class="status" role="status"></p>
+      <div id="send-result-box" hidden>
+        <p id="send-result-status" class="status" role="status"></p>
+        <a id="send-result-link" class="button" target="_blank" rel="noopener" hidden>Ver en el explorador →</a>
+      </div>
+    </div>
+
     <div class="actions">
       <button class="primary" type="button" id="download-wallet">Descargar wallet cifrada (.json)</button>
       <button type="button" id="change-password">Cambiar contraseña</button>
@@ -266,7 +329,7 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
     <button type="button" id="clear">Limpiar esta pantalla</button><p id="wallet-copy-status" class="status" role="status"></p>
   </div>
 </article>
-</main><footer class="wrap foot"><a class="footer-brand notranslate" href="index.html" translate="no"><strong>SixC Coin</strong><span>SIXC</span></a><p>Esta página no se comunica con ningún servidor. La clave y el respaldo se quedan en tu navegador.</p><div class="links"><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></footer>
+</main><footer class="wrap foot"><a class="footer-brand notranslate" href="index.html" translate="no"><strong>SixC Coin</strong><span>SIXC</span></a><p>Esta página genera y firma todo localmente: la clave privada y la contraseña nunca salen de tu navegador. Solo para consultar tu saldo y transmitir una transacción ya firmada, se conecta al nodo semilla público de la red.</p><div class="links"><a href="index.html#seguridad">Seguridad</a><a href="actualizaciones.html">Actualizaciones</a></div></footer>
 <script>const byId = (id) => document.getElementById(id);
 function say(id, message, error = false) {
   const result = byId(id);
@@ -315,14 +378,48 @@ const ENVELOPE_FORMAT = 'sixc-wallet-web';
 const ENVELOPE_VERSION = 1;
 const AAD = new TextEncoder().encode('sixc-wallet-web-v1');
 
+// Post-quantum (ML-DSA-44 / FIPS 204) support, added so a "hybrid"
+// address here means the same real thing it means in sixcoin/wallet.py
+// and rust/wallet: a genuinely generated, locally-held ML-DSA keypair
+// that can sign a transaction input, and (via hybridDescriptorFor) be
+// bound into a brand-new "p2pkh_hybrid" output's commitment -- not a
+// cosmetic flag. Vendored from @noble/post-quantum 0.4.1, same provenance
+// and pin-matching discipline as the existing noble-secp256k1/noble-hashes
+// files (see docs/vendor/ and the project's dependency-pinning docs).
+const ADDRESS_VERSION_BYTE = 0x1e; // mainnet, matches sixcoin/params.py's "mainnet" profile
+const NETWORK_MAGIC = 'sixcoin-mainnet'; // matches sixcoin/params.py's "mainnet" profile's network_magic
+const PUBLIC_API = 'https://35-253-143-175.sslip.io'; // same public, read-mostly API docs/explorer.html already uses
+const HYBRID_DESCRIPTOR_PREFIX = 'sixc-hybrid:1:'; // see sixcoin/wallet.py's parse_hybrid_descriptor
+const COIN = 100000000n;
+const DEFAULT_FEE_TEXT = '0.0000001';
+const PQ_PUBKEY_HEX_LEN = 1312 * 2;
+const PQ_SECKEY_HEX_LEN = 2560 * 2;
+
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const expected = 'DGEX9JsfNuCCA3ovxAmUSM1GCea1BpY4Et';
 let libs;
 let currentSecret = null; // Uint8Array | null -- wiped on lock/clear
+let currentPqKeypair = null; // {publicKey, secretKey} Uint8Array | null -- wiped on lock/clear
 let currentAddress = '';
 let currentWalletId = '';
-let passwordStepMode = null; // 'create' | 'change'
+let currentWalletName = '';
+let currentPqMode = 'hybrid'; // 'hybrid' | 'classic' -- only meaningful during passwordStepMode === 'create'
+let passwordStepMode = null; // 'create' | 'change' | 'attach-pq'
 let lockTimer = null;
+let lastUtxos = []; // from the public API's /api/status?address=...; refreshed by refreshBalance(), adjusted for pendingSends/pendingChangeUtxos below
+let pendingSend = null; // reviewed-but-not-yet-confirmed send plan, or null
+let confirmPollTimer = null;
+// The public API's /api/status (via spendable_utxos_for) only ever reflects
+// confirmed on-chain state, never the mempool -- so right after broadcasting
+// a send, a refreshBalance() call would still show its now-spent inputs as
+// spendable and wouldn't show its change output at all, letting a second
+// send before the first confirms try to reuse the same inputs (the node
+// correctly rejects that as a double-spend, but the wallet should not let
+// the user walk into it). These track that locally until each send's own
+// change output is actually visible from the server, at which point it's
+// confirmed and this bookkeeping for it is dropped.
+let pendingSends = []; // [{txid, inputs: ["prevtxid:index", ...]}]
+let pendingChangeUtxos = []; // [{txid, index, value, type}]
 
 function base58(bytes) {
   let number = 0n;
@@ -331,6 +428,19 @@ function base58(bytes) {
   for (; number > 0n; number /= 58n) text = alphabet[Number(number % 58n)] + text;
   for (const byte of bytes) { if (byte !== 0) break; text = '1' + text; }
   return text;
+}
+function fromBase58(text) {
+  let number = 0n;
+  for (const ch of text) {
+    const i = alphabet.indexOf(ch);
+    if (i < 0) throw new Error('Carácter inválido en una dirección base58.');
+    number = number * 58n + BigInt(i);
+  }
+  const out = [];
+  while (number > 0n) { out.unshift(Number(number % 256n)); number /= 256n; }
+  let leadingOnes = 0;
+  for (const ch of text) { if (ch === '1') leadingOnes++; else break; }
+  return new Uint8Array([...new Array(leadingOnes).fill(0), ...out]);
 }
 function makeAddress(key, version) {
   const {secp256k1, sha256, ripemd160} = libs;
@@ -343,11 +453,28 @@ function makeAddress(key, version) {
   checked.set(sha256(sha256(payload)).subarray(0, 4), 21);
   return base58(checked);
 }
+// Mirrors sixcoin/crypto.py's address_to_hash160: decodes, checks the
+// sha256d checksum and the mainnet version byte, returns the 20-byte
+// hash160, or null for anything malformed -- never throws, so callers
+// can use it directly as a validity check.
+function decodeAddress(address) {
+  const {sha256} = libs;
+  let raw;
+  try { raw = fromBase58(String(address)); } catch { return null; }
+  if (raw.length < 5) return null;
+  const payload = raw.subarray(0, raw.length - 4);
+  const checksum = raw.subarray(raw.length - 4);
+  const calc = sha256(sha256(payload)).subarray(0, 4);
+  for (let i = 0; i < 4; i++) if (checksum[i] !== calc[i]) return null;
+  if (payload[0] !== ADDRESS_VERSION_BYTE) return null;
+  return payload.subarray(1);
+}
 function hex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 function fromHex(s) {
-  return Uint8Array.from(s.match(/../g), (pair) => parseInt(pair, 16));
+  if (typeof s !== 'string' || s.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(s)) throw new Error('Valor hexadecimal inválido.');
+  return Uint8Array.from(s.match(/../g) || [], (pair) => parseInt(pair, 16));
 }
 function randomHex(nBytes) {
   const b = new Uint8Array(nBytes);
@@ -361,6 +488,101 @@ function downloadBlob(filename, text, mime) {
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
+}
+
+// ---- hybrid receive descriptor: "sixc-hybrid:1:<address>:<pq_pubkey_hex>" ----
+// Client-side-only convenience encoding (never touches consensus/serialization,
+// see sixcoin/wallet.py's own module-level doc on this) so an address owner can
+// share it instead of the bare address, letting a sender's wallet build a real
+// "p2pkh_hybrid" output bound to that exact PQ key.
+function hybridDescriptorFor(address, pqPublicKey) {
+  return HYBRID_DESCRIPTOR_PREFIX + address + ':' + hex(pqPublicKey);
+}
+function parseHybridDescriptor(text) {
+  text = String(text || '').trim();
+  if (!text.startsWith(HYBRID_DESCRIPTOR_PREFIX)) return null;
+  const rest = text.slice(HYBRID_DESCRIPTOR_PREFIX.length);
+  const sep = rest.indexOf(':');
+  if (sep < 0) return null;
+  const address = rest.slice(0, sep);
+  const pqPubHex = rest.slice(sep + 1).toLowerCase();
+  if (!/^[0-9a-f]+$/.test(pqPubHex) || pqPubHex.length !== PQ_PUBKEY_HEX_LEN) return null;
+  if (!decodeAddress(address)) return null;
+  return {address, pqPubHex};
+}
+
+// ---- canonical JSON: byte-exact port of sixcoin/serialize.py's
+// canonical_bytes (json.dumps(obj, sort_keys=True, separators=(",",":"))).
+// A transaction's sighash is computed over exactly this encoding in both
+// the Python and Rust nodes, so a signature made here must be signed over
+// the identical bytes or the node will compute a different digest and
+// reject it as an invalid signature. Keys are sorted explicitly (not
+// relying on JS object key enumeration order, which -- per spec --
+// reorders any key that looks like an array index ahead of insertion
+// order regardless of how it was inserted) so this always matches
+// Python's sort_keys=True however the object was built.
+function canonicalJson(value) {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('No se puede serializar un número no finito.');
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJson(value[k])).join(',') + '}';
+  }
+  throw new Error('No se puede serializar este valor.');
+}
+function canonicalBytes(obj) { return new TextEncoder().encode(canonicalJson(obj)); }
+function sha256d(bytes) { const {sha256} = libs; return sha256(sha256(bytes)); }
+
+// ---- amount parsing: BigInt throughout, so a send amount is never
+// rounded through an IEEE-754 double at any point before it becomes the
+// plain JSON integer the node expects (converted to Number only at the
+// very end, with an explicit Number.isSafeInteger guard -- see
+// buildAndSignTransaction). ----
+function parseAmountToUnits(text) {
+  text = String(text || '').trim();
+  if (!/^\d+(\.\d{1,8})?$/.test(text)) throw new Error('Importe inválido. Usá un número con hasta 8 decimales.');
+  const [intPart, fracPart = ''] = text.split('.');
+  const frac = (fracPart + '00000000').slice(0, 8);
+  return BigInt(intPart) * COIN + BigInt(frac);
+}
+function formatUnits(units) {
+  units = BigInt(units);
+  const neg = units < 0n;
+  if (neg) units = -units;
+  const intPart = units / COIN;
+  const frac = (units % COIN).toString().padStart(8, '0').replace(/0+$/, '');
+  return (neg ? '-' : '') + intPart.toString() + (frac ? '.' + frac : '');
+}
+function unitsNumberToText(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+  return formatUnits(BigInt(Math.round(n))) + ' SIXC';
+}
+
+// ---- public API: read-mostly node status/balance/tx lookup, plus the
+// one write call (submitTx), all over the same public, internet-facing
+// API docs/explorer.html already talks to -- see scripts/public_api.py.
+// This never sees a private key or password: only an address (public
+// data) and, for submitTx, an already-fully-signed transaction. ----
+async function publicApi(path, options) {
+  let response;
+  try { response = await fetch(PUBLIC_API + '/api/' + path, Object.assign({cache: 'no-store'}, options)); }
+  catch { throw new Error('No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.'); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const e = new Error(data.error || 'El nodo semilla no respondió correctamente.'); e.status = response.status; throw e; }
+  return data;
+}
+function submitTx(txDict) {
+  return publicApi('submit_tx', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({tx: txDict}),
+  });
 }
 
 // ---- password generation / strength ----
@@ -424,34 +646,56 @@ async function decryptWalletPayload(envelope, password) {
 }
 
 // ---- wallet display / lifecycle ----
-function showWallet(bytes) {
-  const next = makeAddress(bytes, 0x1e);
+function buildCliPayload(bytes, pqKeypair) {
+  const address = makeAddress(bytes, ADDRESS_VERSION_BYTE);
+  const pq_keys = {};
+  if (pqKeypair) pq_keys[address] = {label: 'web-generada', pub_hex: hex(pqKeypair.publicKey), sec_hex: hex(pqKeypair.secretKey)};
+  return {keys: [{label: 'web-generada', secret_hex: hex(bytes)}], pq_keys};
+}
+function showWallet(bytes, pqKeypair, name) {
+  const next = makeAddress(bytes, ADDRESS_VERSION_BYTE);
   currentAddress = next;
+  currentPqKeypair = pqKeypair || null;
+  currentWalletName = name || '';
   byId('address').value = next;
   byId('secret').value = hex(bytes);
-  byId('wallet-json').value = JSON.stringify({keys: [{label: 'web-generada', secret_hex: hex(bytes)}], pq_keys: {}}, null, 2);
+  byId('wallet-json').value = JSON.stringify(buildCliPayload(bytes, currentPqKeypair), null, 2);
   byId('go-mine').href = 'mine.html#address=' + encodeURIComponent(next);
   byId('backup-details').open = false;
   byId('step-start').hidden = true;
   byId('step-password').hidden = true;
   byId('wallet-output').hidden = false;
+  const nameEl = byId('wallet-name-display');
+  nameEl.hidden = !currentWalletName;
+  nameEl.textContent = currentWalletName;
+  if (currentPqKeypair) {
+    byId('hybrid-descriptor-box').hidden = false;
+    byId('hybrid-descriptor').value = hybridDescriptorFor(next, currentPqKeypair.publicKey);
+    byId('pq-migration-box').hidden = true;
+  } else {
+    byId('hybrid-descriptor-box').hidden = true;
+    byId('pq-migration-box').hidden = false;
+  }
+  updateSendAvailability();
   resetLockTimer();
+  refreshBalance();
 }
-async function finalizeWallet(bytes, password) {
-  currentWalletId = randomHex(8);
-  const address = makeAddress(bytes, 0x1e);
-  const payload = {keys: [{label: 'web-generada', secret_hex: hex(bytes)}], pq_keys: {}};
+async function finalizeWallet(bytes, password, pqKeypair, name) {
+  currentWalletId = currentWalletId || randomHex(8);
+  const address = makeAddress(bytes, ADDRESS_VERSION_BYTE);
+  const payload = buildCliPayload(bytes, pqKeypair);
   const envelope = await encryptWalletPayload(payload, password, {walletId: currentWalletId, address, networkId: 'mainnet'});
   let verified = false;
   try {
     const roundtrip = await decryptWalletPayload(envelope, password);
-    verified = roundtrip.keys[0].secret_hex === hex(bytes);
+    verified = roundtrip.keys[0].secret_hex === hex(bytes)
+      && JSON.stringify(roundtrip.pq_keys || {}) === JSON.stringify(payload.pq_keys);
   } catch { verified = false; }
   currentSecret = bytes;
   currentEnvelope = envelope;
-  showWallet(bytes);
+  showWallet(bytes, pqKeypair, name);
   say('backup-verified', verified
-    ? 'Respaldo verificado: el archivo cifrado se descifra correctamente con tu contraseña.'
+    ? 'Respaldo verificado: el archivo cifrado se descifra correctamente con tu contraseña, incluida la clave post-cuántica si la agregaste.'
     : 'No se pudo verificar el respaldo cifrado. No confíes en este archivo; recargá la página y generá la wallet de nuevo.', !verified);
   say('crypto-status', 'Wallet lista. Descargá el archivo cifrado y guardá la contraseña por separado.');
 }
@@ -463,23 +707,107 @@ function resetLockTimer() {
 }
 function lockWallet() {
   if (currentSecret) currentSecret.fill(0);
+  if (currentPqKeypair) { currentPqKeypair.secretKey.fill(0); currentPqKeypair.publicKey.fill(0); }
   currentSecret = null;
+  currentPqKeypair = null;
   currentEnvelope = null;
-  currentAddress = ''; currentWalletId = '';
-  for (const id of ['existing', 'address', 'secret', 'wallet-json', 'import-password', 'custom-password', 'custom-password-confirm']) { const el = byId(id); if (el) el.value = ''; }
+  currentAddress = ''; currentWalletId = ''; currentWalletName = '';
+  lastUtxos = []; pendingSend = null; pendingSends = []; pendingChangeUtxos = [];
+  if (confirmPollTimer) { clearInterval(confirmPollTimer); confirmPollTimer = null; }
+  for (const id of ['existing', 'address', 'secret', 'wallet-json', 'import-password', 'custom-password', 'custom-password-confirm', 'wallet-name', 'hybrid-descriptor', 'send-to', 'send-amount']) { const el = byId(id); if (el) el.value = ''; }
   byId('backup-details').open = false;
   byId('wallet-output').hidden = true;
   byId('step-password').hidden = true;
   byId('step-start').hidden = false;
+  byId('send-confirm-box').hidden = true;
+  byId('send-result-box').hidden = true;
   say('crypto-status', 'Sesión bloqueada por seguridad (inactividad o pestaña oculta). Generá o importá la wallet de nuevo.', true);
 }
+
+// ---- balance / real on-chain protection check ----
+async function refreshBalance() {
+  if (!currentAddress) return;
+  say('balance-status', 'Consultando…');
+  try {
+    const data = await publicApi('status?address=' + encodeURIComponent(currentAddress));
+    byId('balance-total').textContent = unitsNumberToText(data.balance);
+    const serverUtxos = Array.isArray(data.utxos) ? data.utxos : [];
+    // A pending send's change output becoming visible from the server means
+    // that send is now confirmed on-chain -- drop its bookkeeping so its
+    // (now real, server-reported) UTXO isn't double-counted below.
+    for (const change of pendingChangeUtxos.filter((u) => serverUtxos.some((s) => s.txid === u.txid && s.index === u.index))) {
+      pendingChangeUtxos = pendingChangeUtxos.filter((u) => u !== change);
+      pendingSends = pendingSends.filter((p) => p.txid !== change.txid);
+    }
+    const spentKeys = new Set(pendingSends.flatMap((p) => p.inputs));
+    lastUtxos = serverUtxos.filter((u) => !spentKeys.has(u.txid + ':' + u.index)).concat(pendingChangeUtxos);
+    byId('balance-spendable').textContent = unitsNumberToText(Number(lastUtxos.reduce((acc, u) => acc + BigInt(u.value), 0n)));
+    say('balance-status', '');
+    const hybridCount = lastUtxos.filter((u) => u.type === 'p2pkh_hybrid').length;
+    const plainCount = lastUtxos.length - hybridCount;
+    if (lastUtxos.length === 0) {
+      say('protection-verify-status', 'Todavía no hay fondos en esta dirección para verificar.');
+    } else if (hybridCount > 0 && plainCount === 0) {
+      say('protection-verify-status', 'Verificado en la red: los ' + hybridCount + ' fondo(s) disponibles tienen vínculo post-cuántico real (p2pkh_hybrid).');
+    } else if (hybridCount > 0) {
+      say('protection-verify-status', 'Verificado en la red: ' + hybridCount + ' fondo(s) con vínculo post-cuántico real y ' + plainCount + ' sin vincular (p2pkh clásico, recibidos antes de usar el descriptor híbrido o enviados por una wallet sin soporte híbrido).');
+    } else {
+      say('protection-verify-status', 'Verificado en la red: los ' + plainCount + ' fondo(s) disponibles son p2pkh clásico, sin vínculo post-cuántico real, aunque esta wallet tenga una clave post-cuántica adjunta. Para recibir con vínculo real, compartí el descriptor híbrido de arriba.', true);
+    }
+  } catch (e) {
+    say('balance-status', e.message, true);
+  }
+  updateSendAvailability();
+}
+byId('refresh-balance').addEventListener('click', refreshBalance);
+
+function updateSendAvailability() {
+  byId('send-box').hidden = !currentAddress;
+  if (!currentAddress) return;
+  const canSend = !!currentPqKeypair; // the live mainnet already requires a valid hybrid ML-DSA signature to send at all
+  byId('send-review').disabled = !canSend;
+  say('send-status', canSend ? '' : 'Esta wallet no tiene clave post-cuántica: no puede enviar en esta red hasta que agregues una (ver el aviso más arriba).', !canSend);
+}
+
+// ---- post-quantum migration: attach a PQ key to an existing address ----
+// See sixcoin/wallet.py's add_pq_key/force docs: this only restores the
+// ABILITY to attach a valid hybrid signature when spending FROM this
+// address under a node that requires one. It does not retroactively bind
+// this address to the new key the way "p2pkh_hybrid" does for a brand
+// new output -- that binding can only exist from the moment an output is
+// first created. The address and every fund already received at it are
+// completely unchanged by this.
+byId('add-pq-key').addEventListener('click', () => {
+  if (!currentSecret || !libs) return;
+  currentPqKeypair = libs.mlDsa44.keygen();
+  openPasswordStep('attach-pq');
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !byId('wallet-output').hidden) lockWallet(); });
 for (const evt of ['click', 'keydown', 'input']) document.addEventListener(evt, resetLockTimer, {passive: true});
 
 // ---- password step ----
+function setPqMode(mode) {
+  currentPqMode = mode;
+  byId('pq-mode-hybrid').setAttribute('aria-pressed', String(mode === 'hybrid'));
+  byId('pq-mode-classic').setAttribute('aria-pressed', String(mode === 'classic'));
+  byId('pq-risk-notice').hidden = mode !== 'classic';
+}
+byId('pq-mode-hybrid').addEventListener('click', () => setPqMode('hybrid'));
+byId('pq-mode-classic').addEventListener('click', () => setPqMode('classic'));
+
+const PASSWORD_STEP_TITLES = {
+  create: 'Elegí una contraseña para cifrar tu wallet',
+  change: 'Elegí una nueva contraseña',
+  'attach-pq': 'Elegí una contraseña para guardar la wallet con su nueva clave post-cuántica',
+};
 function openPasswordStep(mode) {
   passwordStepMode = mode;
-  byId('password-step-title').textContent = mode === 'change' ? 'Elegí una nueva contraseña' : 'Elegí una contraseña para cifrar tu wallet';
+  byId('password-step-title').textContent = PASSWORD_STEP_TITLES[mode] || PASSWORD_STEP_TITLES.create;
+  byId('pq-create-fields').hidden = mode !== 'create';
+  if (mode === 'create') {
+    setPqMode('hybrid');
+    byId('wallet-name').value = currentWalletName || '';
+  }
   byId('step-start').hidden = true;
   byId('wallet-output').hidden = true;
   byId('step-password').hidden = false;
@@ -519,7 +847,11 @@ byId('custom-password').addEventListener('input', updateCustomPasswordState);
 byId('custom-password-confirm').addEventListener('input', updateCustomPasswordState);
 byId('cancel-password').addEventListener('click', () => {
   byId('step-password').hidden = true;
-  byId(passwordStepMode === 'change' ? 'wallet-output' : 'step-start').hidden = false;
+  if (passwordStepMode === 'attach-pq') {
+    if (currentPqKeypair) { currentPqKeypair.secretKey.fill(0); currentPqKeypair.publicKey.fill(0); }
+    currentPqKeypair = null; // discard the just-generated, never-saved key
+  }
+  byId(passwordStepMode === 'create' ? 'step-start' : 'wallet-output').hidden = false;
 });
 byId('confirm-password').addEventListener('click', async () => {
   const password = currentChosenPassword();
@@ -528,9 +860,10 @@ byId('confirm-password').addEventListener('click', async () => {
   try {
     if (passwordStepMode === 'create') {
       const key = libs.secp256k1.utils.randomPrivateKey();
-      await finalizeWallet(key, password);
-    } else if (passwordStepMode === 'change' && currentSecret) {
-      await finalizeWallet(currentSecret, password);
+      const pqKeypair = currentPqMode === 'classic' ? null : libs.mlDsa44.keygen();
+      await finalizeWallet(key, password, pqKeypair, byId('wallet-name').value.trim());
+    } else if ((passwordStepMode === 'change' || passwordStepMode === 'attach-pq') && currentSecret) {
+      await finalizeWallet(currentSecret, password, currentPqKeypair, currentWalletName);
     }
   } catch (error) {
     say('crypto-status', error.message, true);
@@ -548,6 +881,13 @@ byId('download-wallet').addEventListener('click', () => {
 });
 byId('import-file').addEventListener('change', () => { byId('unlock-button').disabled = !(byId('import-file').files.length && byId('import-password').value); });
 byId('import-password').addEventListener('input', () => { byId('unlock-button').disabled = !(byId('import-file').files.length && byId('import-password').value); });
+function pqKeypairForAddressFromPayload(payload, address) {
+  const entry = payload.pq_keys && payload.pq_keys[address];
+  if (!entry || typeof entry.pub_hex !== 'string' || typeof entry.sec_hex !== 'string') return null;
+  if (!/^[0-9a-fA-F]+$/.test(entry.pub_hex) || entry.pub_hex.length !== PQ_PUBKEY_HEX_LEN) return null;
+  if (!/^[0-9a-fA-F]+$/.test(entry.sec_hex) || entry.sec_hex.length !== PQ_SECKEY_HEX_LEN) return null;
+  return {publicKey: fromHex(entry.pub_hex), secretKey: fromHex(entry.sec_hex)};
+}
 byId('unlock-button').addEventListener('click', async () => {
   const file = byId('import-file').files[0];
   const password = byId('import-password').value;
@@ -558,11 +898,16 @@ byId('unlock-button').addEventListener('click', async () => {
     const secretHex = payload.keys && payload.keys[0] && payload.keys[0].secret_hex;
     if (!secretHex || !/^[a-fA-F0-9]{64}$/.test(secretHex)) throw new Error('El archivo no contiene una clave reconocible.');
     const bytes = fromHex(secretHex);
+    const address = makeAddress(bytes, ADDRESS_VERSION_BYTE);
+    let pqKeypair = null;
+    try { pqKeypair = pqKeypairForAddressFromPayload(payload, address); } catch { pqKeypair = null; }
     currentWalletId = envelope.wallet_id || randomHex(8);
     currentSecret = bytes;
     currentEnvelope = envelope;
-    showWallet(bytes);
-    say('backup-verified', 'Wallet desbloqueada desde el archivo cifrado.');
+    showWallet(bytes, pqKeypair, '');
+    say('backup-verified', pqKeypair
+      ? 'Wallet desbloqueada desde el archivo cifrado, con su clave post-cuántica.'
+      : 'Wallet desbloqueada desde el archivo cifrado.');
     say('unlock-status', '');
     byId('import-password').value = '';
   } catch (error) { say('unlock-status', error.message, true); }
@@ -579,20 +924,182 @@ byId('import').addEventListener('submit', (event) => {
   currentSecret = key;
   currentEnvelope = null;
   currentWalletId = randomHex(8);
-  try { showWallet(key); input.value = ''; say('crypto-status', 'Wallet importada sin cifrar. Usá "Cambiar contraseña" para generar un archivo cifrado.'); }
+  try { showWallet(key, null, ''); input.value = ''; say('crypto-status', 'Wallet importada sin cifrar. Usá "Cambiar contraseña" para generar un archivo cifrado.'); }
   catch { say('crypto-status', 'La clave no es válida para secp256k1.', true); }
 });
 byId('clear').addEventListener('click', lockWallet);
 
+// ---- send SIXC: build + sign a real transaction entirely client-side,
+// then broadcast it via scripts/public_api.py's POST /api/submit_tx.
+// Never trusts anything about whether the transaction is actually valid
+// -- node.accept_transaction (reached through that endpoint) is the sole
+// authority on that, exactly as for the CLI wallet; this only builds the
+// exact same wire format sixcoin/transaction.py and rust/core/src/tx.rs
+// expect and signs it with real, local classical + (when available)
+// post-quantum keys. ----
+function resolveDestination(text) {
+  text = String(text || '').trim();
+  if (!text) throw new Error('Ingresá una dirección o descriptor de destino.');
+  const parsed = parseHybridDescriptor(text);
+  if (parsed) return {hybrid: true, address: parsed.address, pqPubHex: parsed.pqPubHex, displayAddress: parsed.address};
+  if (!decodeAddress(text)) throw new Error('Dirección o descriptor de destino inválido.');
+  return {hybrid: false, address: text, displayAddress: text};
+}
+function buildP2pkhScript(address) {
+  const h160 = decodeAddress(address);
+  if (!h160) throw new Error('Dirección inválida.');
+  return {type: 'p2pkh', hash160: hex(h160)};
+}
+function buildOutputScript(dest) {
+  if (!dest.hybrid) return buildP2pkhScript(dest.address);
+  const h160 = decodeAddress(dest.address);
+  if (!h160) throw new Error('La dirección dentro del descriptor híbrido es inválida.');
+  return {type: 'p2pkh_hybrid', hash160: hex(h160), pq_hash: hex(libs.sha256(fromHex(dest.pqPubHex)))};
+}
+function selectUtxos(utxos, needUnits) {
+  const sorted = [...utxos].sort((a, b) => b.value - a.value);
+  const selected = [];
+  let total = 0n;
+  for (const u of sorted) {
+    selected.push(u);
+    total += BigInt(u.value);
+    if (total >= needUnits) break;
+  }
+  if (total < needUnits) throw new Error('Saldo disponible insuficiente para este envío (incluida la comisión).');
+  return {selected, total};
+}
+function buildAndSignTransaction(dest, amountUnits, feeUnits) {
+  if (!currentSecret) throw new Error('No hay una wallet activa.');
+  const {selected, total} = selectUtxos(lastUtxos, amountUnits + feeUnits);
+  if (selected.some((u) => u.type === 'p2pkh_hybrid') && !currentPqKeypair) {
+    // Mirrors sixcoin/wallet.py's SigningRequest.requires_hybrid_pq_signing:
+    // a "p2pkh_hybrid" input mandates a matching PQ signature unconditionally.
+    throw new Error('Uno de los fondos a gastar exige una firma post-cuántica, y esta wallet no tiene esa clave. Agregá una antes de enviar.');
+  }
+  const change = total - amountUnits - feeUnits;
+  const amountNumber = Number(amountUnits);
+  if (!Number.isSafeInteger(amountNumber)) throw new Error('El importe es demasiado grande.');
+  const outputs = [{value: amountNumber, script: buildOutputScript(dest)}];
+  if (change > 0n) {
+    const changeNumber = Number(change);
+    if (!Number.isSafeInteger(changeNumber)) throw new Error('El vuelto es demasiado grande.');
+    outputs.push({value: changeNumber, script: buildP2pkhScript(currentAddress)});
+  }
+  const inputs = selected.map((u) => ({prev_txid: u.txid, prev_index: u.index, witness: {}}));
+  const preimage = {
+    network: NETWORK_MAGIC, locktime: 0,
+    inputs: inputs.map((i) => ({prev_txid: i.prev_txid, prev_index: i.prev_index})),
+    outputs,
+  };
+  const digest = sha256d(canonicalBytes(preimage));
+  const {secp256k1} = libs;
+  const pubkeyHex = hex(secp256k1.getPublicKey(currentSecret, true));
+  const sigHex = secp256k1.sign(digest, currentSecret).toDERHex();
+  for (const input of inputs) {
+    input.witness.pubkey = pubkeyHex;
+    input.witness.sig = sigHex;
+    // Hybrid by default whenever this wallet has a PQ key, regardless of
+    // whether the input itself is "p2pkh_hybrid" or plain "p2pkh" -- the
+    // live mainnet requires a valid hybrid signature to spend anything,
+    // and this is also the "real end-to-end" default the user asked for.
+    if (currentPqKeypair) {
+      input.witness.pq_pubkey = hex(currentPqKeypair.publicKey);
+      input.witness.pq_sig = hex(libs.mlDsa44.sign(currentPqKeypair.secretKey, digest));
+    }
+  }
+  return {network: NETWORK_MAGIC, locktime: 0, inputs, outputs};
+}
+
+function clearSendPreview() { byId('send-confirm-box').hidden = true; pendingSend = null; say('send-preview', ''); }
+byId('send-to').addEventListener('input', clearSendPreview);
+byId('send-amount').addEventListener('input', clearSendPreview);
+byId('send-fee').addEventListener('input', clearSendPreview);
+byId('send-review').addEventListener('click', () => {
+  try {
+    const dest = resolveDestination(byId('send-to').value);
+    const amountUnits = parseAmountToUnits(byId('send-amount').value);
+    const feeUnits = parseAmountToUnits(byId('send-fee').value || DEFAULT_FEE_TEXT);
+    if (amountUnits <= 0n) throw new Error('El importe debe ser mayor que cero.');
+    const {total} = selectUtxos(lastUtxos, amountUnits + feeUnits);
+    const change = total - amountUnits - feeUnits;
+    pendingSend = {dest, amountUnits, feeUnits};
+    byId('send-confirm-text').textContent =
+      'Vas a enviar ' + formatUnits(amountUnits) + ' SIXC a ' + dest.displayAddress +
+      (dest.hybrid ? ' (destino híbrido: la salida queda vinculada a esa clave post-cuántica)' : ' (dirección clásica p2pkh)') +
+      '. Comisión: ' + formatUnits(feeUnits) + ' SIXC. Total a descontar de tu saldo: ' + formatUnits(amountUnits + feeUnits) +
+      ' SIXC. Vuelto a tu propia dirección: ' + formatUnits(change) + ' SIXC.';
+    byId('send-confirm-box').hidden = false;
+    say('send-preview', '');
+  } catch (e) {
+    say('send-preview', e.message, true);
+    byId('send-confirm-box').hidden = true;
+    pendingSend = null;
+  }
+});
+byId('send-cancel').addEventListener('click', () => { byId('send-confirm-box').hidden = true; pendingSend = null; });
+function pollConfirmations(txid) {
+  if (confirmPollTimer) clearInterval(confirmPollTimer);
+  confirmPollTimer = setInterval(async () => {
+    try {
+      const data = await publicApi('tx?txid=' + encodeURIComponent(txid));
+      say('send-result-status', 'Txid: ' + txid + ' · confirmado en el bloque ' + data.height +
+        (typeof data.confirmations === 'number' ? ' · ' + data.confirmations + ' confirmación(es)' : ''));
+      if (typeof data.confirmations === 'number' && data.confirmations >= 1) {
+        clearInterval(confirmPollTimer); confirmPollTimer = null;
+        refreshBalance();
+      }
+    } catch { /* todavía no está en un bloque -- sigue pendiente en el mempool, se reintenta */ }
+  }, 10000);
+}
+byId('send-confirm').addEventListener('click', async () => {
+  if (!pendingSend) return;
+  byId('send-confirm').disabled = true;
+  try {
+    const txDict = buildAndSignTransaction(pendingSend.dest, pendingSend.amountUnits, pendingSend.feeUnits);
+    say('send-status', 'Transmitiendo…');
+    const result = await submitTx(txDict);
+    // Record what this (still unconfirmed) send consumed and produced, so a
+    // subsequent send before this one confirms doesn't try to reuse the
+    // same inputs -- see the pendingSends/pendingChangeUtxos note above.
+    pendingSends.push({txid: result.txid, inputs: txDict.inputs.map((i) => i.prev_txid + ':' + i.prev_index)});
+    if (txDict.outputs.length > 1) {
+      const changeOut = txDict.outputs[1];
+      pendingChangeUtxos.push({txid: result.txid, index: 1, value: changeOut.value, type: changeOut.script.type});
+    }
+    byId('send-confirm-box').hidden = true;
+    byId('send-result-box').hidden = false;
+    say('send-status', '');
+    say('send-result-status', 'Enviado. Txid: ' + result.txid + ' · comisión: ' + formatUnits(result.fee) + ' SIXC. Esperando confirmaciones…');
+    const link = byId('send-result-link');
+    link.href = 'explorer.html?tx=' + encodeURIComponent(result.txid);
+    link.hidden = false;
+    pollConfirmations(result.txid);
+    byId('send-to').value = ''; byId('send-amount').value = '';
+    pendingSend = null;
+    refreshBalance();
+  } catch (error) {
+    say('send-status', error.message, true);
+  } finally {
+    byId('send-confirm').disabled = false;
+  }
+});
+
 async function init() {
   try {
-    const [{secp256k1}, {sha256}, {ripemd160}] = await Promise.all([
+    const [{secp256k1}, {sha256}, {ripemd160}, {ml_dsa44}] = await Promise.all([
       import('./vendor/noble-secp256k1.js'),
       import('./vendor/noble-hashes-sha256.js'),
-      import('./vendor/noble-hashes-ripemd160.js')
+      import('./vendor/noble-hashes-ripemd160.js'),
+      import('./vendor/noble-ml-dsa.js'),
     ]);
-    libs = {secp256k1, sha256, ripemd160};
-    if (makeAddress(new Uint8Array(32).fill(1), 0x1e) !== expected) throw new Error('vector mismatch');
+    libs = {secp256k1, sha256, ripemd160, mlDsa44: ml_dsa44};
+    if (makeAddress(new Uint8Array(32).fill(1), ADDRESS_VERSION_BYTE) !== expected) throw new Error('vector mismatch');
+    // Self-check (sign + verify a throwaway message), not a fixed vector --
+    // confirms the vendored ML-DSA-44 module actually works before any real
+    // key is ever generated with it.
+    const probeKeypair = ml_dsa44.keygen();
+    const probeSig = ml_dsa44.sign(probeKeypair.secretKey, new Uint8Array(32).fill(7));
+    if (!ml_dsa44.verify(probeKeypair.publicKey, new Uint8Array(32).fill(7), probeSig)) throw new Error('ml-dsa self-check failed');
     if (!window.crypto || !window.crypto.subtle) throw new Error('Web Crypto no disponible');
     say('crypto-status', 'Podés crear o recuperar tu wallet en este navegador.');
     byId('start-create').disabled = false;
@@ -644,7 +1151,7 @@ const translations = Object.assign(Object.create(null), {
   "La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con antes de conservarlo en disco.": "המפתח והקובץ נשמרים בטקסט גלוי. שמרו אותם במקום פרטי והצפינו את הקובץ לפני שמירתו.",
   "Continuar a minería →": "המשך לכרייה ←",
   "Limpiar esta pantalla": "ניקוי המסך",
-  "Esta página no se comunica con ningún servidor. La clave y el respaldo se quedan en tu navegador.": "המפתח והגיבוי נשארים בדפדפן. הדף אינו שולח אותם לשרת.",
+  "Esta página genera y firma todo localmente: la clave privada y la contraseña nunca salen de tu navegador. Solo para consultar tu saldo y transmitir una transacción ya firmada, se conecta al nodo semilla público de la red.": "הדף יוצר וחותם על הכול באופן מקומי: המפתח הפרטי והסיסמה אינם יוצאים מהדפדפן שלכם. רק כדי לבדוק את היתרה ולשדר עסקה חתומה, הוא מתחבר לצומת הזרע הציבורי של הרשת.",
   "La clave y este archivo están en texto plano. Guardalos en un lugar privado, limpiá el portapapeles después de usarlos y cifrá el archivo con": "המפתח והקובץ מוצגים בטקסט גלוי. שמרו אותם במקום פרטי, נקו את הלוח לאחר ההעתקה והצפינו את הקובץ בעזרת",
   "antes de conservarlo en disco.": "לפני שמירתו בדיסק.",
   "Guardá el respaldo de la wallet.": "שמרו את גיבוי הארנק.",
