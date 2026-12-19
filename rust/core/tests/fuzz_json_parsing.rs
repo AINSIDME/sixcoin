@@ -15,6 +15,7 @@
 //! field is a lie").
 
 use proptest::prelude::*;
+use proptest::test_runner::Config;
 use serde_json::{json, Value};
 
 use sixcoin_core::block::Block;
@@ -110,6 +111,12 @@ fn arb_block() -> impl Strategy<Value = Value> {
 }
 
 proptest! {
+    // See fuzz_chainstate.rs's identical config comment: bounds each case's
+    // wall-clock time so a genuine future hang fails fast with a clear
+    // diagnostic rather than blocking indefinitely. Same case count and
+    // assertions as before -- this only bounds pathological non-termination.
+    #![proptest_config(Config { timeout: 180_000, ..Config::default() })]
+
     #[test]
     fn fully_arbitrary_json_never_panics_block_from_json(v in arb_json()) {
         let _ = Block::from_json(&v);

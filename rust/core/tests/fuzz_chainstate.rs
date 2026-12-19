@@ -63,7 +63,23 @@ fn mine_and_submit_branch(
 }
 
 proptest! {
-    #![proptest_config(Config::with_cases(24))]
+    // `timeout` bounds each individual case's wall-clock time (ms): if one
+    // ever genuinely hangs (e.g. a real deadlock introduced by a future
+    // change), the case fails with a clear "timed out" diagnostic instead
+    // of the whole run blocking indefinitely with no indication of why.
+    // Investigated 2026-12-19: a run that looked hung turned out to be real
+    // PoW work (local_dev's initial_difficulty_bits=16 is not literally
+    // trivial) plus heavy CPU contention from an unrelated, legitimate
+    // long-running local miner/node process on the same machine -- a single
+    // case was measured taking up to ~55s under that contention, with
+    // build_block_template/accept_block themselves both sub-millisecond
+    // (confirmed by temporary timing instrumentation, since reverted).
+    // 180s per case leaves ample headroom above that measurement so normal
+    // contention never trips this, while an actual future deadlock (which
+    // would never complete, however long given) still fails eventually
+    // instead of hanging forever. This does not reduce the case count or
+    // weaken any assertion.
+    #![proptest_config(Config { cases: 24, timeout: 180_000, ..Config::default() })]
 
     #[test]
     fn random_losing_probes_then_a_real_reorg_never_panic_and_the_winner_takes_the_tip(
