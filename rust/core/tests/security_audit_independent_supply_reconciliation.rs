@@ -10,7 +10,16 @@
 //! and `Node::load_chain_store` reads -- e.g. a copy of the live mainnet
 //! seed node's `seed_data/chain.json`) through the real consensus path
 //! (`Blockchain::accept_block`), then sums coinbase issuance and UTXO
-//! value independently and compares them.
+//! value independently and compares (issuance - fees) to it: a fee only
+//! moves already-existing value from a spender's output into the next
+//! coinbase, it never creates new supply, so it must be excluded before
+//! comparing issuance to the UTXO set. (Fixed 2026-12-19: an earlier
+//! version compared raw issuance to UTXO value directly, which silently
+//! assumed the chain would never carry a single fee-paying transaction;
+//! the first real non-coinbase transaction on a chain this was run
+//! against produced a false "supply mismatch" instead of recognizing
+//! ordinary fee flow -- see scripts/reconcile_supply.py's identical fix
+//! and docs/MONETARY_INVARIANTS_REPORT.md.)
 //!
 //! `#[ignore]`d by default: it needs an external chain-store file this
 //! repo does not (and should not) commit -- a 3+ MiB real chain snapshot
@@ -59,10 +68,22 @@ fn independent_rust_reconciliation_matches_coinbase_issuance_to_utxo_value() {
     );
 
     let mut total_coinbase_issuance: u64 = 0;
+    let mut total_fees: i128 = 0;
     for bd in stored_blocks {
         let block = Block::from_json(bd).expect("every stored block must parse");
         let height = bd["height"].as_u64().expect("block must have a height");
         if height > 0 {
+            // Fees must be read from the UTXO set as it stood *before* this
+            // block is accepted (accept_block removes the spent entries).
+            for tx in &block.txs[1..] {
+                let total_in: i128 = tx
+                    .inputs
+                    .iter()
+                    .map(|ti| chain.utxo.get(&ti.prev_txid, ti.prev_index).expect("input must be a real unspent UTXO at this point").value as i128)
+                    .sum();
+                let total_out: i128 = tx.outputs.iter().map(|o| o.value as i128).sum();
+                total_fees += total_in - total_out;
+            }
             let result = chain.accept_block(block.clone());
             assert!(
                 result.is_ok(),
@@ -78,18 +99,21 @@ fn independent_rust_reconciliation_matches_coinbase_issuance_to_utxo_value() {
         .values()
         .map(|entry| entry.value)
         .fold(0u64, |acc, v| acc.saturating_add(v));
+    let pure_emission = (total_coinbase_issuance as i128) - total_fees;
 
     println!(
-        "{{\"tip_height\": {}, \"tip_hash\": \"{}\", \"total_coinbase_issuance_base_units\": {}, \"total_utxo_value_base_units\": {}, \"issuance_equals_utxo_value\": {}}}",
+        "{{\"tip_height\": {}, \"tip_hash\": \"{}\", \"total_coinbase_issuance_base_units\": {}, \"total_fees_collected_base_units\": {}, \"pure_emission_base_units\": {}, \"total_utxo_value_base_units\": {}, \"pure_emission_equals_utxo_value\": {}}}",
         chain.tip_height(),
         chain.tip_hash(),
         total_coinbase_issuance,
+        total_fees,
+        pure_emission,
         total_utxo_value,
-        total_coinbase_issuance == total_utxo_value,
+        pure_emission == total_utxo_value as i128,
     );
 
     assert_eq!(
-        total_coinbase_issuance, total_utxo_value,
-        "independent Rust reconciliation found a supply mismatch: issuance != UTXO value"
+        pure_emission, total_utxo_value as i128,
+        "independent Rust reconciliation found a supply mismatch: (issuance - fees) != UTXO value"
     );
 }
