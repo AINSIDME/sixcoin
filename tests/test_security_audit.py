@@ -992,6 +992,38 @@ def test_finding16_wallet_files_are_written_owner_only_not_default_permissions()
     assert mode == 0o600, f"the cleartext migration backup must be owner-only (0600), got {oct(mode)}"
 
 
+@pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows-native ACL mechanism only applies on Windows")
+def test_finding16_wallet_files_get_windows_acl_protection_on_windows():
+    """Windows-native equivalent of the test above: Windows has no POSIX
+    permission model, so `0o600` mode bits are a documented no-op there
+    (see `_write_owner_only`'s docstring in sixcoin/wallet.py). Instead,
+    `_restrict_to_current_user_windows` strips inherited ACEs and grants
+    Full Control to the current user only via `icacls`. This reads back
+    `icacls`'s own report on a freshly written wallet file -- not just
+    that the call didn't raise -- and checks that no broad built-in group
+    (which a parent directory's inherited ACL would otherwise carry onto
+    every new file in it) still has access, and that the current user
+    explicitly does.
+    """
+    import getpass
+    import subprocess
+
+    wallet_path = _tmp_wallet_path()
+    w = Wallet(path=str(wallet_path))
+    w.new_address(label="windows-acl-test")
+
+    result = subprocess.run(["icacls", str(wallet_path)], capture_output=True, text=True, check=True, timeout=10)
+    output = result.stdout
+
+    for broad_group in ("Everyone", "BUILTIN\\Users", "Authenticated Users", "NT AUTHORITY\\Authenticated Users"):
+        assert broad_group not in output, (
+            f"wallet.json's ACL still grants access to {broad_group!r}, "
+            f"not restricted to the current user: {output!r}"
+        )
+    user = getpass.getuser()
+    assert user in output, f"expected current user {user!r} to have explicit ACL access: {output!r}"
+
+
 def test_legitimate_zero_value_coinbase_still_accepted():
     """Guards against an overcorrection: a coinbase may always legitimately
     claim less than the maximum allowed, including exactly 0 -- which is

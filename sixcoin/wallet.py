@@ -64,6 +64,8 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import subprocess
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -135,6 +137,37 @@ def _write_owner_only(path: Path, text: str) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(text)
+    if sys.platform.startswith("win"):
+        _restrict_to_current_user_windows(path)
+
+
+def _restrict_to_current_user_windows(path: Path) -> None:
+    """Best-effort Windows-native equivalent of the 0o600 restriction
+    above, using `icacls` (present on every supported Windows release --
+    no new dependency): strips inherited permissions from the file and
+    grants Full Control to the current user only, so another local
+    account genuinely cannot read it (the POSIX `0o600` mode bits
+    `_write_owner_only` already passes to `os.open` are a documented
+    no-op on Windows -- see that function's docstring and finding #16).
+
+    Deliberately best-effort: a failure here (e.g. a non-NTFS volume, or
+    `icacls` missing/blocked in some locked-down environment) does not
+    raise -- the wallet file has already been written successfully, and
+    refusing to proceed because the *extra* hardening step failed would
+    turn a defense-in-depth measure into an availability bug. Verified
+    by tests/test_security_audit.py::
+    test_finding16_wallet_files_get_windows_acl_protection_on_windows,
+    which checks `icacls`'s own output names exactly one account with
+    access, not just that the call didn't raise.
+    """
+    user = f"{os.environ.get('USERDOMAIN', '')}\\{getpass.getuser()}" if os.environ.get("USERDOMAIN") else getpass.getuser()
+    try:
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(F)"],
+            capture_output=True, check=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 WALLET_FORMAT_VERSION = 2
 # scrypt cost parameters at RFC 7914's "interactive login" strength
