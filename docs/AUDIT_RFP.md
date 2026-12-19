@@ -6,6 +6,19 @@ project owner's separate explicit approval. This document exists so that
 decision can be made with a concrete scope and real candidate firms in
 hand, not from scratch.
 
+**2026-12-19 note:** this draft predates mainnet launch (2026-12-15) and
+the Rust reimplementation, and describes the project as "no public
+network, no funds with real value" — no longer true. Before this RFP is
+actually sent, its scope (§2 below) needs extending to cover: the Rust
+workspace (`rust/core`, `rust/node`, `rust/wallet`, `rust/crypto`) as a
+second, independent consensus implementation that must agree with the
+Python one; the new public `POST /api/submit_tx` broadcast endpoint
+(`scripts/public_api.py`) and its edge hardening; and the hybrid
+classical+post-quantum wallet work in `docs/wallet.html` and
+`sixcoin/wallet.py`. `docs/WALLET_BROADCAST_VALIDATION_REPORT_2026-12-19.md`
+is the current evidence package for that last set of changes specifically,
+to be handed to a reviewer alongside the documents §1 already lists.
+
 ## 1. What we are asking you to review
 
 SixCoin is an open-source, from-scratch UTXO/proof-of-work blockchain

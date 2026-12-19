@@ -4,6 +4,26 @@
 
 **Scope note:** this register covers technical/operational risk only. Legal, exchange-integration and institutional-readiness risk are tracked separately in `LEGAL_BRIEFING_ISRAEL.md` and `EXCHANGE_INTEGRATION_GUIDE.md` and are out of scope here.
 
+**2026-12-19 update:** the "Fixed (local, unmerged)" status on most rows
+below, and the closing section's "19 of 20 findings are still not merged to
+`master` or deployed to the public seed node," describe the state as of
+2026-12-18, **before** the full-branch deployment procedure in
+`docs/MAINNET_UPGRADE_PLAN.md` §5 ran. Re-verified directly today (read-only
+checks: `git merge-base --is-ancestor`, and live `GET` requests against the
+public API and `sixc.org/wallet.html`, no write/deploy action taken): the
+`security-audit-2026-12-16` branch is now an ancestor of local `master`,
+local `master` is already on `origin/master` through commit `0957bdc`, and
+the live `wallet.html` now serves 0 CDN references and 10 AES-GCM/PBKDF2
+references (findings #15 and the encryption-at-rest work are live). This
+means most rows below should now read as deployed, not merely fixed locally
+— see `docs/RELEASE_CANDIDATE_2026-12-19.md` §1 for the full re-verification
+and for which specific findings (#22 in particular, per
+`DEPLOYMENT_VERSION_MATRIX.md`) were still flagged as pending as of the
+matrix's own last update. A fresh file-by-file hash re-check against the
+live seed node, the way `DEPLOYMENT_VERSION_MATRIX.md` originally did, has
+not been repeated as part of this note and should be before fully retiring
+this register's older rows.
+
 ## How to read this table
 
 - **Likelihood** and **Impact** are qualitative (Low/Medium/High/Critical), not probabilistic estimates — no incident data exists yet to compute real probabilities, and inventing numbers would violate this project's own standing rule against fabricated metrics.
