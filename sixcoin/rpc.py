@@ -20,16 +20,24 @@ from .node import Node
 from .transaction import Transaction
 
 
+# "p2pkh_hybrid" shares "p2pkh"'s hash160 field, so it belongs to the same
+# address's spendable set -- see utxo.py's UTXOSet._ADDRESS_SCRIPT_TYPES for
+# why this must match, and the "type" field below, which lets a caller tell
+# the two apart (wallet-send needs this to know a PQ signature is mandatory,
+# not optional, for that specific input).
+_ADDRESS_SCRIPT_TYPES = frozenset({"p2pkh", "p2pkh_hybrid"})
+
+
 def spendable_utxos_for(node: Node, address_hash160_hex: str) -> list[dict]:
     out = []
     with node.lock:
         for (txid, idx), entry in node.chain.utxo.snapshot().items():
-            if entry.script.get("type") == "p2pkh" and entry.script.get("hash160") == address_hash160_hex:
+            if entry.script.get("type") in _ADDRESS_SCRIPT_TYPES and entry.script.get("hash160") == address_hash160_hex:
                 if entry.is_coinbase:
                     from . import params
                     if node.chain.tip_height + 1 - entry.height < params.COINBASE_MATURITY:
                         continue
-                out.append({"txid": txid, "index": idx, "value": entry.value})
+                out.append({"txid": txid, "index": idx, "value": entry.value, "type": entry.script.get("type")})
     return out
 
 
@@ -205,6 +213,26 @@ def make_handler(node: Node, host: str, port: int):
                     self._json(200, {"txid": tx.txid(), "fee": fee})
                 except MempoolRejectError as e:
                     self._json(400, {"error": str(e)})
+                except (KeyError, TypeError, AttributeError, ValueError):
+                    # Transaction.from_dict has no validation of its own --
+                    # it's a direct dict-field read, so a structurally
+                    # malformed "tx" (missing/wrong-typed inputs/outputs,
+                    # not even a dict at all) raises a plain KeyError/
+                    # TypeError/AttributeError here, before
+                    # node.accept_transaction's own full validation ever
+                    # gets a chance to run. This endpoint used to only
+                    # catch MempoolRejectError, so a malformed payload like
+                    # that escaped uncaught -- harmless when the only
+                    # caller was the trusted local wallet CLI, but this
+                    # endpoint is now also reached indirectly (never
+                    # directly) by scripts/public_api.py's public
+                    # /api/submit_tx forward, where a malformed body is
+                    # something any anonymous caller can trivially send.
+                    # An uncaught exception here would otherwise propagate
+                    # out of do_POST with no clean HTTP response at all
+                    # (not even a proper error status), rather than this
+                    # ordinary, already-logged-nowhere-sensitive 400.
+                    self._json(400, {"error": "malformed transaction payload"})
             elif parsed.path == "/submit_block":
                 try:
                     block = Block.from_dict(payload["block"])

@@ -1,17 +1,28 @@
-"""Public, read-only JSON API for a running SixCoin node, meant to sit on
-an internet-facing host (unlike rpc.py, which binds to 127.0.0.1 only) so
+"""Public JSON API for a running SixCoin node, meant to sit on an
+internet-facing host (unlike rpc.py, which binds to 127.0.0.1 only) so
 the public website's pages can show live network status and an address's
 balance without the visitor installing or running anything locally.
 
-Structurally read-only, the same way scripts/explorer.py is: this module
-registers no POST handler at all, and the only node data it ever touches
-is whatever the target node's own RPC (rpc.py) already exposes over GET
-(/info, /balance, /utxos) -- it never calls node.mine_blocks,
-node.accept_transaction, or anything that could move a coin or mint a
-block. It talks to that RPC only over HTTP, so it can run on a totally
-different machine from the node itself, which is the point: a cheap VM
-can run this and the node, while most of the fleet mines unattended at
-home.
+Read-only by default, the same way scripts/explorer.py is: every GET
+route below only ever touches whatever the target node's own RPC
+(rpc.py) already exposes over GET (/info, /balance, /utxos) -- never
+node.mine_blocks or anything that could mint a block.
+
+The one write route, POST /api/submit_tx (added for the browser wallet's
+client-side hybrid post-quantum send feature -- see docs/wallet.html and
+docs/VAULT_FORMAT_SPEC.md's sibling docs), is a narrow, validated forward
+of an ALREADY-SIGNED transaction to the node's own /submit_tx. It never
+constructs, signs or chooses a transaction itself, and it enforces no
+consensus rule of its own -- node.accept_transaction (via rpc.py) is the
+only place a submitted transaction is ever actually validated, exactly as
+for the CLI wallet. This route exists purely so a transaction signed
+entirely client-side (classical secp256k1 signature, plus a real,
+address-bound ML-DSA signature for a p2pkh_hybrid output) has a public
+path onto the network without the sender running their own node. It is
+rate-limited separately and more strictly than the read routes below,
+since broadcasting is the one action here with any resource cost on the
+node/mempool side, and a public anonymous write endpoint is new attack
+surface that a public anonymous read endpoint is not.
 
 Usage:
   python scripts/public_api.py --rpc http://127.0.0.1:19902 --host 0.0.0.0 --port 8090
@@ -22,12 +33,13 @@ import argparse
 import json
 import re
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import urllib.error
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sixcoin import crypto, params  # noqa: E402
@@ -39,39 +51,162 @@ RATE_LIMIT = 60  # requests
 RATE_WINDOW = 60.0  # seconds
 _hits: dict[str, list[float]] = {}
 
+# A stricter, separate limit for the one write route (submit_tx): a real
+# sender broadcasts a handful of transactions a minute at most, and this
+# bound is what keeps a single abusive client from using this public,
+# anonymous endpoint to flood the node's mempool.
+SUBMIT_RATE_LIMIT = 10  # requests
+SUBMIT_RATE_WINDOW = 60.0  # seconds
+_submit_hits: dict[str, list[float]] = {}
 
-def _rate_limited(ip: str) -> bool:
+# A global (all-IPs-combined) ceiling for submit_tx, on top of the
+# per-IP one above: the per-IP limit alone does nothing against a
+# distributed flood from many different source addresses, and this is
+# the one write route where that matters (it does real work on the node:
+# full signature + consensus verification per attempt).
+GLOBAL_SUBMIT_RATE_LIMIT = 120  # requests
+GLOBAL_SUBMIT_RATE_WINDOW = 60.0  # seconds
+_global_submit_hits: list[float] = []
+
+# A signed transaction this format ever legitimately produces is a few KB
+# at most (even a multi-input p2pkh_hybrid spend, with its ~1312-byte PQ
+# pubkey and ~2420-byte ML-DSA signature per input); this cap is generous
+# for that and far below rpc.py's own 1MB cap, so this edge process never
+# has to buffer a large, obviously-not-a-real-transaction body before
+# node.accept_transaction gets the chance to reject it properly anyway.
+MAX_SUBMIT_BODY_BYTES = 131072  # 128 KiB
+
+# Bounds how many submit_tx forwards can be in flight at once, so a burst
+# of legitimate-looking requests (within the rate limits above, but still
+# many) can't pile up concurrent full-verification calls against the node
+# and exhaust this process's own threads/memory. A request that can't get
+# a slot fails fast (503) instead of queuing indefinitely.
+MAX_CONCURRENT_SUBMITS = 8
+_submit_semaphore = threading.BoundedSemaphore(MAX_CONCURRENT_SUBMITS)
+
+# --- circuit breaker --------------------------------------------------
+# Manual kill-switch: an operator creates this file (empty content is
+# fine) to immediately disable submit_tx, no restart or redeploy needed,
+# and deletes it to re-enable. Checked fresh on every request.
+KILL_SWITCH_PATH = Path(__file__).resolve().parent / "submit_tx.disabled"
+
+# Automatic trip: if submit_tx sees a burst of failures (bad signatures,
+# malformed bodies, node-side rejections -- anything that isn't a clean
+# 200) within a short window, that is either an attack or a broken client
+# hammering the endpoint either way, worth a cooldown rather than letting
+# the node keep paying full verification cost per attempt. This does not
+# replace the node's own validation (verify_transaction/mempool.accept
+# still do that in full for every attempt that does reach them); it only
+# bounds how much *wasted* verification work a bad actor can cause here.
+BREAKER_FAILURE_THRESHOLD = 20  # failures
+BREAKER_WINDOW = 60.0  # seconds
+BREAKER_COOLDOWN = 120.0  # seconds
+_breaker_lock = threading.Lock()
+_breaker_failures: list[float] = []
+_breaker_tripped_until = 0.0
+
+
+def _record_submit_failure() -> None:
+    global _breaker_tripped_until
     now = time.monotonic()
-    window = _hits.setdefault(ip, [])
-    window[:] = [t for t in window if now - t < RATE_WINDOW]
-    if len(window) >= RATE_LIMIT:
+    with _breaker_lock:
+        _breaker_failures[:] = [t for t in _breaker_failures if now - t < BREAKER_WINDOW]
+        _breaker_failures.append(now)
+        if len(_breaker_failures) >= BREAKER_FAILURE_THRESHOLD:
+            _breaker_tripped_until = now + BREAKER_COOLDOWN
+            _breaker_failures.clear()
+
+
+def _breaker_is_tripped() -> bool:
+    return time.monotonic() < _breaker_tripped_until
+
+
+def _rate_limited(ip: str, hits: dict[str, list[float]] | None = None, limit: int = RATE_LIMIT, window: float = RATE_WINDOW) -> bool:
+    store = hits if hits is not None else _hits
+    now = time.monotonic()
+    bucket = store.setdefault(ip, [])
+    bucket[:] = [t for t in bucket if now - t < window]
+    if len(bucket) >= limit:
         return True
-    window.append(now)
+    bucket.append(now)
     return False
 
 
-def make_handler(rpc_base: str):
+def _global_rate_limited() -> bool:
+    now = time.monotonic()
+    _global_submit_hits[:] = [t for t in _global_submit_hits if now - t < GLOBAL_SUBMIT_RATE_WINDOW]
+    if len(_global_submit_hits) >= GLOBAL_SUBMIT_RATE_LIMIT:
+        return True
+    _global_submit_hits.append(now)
+    return False
+
+
+def _log_submit(ip: str, outcome: str, detail: str = "") -> None:
+    # Sanitized by construction: callers only ever pass a fixed outcome
+    # label and, at most, a short node-side error STRING (never the
+    # submitted transaction's own bytes/witness/signature data, and never
+    # anything from request headers beyond the IP already logged
+    # everywhere else in this process).
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    line = f"[{stamp}] submit_tx ip={ip} outcome={outcome}"
+    if detail:
+        line += f" detail={detail[:200]!r}"
+    print(line, file=sys.stderr, flush=True)
+
+
+def make_handler(rpc_base: str, allowed_origins: frozenset[str] = frozenset({"https://sixc.org"})):
     def rpc_get(path: str) -> dict:
         with urlopen(f"{rpc_base}{path}", timeout=10) as resp:
             return json.loads(resp.read())
+
+    def rpc_post(path: str, obj: dict, timeout: float = 15.0) -> tuple[int, dict]:
+        body = json.dumps(obj).encode("utf-8")
+        req = Request(f"{rpc_base}{path}", data=body, method="POST", headers={"Content-Type": "application/json"})
+        try:
+            with urlopen(req, timeout=timeout) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read())
+            except (json.JSONDecodeError, ValueError):
+                return e.code, {"error": "unexpected response from node"}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
 
-        def _json(self, code: int, obj: dict) -> None:
+        def _origin_for_cors(self) -> str | None:
+            origin = self.headers.get("Origin")
+            return origin if origin in allowed_origins else None
+
+        def _json(self, code: int, obj: dict, *, restrict_cors: bool = False) -> None:
             body = json.dumps(obj).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            if restrict_cors:
+                allowed = self._origin_for_cors()
+                if allowed:
+                    self.send_header("Access-Control-Allow-Origin", allowed)
+                    self.send_header("Vary", "Origin")
+            else:
+                self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(body)
 
         def do_OPTIONS(self):
+            parsed = urlsplit(self.path)
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            if parsed.path == "/api/submit_tx":
+                allowed = self._origin_for_cors()
+                if allowed:
+                    self.send_header("Access-Control-Allow-Origin", allowed)
+                    self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            else:
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
             self.end_headers()
 
         def do_GET(self):
@@ -90,6 +225,13 @@ def make_handler(rpc_base: str):
                 self._tx(qs)
             else:
                 self._json(404, {"error": "Ruta no encontrada."})
+
+        def do_POST(self):
+            parsed = urlsplit(self.path)
+            if parsed.path != "/api/submit_tx":
+                self._json(404, {"error": "Ruta no encontrada."}, restrict_cors=True)
+                return
+            self._submit_tx()
 
         def _status(self, qs: dict) -> None:
             address = qs.get("address", [None])[0]
@@ -179,12 +321,103 @@ def make_handler(rpc_base: str):
             try:
                 result = rpc_get(f"/tx?txid={txid}")
             except urllib.error.HTTPError as e:
-                self._json(404 if e.code == 404 else 502, {"error": "Transacción no encontrada."})
+                if e.code == 404:
+                    # Not yet confirmed in a block. This public API has no
+                    # mempool-inspection route of its own (mempool contents
+                    # are node-internal, not part of the read surface this
+                    # file exposes), so the wallet UI treats "not found"
+                    # right after a successful submit_tx as "pending" and
+                    # keeps polling -- see docs/wallet.html's send-status flow.
+                    self._json(404, {"error": "Transacción no encontrada o aún pendiente en el mempool."})
+                else:
+                    self._json(502, {"error": "El nodo semilla no respondió."})
                 return
             except OSError:
                 self._json(502, {"error": "El nodo semilla no respondió."})
                 return
+            try:
+                tip_height = rpc_get("/info").get("tip_height")
+                if isinstance(tip_height, int):
+                    result["confirmations"] = max(0, tip_height - result["height"] + 1)
+            except OSError:
+                pass  # confirmations is a convenience field; omitting it is not an error
             self._json(200, result)
+
+        # --- write route: broadcast an already-signed transaction -------
+        # See the module docstring for what this route does and does not
+        # do. It never signs, builds or chooses a transaction; it only
+        # forwards one, after edge-layer hardening (kill switch, circuit
+        # breaker, rate limits, concurrency bound, size cap) that has
+        # nothing to do with whether the transaction itself is valid --
+        # node.accept_transaction (reached via rpc_post's call to the
+        # node's own /submit_tx) is the sole authority on that.
+        def _submit_tx(self) -> None:
+            ip = self.client_address[0]
+
+            if KILL_SWITCH_PATH.exists():
+                self._json(503, {"error": "El envío de transacciones está temporalmente deshabilitado por mantenimiento."}, restrict_cors=True)
+                return
+            if _breaker_is_tripped():
+                self._json(503, {"error": "El servicio de envío está pausado temporalmente por una ráfaga de errores. Probá de nuevo en unos minutos."}, restrict_cors=True)
+                return
+            if _global_rate_limited():
+                self._json(429, {"error": "El servicio de envío está saturado. Probá de nuevo en unos instantes."}, restrict_cors=True)
+                return
+            if _rate_limited(ip, _submit_hits, SUBMIT_RATE_LIMIT, SUBMIT_RATE_WINDOW):
+                self._json(429, {"error": "Demasiadas transacciones enviadas desde esta dirección. Esperá un momento."}, restrict_cors=True)
+                return
+
+            length_header = self.headers.get("Content-Length")
+            try:
+                length = int(length_header) if length_header is not None else -1
+            except ValueError:
+                length = -1
+            if length < 0:
+                self._json(400, {"error": "Falta Content-Length."}, restrict_cors=True)
+                return
+            if length > MAX_SUBMIT_BODY_BYTES:
+                self._json(413, {"error": "La transacción es demasiado grande."}, restrict_cors=True)
+                return
+            raw = self.rfile.read(length)
+
+            content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self._json(415, {"error": "Content-Type debe ser application/json."}, restrict_cors=True)
+                return
+
+            try:
+                payload = json.loads(raw)
+            except (json.JSONDecodeError, RecursionError, UnicodeDecodeError):
+                _record_submit_failure()
+                _log_submit(ip, "bad-json")
+                self._json(400, {"error": "JSON inválido."}, restrict_cors=True)
+                return
+            if not isinstance(payload, dict) or not isinstance(payload.get("tx"), dict):
+                _record_submit_failure()
+                _log_submit(ip, "bad-shape")
+                self._json(400, {"error": "El cuerpo debe tener la forma {\"tx\": {...}}."}, restrict_cors=True)
+                return
+
+            if not _submit_semaphore.acquire(blocking=False):
+                self._json(503, {"error": "El servicio de envío está ocupado. Probá de nuevo en unos instantes."}, restrict_cors=True)
+                return
+            try:
+                try:
+                    status, result = rpc_post("/submit_tx", {"tx": payload["tx"]})
+                except OSError:
+                    _log_submit(ip, "node-unreachable")
+                    self._json(502, {"error": "El nodo semilla no respondió."}, restrict_cors=True)
+                    return
+            finally:
+                _submit_semaphore.release()
+
+            if status == 200:
+                _log_submit(ip, "accepted", result.get("txid", ""))
+                self._json(200, result, restrict_cors=True)
+            else:
+                _record_submit_failure()
+                _log_submit(ip, "rejected", result.get("error", ""))
+                self._json(400, result, restrict_cors=True)
 
     return Handler
 
@@ -196,10 +429,16 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--network-profile", default="mainnet",
                      help="network profile to decode addresses against (sets the address version byte).")
+    ap.add_argument("--allowed-origin", action="append", default=None,
+                     help="an origin (e.g. https://sixc.org) allowed to receive CORS headers for POST "
+                          "/api/submit_tx; repeatable. Defaults to https://sixc.org. The GET read routes "
+                          "are unaffected and stay open to any origin, as before.")
     args = ap.parse_args()
     params.apply_network_profile(args.network_profile)
-    with ThreadingHTTPServer((args.host, args.port), make_handler(args.rpc)) as server:
-        print(f"public read-only API for {args.rpc} listening on {args.host}:{args.port}", flush=True)
+    allowed_origins = frozenset(args.allowed_origin) if args.allowed_origin else frozenset({"https://sixc.org"})
+    with ThreadingHTTPServer((args.host, args.port), make_handler(args.rpc, allowed_origins)) as server:
+        print(f"public API for {args.rpc} listening on {args.host}:{args.port} "
+              f"(submit_tx CORS allowed for: {', '.join(sorted(allowed_origins))})", flush=True)
         server.serve_forever()
 
 
