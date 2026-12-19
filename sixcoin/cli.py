@@ -108,11 +108,18 @@ def cmd_wallet_newaddress(args: argparse.Namespace) -> None:
     params.apply_network_profile(args.network_profile)
     passphrase = _wallet_passphrase_for_open(args.passphrase_env, args.wallet)
     w = Wallet(args.wallet, passphrase=passphrase)
-    addr = w.new_address(label=args.label or "", with_pq=args.pq)
+    addr = w.new_address(label=args.label or "", with_pq=not args.no_pq)
     print(addr)  # stdout carries exactly the address -- scripts rely on that; everything else goes to stderr
-    if not w.is_encrypted:
+    if w.is_encrypted:
+        print("note: this wallet file is passphrase-encrypted.", file=sys.stderr)
+    else:
         print("note: this wallet file is NOT encrypted (cleartext private keys). "
-              "See 'wallet-encrypt' to protect it with a passphrase.", file=sys.stderr)
+              "Pass --passphrase-env NAME here next time to encrypt it from the moment "
+              "it's created, or run 'wallet-encrypt' now to protect it.", file=sys.stderr)
+    if args.no_pq:
+        print("note: created with --no-pq -- this address cannot send anything on a "
+              "network that requires hybrid signatures (mainnet does) until you run "
+              "'wallet-addpq' for it first.", file=sys.stderr)
 
 
 def cmd_wallet_addpq(args: argparse.Namespace) -> None:
@@ -208,10 +215,15 @@ def build_parser() -> argparse.ArgumentParser:
     wa = sub.add_parser("wallet-newaddress")
     wa.add_argument("--wallet", required=True)
     wa.add_argument("--label", default="")
-    wa.add_argument("--pq", action="store_true")
+    wa.add_argument("--no-pq", action="store_true",
+                     help="skip attaching a post-quantum (ML-DSA) key. By default every new address gets "
+                          "one, so it can always send on a network that requires hybrid signatures "
+                          "(mainnet does) without a separate 'wallet-addpq' step later.")
     wa.add_argument("--network-profile", default="local-dev", choices=sorted(params.NETWORK_PROFILES))
     wa.add_argument("--passphrase-env", default=None,
-                     help="name of an env var holding the wallet passphrase -- never pass a passphrase as a bare argument")
+                     help="name of an env var holding the wallet passphrase -- set this to encrypt the "
+                          "wallet from the moment it's created, instead of leaving it cleartext until a "
+                          "later 'wallet-encrypt' call. Never pass a passphrase as a bare argument.")
     wa.set_defaults(func=cmd_wallet_newaddress)
 
     wp = sub.add_parser("wallet-addpq")
