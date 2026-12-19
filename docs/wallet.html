@@ -252,6 +252,7 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 
   <div id="wallet-output" class="wallet-form" hidden>
     <label for="address">Dirección pública</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
+    <div class="notice"><p>Esta dirección ya puede <strong>recibir</strong> fondos y minar. Para <strong>enviar</strong> en la red principal todavía hace falta un paso extra fuera de esta página: la red exige una firma adicional post-cuántica que este navegador aún no genera. Guardá el archivo de abajo y, cuando necesites enviar, agregale esa firma con la herramienta de línea de comandos (<code>wallet-addpq</code>, ver <a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/WALLET_MIGRATION_GUIDE.md" target="_blank" rel="noopener">docs/WALLET_MIGRATION_GUIDE.md</a>). Esto no afecta nada de lo que ya recibiste.</p></div>
     <p id="backup-verified" class="status" role="status"></p>
     <div class="actions">
       <button class="primary" type="button" id="download-wallet">Descargar wallet cifrada (.json)</button>
