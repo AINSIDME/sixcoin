@@ -11,6 +11,47 @@ unmerged/undeployed" framing is now stale. §1 below re-establishes current,
 directly-re-verified ground truth before anything in this document relies on
 it.
 
+## 0a. 2026-12-19 update: three more fixes, new final commit
+
+After this document was first written (release candidate `648249f`), the
+user authorized production deployment and gave 20 further requirements.
+Carrying those out surfaced and fixed three more real, reproducible issues,
+each verified clean across repeated full-suite runs in both languages
+afterward (Python: 599 passed, 1 skipped, 0 failures; Rust: 0 failures
+across all 31 test groups):
+
+- **The flaky test investigated further, root cause found and fixed, not
+  just reconfirmed as flaky.** The same symptom (`ConnectionAbortedError`/
+  `ConnectionResetError`, Windows error 10053/10054) also hit a *second*
+  `scripts/public_api.py` test on a later run, and a *third*, unrelated
+  test in `sixcoin/p2p.py`. Root cause: closing a socket that still has
+  unread bytes in the kernel's receive buffer can make the OS send a TCP
+  RST instead of a clean FIN. Fixed in both files by draining any unread
+  body/stream bytes (bounded, so the drain itself can't become a DoS
+  vector) before every early-rejection close. Commit `81dd9c0`.
+- **Real Windows-native wallet file protection**, using `icacls` to
+  restrict the file to the current user, replacing a previous no-op on
+  Windows (0o600 mode bits don't exist there). Commit `dc84397`.
+- **Real-browser CI coverage** for `docs/wallet.html` (`tests/browser/`,
+  Playwright against actual Chromium, driving the unmodified page through
+  create/fund/send/receive/migrate), closing the "zero CI coverage for the
+  browser wallet" gap this document's §7 originally listed as advisory.
+  Commit `e1d2fdc`.
+
+**New final commit for this release candidate: `e1d2fdce94f37736108566f17076fef3bad88b5a`.**
+New reproducible source archive SHA-256:
+`bdddd6cd78dda1634c83e5d9030d1d30db5961c3565849e3add67b8687d87654`
+(regenerated once independently, byte-identical). Updated full-history
+backup bundle: `sixcoin_repo_20261219_final.bundle`, verified with `git
+bundle verify`. Both recoverability claims were also verified concretely
+this pass -- not just checksum comparison -- by actually cloning the
+bundle into a fresh directory and extracting the worktree tarball into
+another, confirming a sample file's content matched byte-for-byte.
+
+Everything else in this document (§1-§8 below) describes the state at
+`648249f`/`e5226bc` and remains accurate for the code paths it discusses;
+read it alongside this update, not in place of it.
+
 ## 0. What this is, and what it deliberately is not
 
 This is a **release candidate**, not a release: a specific, named, checksummed
@@ -224,10 +265,14 @@ new commits only.
 | `docs/wallet.html` balance display race | Fixed and tested (E2E, concurrent-session race) | No |
 | Supply-reconciliation tooling | Fixed and independently re-verified in both languages | No |
 | Fuzz-test diagnosability | Fixed (timeouts added); no behavior change | No |
+| Flaky disconnect-on-violation tests (public_api.py x2, p2p.py x1) | **Fixed** (commit `81dd9c0`): root cause (RST-on-close-with-unread-data) found and corrected, not just reconfirmed as timing-sensitive; 0 failures across 8+ repeated runs each | No |
+| Wallet file permissions on Windows were a no-op | **Fixed** (commit `dc84397`): real `icacls`-based ACL restriction, verified against actual `icacls` output | No |
+| No CI coverage for the browser wallet | **Fixed** (commit `e1d2fdc`): real-Chromium Playwright job added and run locally, passing | No |
 | No independent external security review of this session's work | Open, pre-existing gap, not resolved by this session | **Advisory blocker** — see §8 |
-| No CI coverage for the new broadcast endpoint or wallet.html changes | Open, pre-existing gap pattern (same as R-23 for the earlier audit) | Advisory, not a hard blocker |
+| No CI coverage for the new broadcast endpoint specifically | Not a new gap — already covered by the existing `python-tests` CI job via `tests/test_block_explorer_api.py` | No |
 | No real-device (mobile/non-Windows OS) testing this session | Open, explicitly not claimed as done | Advisory, not a hard blocker |
 | Existing wallet docs (`WALLET_ARCHITECTURE.md` etc.) not updated for this session's changes | Open | Advisory, not a hard blocker |
+| Equivalent Rust P2P code (`rust/node/src/p2p.rs`) has the same close-on-oversized-message pattern the Python fix addressed, but no failing test ever drove a fix there | Open, newly identified this pass, left unchanged deliberately (no reproducible failure to fix) | Advisory, not a hard blocker |
 
 ## 8. GO / NO-GO
 
