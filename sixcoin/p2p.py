@@ -134,6 +134,32 @@ class Peer:
             pass
         self.node._on_peer_closed(self)
 
+    def _drain_before_close(self) -> None:
+        """Best-effort: reads and discards any bytes already sitting in
+        the kernel's receive buffer before a size/rate-limit violation
+        closes this connection. Without this, closing a socket that
+        still has unread bytes can make the OS send a TCP RST instead of
+        a clean FIN -- which on the peer's side surfaces not as a
+        graceful recv() returning b'' but as a raw ConnectionResetError
+        (reproduced on Windows as WinError 10054). Reproduced via
+        tests/test_dos_resilience.py::
+        test_oversized_message_disconnects_peer_without_crashing, which
+        failed intermittently before this fix. Bounded by both a short
+        idle timeout and a byte cap, so a peer that keeps streaming past
+        the limit that triggered this close can't turn the drain itself
+        into a reason to keep reading from it indefinitely.
+        """
+        try:
+            self.sock.settimeout(0.2)
+            drained = 0
+            while drained < params.MAX_MESSAGE_BYTES:
+                chunk = self.sock.recv(65536)
+                if not chunk:
+                    break
+                drained += len(chunk)
+        except OSError:
+            pass
+
     def _recv_loop(self) -> None:
         buf = b""
         try:
@@ -155,6 +181,7 @@ class Peer:
                 self.sock.settimeout(None)
                 buf += chunk
                 if len(buf) > params.MAX_MESSAGE_BYTES:
+                    self._drain_before_close()
                     self.close("message too large")
                     return
                 while b"\n" in buf:
@@ -166,6 +193,7 @@ class Peer:
                     if not self.bucket.take():
                         self.stats.messages_dropped_rate_limit += 1
                         if self.stats.messages_dropped_rate_limit > params.PEER_RATE_LIMIT_BURST * 5:
+                            self._drain_before_close()
                             self.close("sustained rate-limit violation")
                             return
                         continue

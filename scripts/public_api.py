@@ -76,6 +76,16 @@ _global_submit_hits: list[float] = []
 # node.accept_transaction gets the chance to reject it properly anyway.
 MAX_SUBMIT_BODY_BYTES = 131072  # 128 KiB
 
+# Bounds how much of an early-rejected request's body this process will
+# read-and-discard before closing the connection (see Handler._reject).
+# Generous relative to MAX_SUBMIT_BODY_BYTES so any body a real client
+# could plausibly send gets drained cleanly, but still bounded: draining
+# an attacker-claimed multi-gigabyte Content-Length would make the drain
+# itself a DoS vector, so above this cap the connection is simply closed
+# with whatever bytes are unread -- a less graceful close for a payload
+# that was never going to be accepted anyway.
+DRAIN_CAP_BYTES = MAX_SUBMIT_BODY_BYTES * 4
+
 # Bounds how many submit_tx forwards can be in flight at once, so a burst
 # of legitimate-looking requests (within the rate limits above, but still
 # many) can't pile up concurrent full-verification calls against the node
@@ -179,6 +189,33 @@ def make_handler(rpc_base: str, allowed_origins: frozenset[str] = frozenset({"ht
             origin = self.headers.get("Origin")
             return origin if origin in allowed_origins else None
 
+        def _reject(self, code: int, obj: dict, *, restrict_cors: bool = False) -> None:
+            """Like _json, but for a rejection sent before this handler has
+            read the request's own body: drains (reads and discards) up to
+            DRAIN_CAP_BYTES of it first. Without this, closing a connection
+            that still has unread bytes sitting in the kernel's receive
+            buffer can make the OS send a TCP RST instead of a clean FIN --
+            which surfaces to an otherwise well-behaved client as a raw
+            connection-abort error (reproduced on Windows as WinError 10053
+            under load) instead of a readable error response, even though
+            the server did send one. Reproduced via
+            tests/test_block_explorer_api.py::test_submit_tx_rejects_an_oversized_body,
+            which failed intermittently under CPU contention before this
+            fix and now passes reliably because the client's full write is
+            always drained before the server closes.
+            """
+            length_header = self.headers.get("Content-Length")
+            try:
+                length = int(length_header) if length_header is not None else -1
+            except ValueError:
+                length = -1
+            if 0 <= length <= DRAIN_CAP_BYTES:
+                try:
+                    self.rfile.read(length)
+                except OSError:
+                    pass
+            self._json(code, obj, restrict_cors=restrict_cors)
+
         def _json(self, code: int, obj: dict, *, restrict_cors: bool = False) -> None:
             body = json.dumps(obj).encode("utf-8")
             self.send_response(code)
@@ -229,7 +266,12 @@ def make_handler(rpc_base: str, allowed_origins: frozenset[str] = frozenset({"ht
         def do_POST(self):
             parsed = urlsplit(self.path)
             if parsed.path != "/api/submit_tx":
-                self._json(404, {"error": "Ruta no encontrada."}, restrict_cors=True)
+                # _reject, not _json: this request may carry a body (any
+                # POST to a wrong path) that nothing has read yet -- see
+                # _reject's docstring for why an unread body can turn this
+                # 404's connection close into a raw client-side abort
+                # instead of a readable response.
+                self._reject(404, {"error": "Ruta no encontrada."}, restrict_cors=True)
                 return
             self._submit_tx()
 
@@ -355,16 +397,16 @@ def make_handler(rpc_base: str, allowed_origins: frozenset[str] = frozenset({"ht
             ip = self.client_address[0]
 
             if KILL_SWITCH_PATH.exists():
-                self._json(503, {"error": "El envío de transacciones está temporalmente deshabilitado por mantenimiento."}, restrict_cors=True)
+                self._reject(503, {"error": "El envío de transacciones está temporalmente deshabilitado por mantenimiento."}, restrict_cors=True)
                 return
             if _breaker_is_tripped():
-                self._json(503, {"error": "El servicio de envío está pausado temporalmente por una ráfaga de errores. Probá de nuevo en unos minutos."}, restrict_cors=True)
+                self._reject(503, {"error": "El servicio de envío está pausado temporalmente por una ráfaga de errores. Probá de nuevo en unos minutos."}, restrict_cors=True)
                 return
             if _global_rate_limited():
-                self._json(429, {"error": "El servicio de envío está saturado. Probá de nuevo en unos instantes."}, restrict_cors=True)
+                self._reject(429, {"error": "El servicio de envío está saturado. Probá de nuevo en unos instantes."}, restrict_cors=True)
                 return
             if _rate_limited(ip, _submit_hits, SUBMIT_RATE_LIMIT, SUBMIT_RATE_WINDOW):
-                self._json(429, {"error": "Demasiadas transacciones enviadas desde esta dirección. Esperá un momento."}, restrict_cors=True)
+                self._reject(429, {"error": "Demasiadas transacciones enviadas desde esta dirección. Esperá un momento."}, restrict_cors=True)
                 return
 
             length_header = self.headers.get("Content-Length")
@@ -373,10 +415,10 @@ def make_handler(rpc_base: str, allowed_origins: frozenset[str] = frozenset({"ht
             except ValueError:
                 length = -1
             if length < 0:
-                self._json(400, {"error": "Falta Content-Length."}, restrict_cors=True)
+                self._reject(400, {"error": "Falta Content-Length."}, restrict_cors=True)
                 return
             if length > MAX_SUBMIT_BODY_BYTES:
-                self._json(413, {"error": "La transacción es demasiado grande."}, restrict_cors=True)
+                self._reject(413, {"error": "La transacción es demasiado grande."}, restrict_cors=True)
                 return
             raw = self.rfile.read(length)
 
