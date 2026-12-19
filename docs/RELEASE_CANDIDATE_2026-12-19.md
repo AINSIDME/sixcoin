@@ -194,7 +194,12 @@ approval").
 ## 6. Release candidate artifact and checksums
 
 - **Commit**: `648249fd03058c1bee0dd0ef90281595c1e2a1f8` (local `master`,
-  unpushed).
+  unpushed). Local `master`'s current tip is `1efc02d` (this document plus
+  the dated notes added to `RISK_REGISTER.md`/`AUDIT_RFP.md`) —
+  `git diff --stat 648249f 1efc02d` touches only these three documentation
+  files, zero code changes, so every regression result, checksum and
+  piece of live-service evidence in this document (all gathered against
+  `648249f`) applies unchanged to the current tip.
 - **Reproducible source archive**: `git archive --format=tar.gz -o
   sixcoin_rc_2026-12-19_648249f.tar.gz HEAD` at this commit.
   **SHA-256**: `818106414cd2796c13aeb1e470ed393c9606fe1ca27d35a70c1e442d2645aeb1`
