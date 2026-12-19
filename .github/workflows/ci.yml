@@ -50,3 +50,28 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: rust
+
+  # Real-browser coverage for docs/wallet.html (classical + hybrid
+  # post-quantum create/fund/send/receive/migrate), against an isolated
+  # local node -- see tests/browser/wallet.spec.js. Public-endpoint
+  # (scripts/public_api.py) validation, including the new POST
+  # /api/submit_tx route, is already covered by python-tests above via
+  # tests/test_block_explorer_api.py; this job is specifically the piece
+  # that was previously untested in CI at all.
+  browser-wallet-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r ../../requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test

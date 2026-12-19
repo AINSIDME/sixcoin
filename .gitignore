@@ -29,6 +29,12 @@ sixcoin.code-workspace
 dist/
 pilot_results/
 
+# tests/browser's own Playwright/npm install -- not source, reinstalled
+# by `npm install` (package.json/package-lock.json are tracked).
+tests/browser/node_modules/
+tests/browser/test-results/
+tests/browser/playwright-report/
+
 # Local-only scratch scripts/data, not part of any tracked work.
 scripts/iniciar_panel_wallet.vbs
 scripts/ver_clave_rust.py
