@@ -299,7 +299,17 @@ def make_handler(rpc_base: str, allowed_origins: frozenset[str] = frozenset({"ht
                     return
                 info["balance"] = bal["balance"]
                 info["spendable"] = sum(u["value"] for u in utxos["utxos"])
-                info["utxos"] = utxos["utxos"][:100]  # bounded: this is for display, not spend construction
+                # Despite this field's original "for display, not spend
+                # construction" intent, docs/wallet.html's buildAndSignTransaction
+                # uses exactly this list to pick inputs -- so the old 100-entry
+                # cap silently capped how much of a balance the web wallet
+                # could ever actually send, with no warning, for any address
+                # holding more than 100 UTXOs (routine for a continuously
+                # solo-mining address, where every block reward is its own
+                # UTXO). Bounded much higher instead of removed outright, to
+                # keep a worst-case response size sane against an address
+                # deliberately bloated with many tiny UTXOs.
+                info["utxos"] = utxos["utxos"][:20000]
             self._json(200, info)
 
         # --- block explorer read routes --------------------------------
