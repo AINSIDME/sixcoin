@@ -7,6 +7,13 @@
   same tip hash, the same balances, and a total circulating supply that
   still exactly matches subsidy_at_height() summed over the winning
   chain -- proving the reorg neither lost nor duplicated any coins.
+
+These wait loops poll for an eventual, deterministic outcome (socket EOF
+propagation, chain re-sync) rather than racing anything, so a generous
+deadline only affects how long a genuinely stuck test takes to fail, not
+correctness. Widened from 5s/10s after seeing real GitHub Actions runners
+blow past 5s under load (observed alongside a concurrent multi-minute
+Rust compile in the same CI run), not because of a logic race.
 """
 from __future__ import annotations
 
@@ -65,7 +72,7 @@ def test_connect_with_retry_recovers_from_late_peer_startup():
         node_b = Node("127.0.0.1", late_port, genesis, name="b")
         node_b.start()
         try:
-            deadline = time.time() + 5.0
+            deadline = time.time() + 15.0
             while time.time() < deadline and len(node_a.p2p.peers) == 0:
                 time.sleep(0.1)
             assert len(node_a.p2p.peers) == 1
@@ -116,7 +123,7 @@ def test_partition_then_reconnect_converges_with_conserved_emission():
             return (node_a.chain.tip_height == node_b.chain.tip_height == node_c.chain.tip_height == height
                     and node_a.chain.tip_hash == node_b.chain.tip_hash == node_c.chain.tip_hash)
 
-        deadline = time.time() + 5.0
+        deadline = time.time() + 15.0
         while time.time() < deadline and not synced_at(2):
             time.sleep(0.1)
         assert synced_at(2)
@@ -134,7 +141,7 @@ def test_partition_then_reconnect_converges_with_conserved_emission():
             # C's side by a beat -- wait for all three, not just C's.
             return not node_c.p2p.peers and len(node_a.p2p.peers) == 1 and len(node_b.p2p.peers) == 1
 
-        deadline = time.time() + 5.0
+        deadline = time.time() + 15.0
         while time.time() < deadline and not partitioned():
             time.sleep(0.1)
         assert partitioned(), (len(node_a.p2p.peers), len(node_b.p2p.peers), len(node_c.p2p.peers))
@@ -147,7 +154,7 @@ def test_partition_then_reconnect_converges_with_conserved_emission():
         node_a.mine_blocks(4, maj_kp.address)
         node_c.mine_blocks(2, minority_kp.address)
 
-        deadline = time.time() + 5.0
+        deadline = time.time() + 15.0
         while time.time() < deadline and node_b.chain.tip_height != 6:
             time.sleep(0.1)
         assert node_a.chain.tip_height == node_b.chain.tip_height == 6
@@ -158,7 +165,7 @@ def test_partition_then_reconnect_converges_with_conserved_emission():
         assert node_c.connect_peer(node_a.p2p.host, node_a.p2p.port) is not None
         assert node_c.connect_peer(node_b.p2p.host, node_b.p2p.port) is not None
 
-        deadline = time.time() + 10.0
+        deadline = time.time() + 20.0
         while time.time() < deadline and not synced_at(6):
             time.sleep(0.1)
         assert synced_at(6), (node_a.chain.tip_height, node_b.chain.tip_height, node_c.chain.tip_height)
@@ -213,7 +220,7 @@ def test_asymmetric_five_node_partition_heals_through_a_single_bridge():
             hashes = [n.chain.tip_hash for n in all_nodes]
             return heights == [height] * 5 and len(set(hashes)) == 1
 
-        deadline = time.time() + 5.0
+        deadline = time.time() + 15.0
         while time.time() < deadline and not all_synced_at(2):
             time.sleep(0.1)
         assert all_synced_at(2)
@@ -224,7 +231,7 @@ def test_asymmetric_five_node_partition_heals_through_a_single_bridge():
         def bridge_down():
             return len(n1.p2p.peers) == 1 and len(m1.p2p.peers) == 1  # each lost only the bridge
 
-        deadline = time.time() + 5.0
+        deadline = time.time() + 15.0
         while time.time() < deadline and not bridge_down():
             time.sleep(0.1)
         assert bridge_down()
@@ -234,7 +241,7 @@ def test_asymmetric_five_node_partition_heals_through_a_single_bridge():
         m1.mine_blocks(5, maj_kp.address)
         n1.mine_blocks(2, min_kp.address)
 
-        deadline = time.time() + 5.0
+        deadline = time.time() + 15.0
         while time.time() < deadline and not (m2.chain.tip_height == 7 and n2.chain.tip_height == 4):
             time.sleep(0.1)
         assert m1.chain.tip_height == m2.chain.tip_height == m3.chain.tip_height == 7
@@ -244,7 +251,7 @@ def test_asymmetric_five_node_partition_heals_through_a_single_bridge():
         # Heal: reconnect the bridge.
         assert n1.connect_peer(m1.p2p.host, m1.p2p.port) is not None
 
-        deadline = time.time() + 10.0
+        deadline = time.time() + 20.0
         while time.time() < deadline and not all_synced_at(7):
             time.sleep(0.1)
         assert all_synced_at(7), [n.chain.tip_height for n in all_nodes]
