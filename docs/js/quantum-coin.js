@@ -175,12 +175,15 @@ function buildCoin(THREE, { frontNormal, frontRough, backNormal, backRough }) {
     clearcoatRoughness: 0.26,
   });
 
-  const frontGeo = new THREE.CircleGeometry(R, 128);
+  // 96 segments: at this coin's actual on-screen size (460px CSS, so at
+  // most ~920 physical px across with the capped 2x pixel ratio), more
+  // segments than this buys no visible smoothness, only extra vertices.
+  const frontGeo = new THREE.CircleGeometry(R, 96);
   const front = new THREE.Mesh(frontGeo, faceMat(frontNormal, frontRough));
   front.position.z = DEPTH / 2;
   group.add(front);
 
-  const backGeo = new THREE.CircleGeometry(R, 128);
+  const backGeo = new THREE.CircleGeometry(R, 96);
   const back = new THREE.Mesh(backGeo, faceMat(backNormal, backRough));
   back.position.z = -DEPTH / 2;
   back.rotation.y = Math.PI;
