@@ -65,7 +65,7 @@ async function startScene(container) {
   renderer.toneMappingExposure = 1.05;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.045);
   scene.environment = envRT.texture;
   pmrem.dispose();
 
@@ -143,6 +143,14 @@ async function startScene(container) {
   renderer.setAnimationLoop(tick);
 
   container.classList.add('coin-ready');
+
+  // QA/debug only: lets a screenshot script pose the coin at an exact angle
+  // (front/back/edge) without waiting on the real animation. Not used by the
+  // page itself.
+  window.__qtCoin = {
+    setAngle: (rad) => { coin.rotation.y = rad; renderer.render(scene, camera); },
+    setSpinning: (v) => { spinning = v; },
+  };
 }
 
 function buildCoin(THREE, { frontNormal, frontRough, backNormal, backRough }) {
@@ -157,9 +165,9 @@ function buildCoin(THREE, { frontNormal, frontRough, backNormal, backRough }) {
     roughness: 0.32,
     roughnessMap: roughMap,
     normalMap,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    clearcoat: 0.18,
-    clearcoatRoughness: 0.28,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.26,
   });
 
   const frontGeo = new THREE.CircleGeometry(R, 128);
@@ -168,7 +176,6 @@ function buildCoin(THREE, { frontNormal, frontRough, backNormal, backRough }) {
   group.add(front);
 
   const backGeo = new THREE.CircleGeometry(R, 128);
-  backGeo.scale(-1, 1, 1); // flip so it faces outward correctly when mirrored to the back
   const back = new THREE.Mesh(backGeo, faceMat(backNormal, backRough));
   back.position.z = -DEPTH / 2;
   back.rotation.y = Math.PI;
