@@ -331,7 +331,8 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
       <button class="primary" type="button" id="download-wallet">Descargar wallet cifrada (.json)</button>
       <button type="button" id="change-password">Cambiar contraseña</button>
     </div>
-    <details id="backup-details"><summary>Mostrar clave de recuperación (avanzado)</summary>
+    <div class="notice"><p><strong>¿Y si en el futuro perdés el archivo cifrado?</strong> Guardá además la clave privada de abajo (por ejemplo, anotada en papel, en un lugar distinto de donde guardes el archivo y la contraseña). Si eso llega a pasar, con esa clave sola podés recuperar esta wallet desde "Avanzado: importar una clave privada existente" en la pantalla principal, sin necesitar el archivo ni la contraseña. Pero ojo: si no guardás ninguna de las dos cosas de antemano, después no hay forma de recuperar los fondos — ni para vos ni para nadie, ni siquiera SixC Coin.</p></div>
+    <details id="backup-details"><summary>Mostrar clave de recuperación (respaldo alternativo, sin el archivo)</summary>
     <div class="notice"><p><strong>Esto es la clave privada sin cifrar.</strong> Cualquiera que la vea puede gastar los fondos de esta dirección. No la compartas ni la guardes junto con el archivo de la wallet cifrada.</p></div>
     <label for="secret">Clave privada</label><div class="copyline"><input id="secret" type="password" readonly spellcheck="false" autocomplete="off"><button type="button" data-copy="secret" data-status="wallet-copy-status">Copiar</button></div>
     <label for="wallet-json">Formato CLI sin cifrar (<code>mi_wallet.json</code>)</label><div class="copyline"><textarea id="wallet-json" rows="5" readonly spellcheck="false" autocomplete="off"></textarea><button type="button" data-copy="wallet-json" data-status="wallet-copy-status">Copiar</button></div></details>
