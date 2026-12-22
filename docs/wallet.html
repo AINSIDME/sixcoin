@@ -702,7 +702,18 @@ async function finalizeWallet(bytes, password, pqKeypair, name) {
   say('backup-verified', verified
     ? 'Respaldo verificado: el archivo cifrado se descifra correctamente con tu contraseña, incluida la clave post-cuántica si la agregaste.'
     : 'No se pudo verificar el respaldo cifrado. No confíes en este archivo; recargá la página y generá la wallet de nuevo.', !verified);
-  say('crypto-status', 'Wallet lista. Descargá el archivo cifrado y guardá la contraseña por separado.');
+  // "change"/"attach-pq" replace the wallet's password and (for attach-pq)
+  // add a key that the previously-downloaded file on disk does not have.
+  // Without this, a user who doesn't notice the download reminder keeps
+  // using that stale file -- which still opens fine with its own old
+  // password, but silently lacks the new post-quantum key -- making it look
+  // like the key was never saved at all the next time they reconnect.
+  if (passwordStepMode === 'change' || passwordStepMode === 'attach-pq') {
+    downloadCurrentWalletFile();
+    say('crypto-status', 'Wallet actualizada: se descargó automáticamente un archivo nuevo, cifrado con esta contraseña nueva. El archivo y la contraseña que usabas antes quedaron desactualizados (sin la clave post-cuántica si la acabás de agregar): a partir de ahora usá solo este archivo nuevo.');
+  } else {
+    say('crypto-status', 'Wallet lista. Descargá el archivo cifrado y guardá la contraseña por separado.');
+  }
 }
 let currentEnvelope = null;
 function resetLockTimer() {
@@ -879,11 +890,12 @@ byId('confirm-password').addEventListener('click', async () => {
 // ---- create / import / unlock ----
 byId('start-create').addEventListener('click', () => openPasswordStep('create'));
 byId('change-password').addEventListener('click', () => openPasswordStep('change'));
-byId('download-wallet').addEventListener('click', () => {
+function downloadCurrentWalletFile() {
   if (!currentEnvelope) return;
   const day = new Date().toISOString().slice(0, 10);
   downloadBlob('sixc-wallet-' + day + '-' + currentWalletId + '.json', JSON.stringify(currentEnvelope, null, 2), 'application/json');
-});
+}
+byId('download-wallet').addEventListener('click', downloadCurrentWalletFile);
 byId('import-file').addEventListener('change', () => { byId('unlock-button').disabled = !(byId('import-file').files.length && byId('import-password').value); });
 byId('import-password').addEventListener('input', () => { byId('unlock-button').disabled = !(byId('import-file').files.length && byId('import-password').value); });
 function pqKeypairForAddressFromPayload(payload, address) {
