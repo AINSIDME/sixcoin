@@ -75,9 +75,25 @@ body::before { content: none; } /* drop the old radial glow; pearl/obsidian bg i
 :root[data-theme='dark'] .theme-toggle .i-sun { display: none; }
 :root[data-theme='dark'] .theme-toggle .i-moon { display: block; }
 
-/* ---- minimal nav polish ---- */
-.navitems a { font-weight: 560; }
-.navitems a.nav-cta { font-weight: 700; }
+/* ---- shared across every page: header/nav/panel colors that used to be
+   hardcoded to the old dark palette in each page's own <style> block.
+   Loaded after that block, so an equal-specificity rule here wins and
+   every page re-themes without hand-editing its own hardcoded values. ---- */
+header { background: var(--surface); }
+.navitems a { font-weight: 560; border-color: transparent; background: transparent; }
+.navitems a:hover, .navitems a[aria-current="page"] {
+  border-color: var(--line); background: var(--surface); color: var(--fg);
+}
+.navitems a.nav-cta {
+  font-weight: 700;
+  border-color: color-mix(in srgb, var(--mint) 45%, var(--line));
+  background: color-mix(in srgb, var(--mint) 12%, var(--surface));
+  color: var(--mint);
+}
+.navitems a.nav-cta:hover { background: var(--mint); color: #fff; }
+.panel, .metric {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--inset) 70%, var(--surface)), var(--surface));
+}
 
 /* ---- hero: cinematic, text left / coin right ---- */
 .qt-hero {
