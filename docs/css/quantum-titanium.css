@@ -104,6 +104,12 @@ button:not(:disabled):hover, .button:hover { background: color-mix(in srgb, var(
 .primary:not(:disabled):hover, .primary:hover, [aria-pressed=true]:not(:disabled):hover {
   background: color-mix(in srgb, var(--mint) 82%, #fff); color: #fff;
 }
+/* The dark-theme --mint (#5b9bfb) is light enough that white text on it only
+   reaches ~2.8:1 -- below WCAG AA's 4.5:1 for normal text. Use dark text on
+   it instead; a darker --mint would instead hurt its own use as link/accent
+   text on the dark background. */
+:root[data-theme='dark'] .primary,
+:root[data-theme='dark'] [aria-pressed=true] { color: #06101f; }
 .notice, .mode-note {
   background: color-mix(in srgb, var(--inset) 70%, var(--surface));
   border-color: var(--line);
@@ -140,6 +146,8 @@ button:not(:disabled):hover, .button:hover { background: color-mix(in srgb, var(
 .qt-hero .button.primary:hover { background: var(--qt-blue-soft); border-color: var(--qt-blue-soft); color: #fff; }
 .qt-hero .button:not(.primary) { background: transparent; border-color: var(--line); color: var(--fg); }
 .qt-hero .button:not(.primary):hover { border-color: var(--mint); color: var(--mint); }
+:root[data-theme='dark'] .qt-hero .button.primary,
+:root[data-theme='dark'] .qt-hero .button.primary:hover { color: #06101f; }
 
 .qt-coin-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center; }
 #quantum-coin {
