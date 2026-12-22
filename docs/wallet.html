@@ -336,6 +336,11 @@ function say(id, message, error = false) {
   result.textContent = message;
   result.classList.toggle('error', error);
 }
+if (location.hash === '#recuperar') {
+  const importDetails = byId('import-details');
+  importDetails.open = true;
+  importDetails.scrollIntoView({ block: 'center' });
+}
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-copy]');
   if (!button) return;
@@ -1138,6 +1143,7 @@ const translations = Object.assign(Object.create(null), {
   "Generá una dirección SIXC y guardá su respaldo antes de cerrar esta página.": "צרו כתובת SIXC ושמרו גיבוי לפני סגירת הדף.",
   "Generar wallet nueva": "יצירת ארנק חדש",
   "Recuperar una wallet": "שחזור ארנק",
+  "Acceder a mi wallet": "גישה לארנק שלי",
   "Importar una clave privada existente": "ייבוא מפתח פרטי קיים",
   "Usá esta opción para recuperar una wallet SixC Coin con su clave privada.": "השתמשו באפשרות זו כדי לשחזר ארנק SixC Coin באמצעות המפתח הפרטי שלו.",
   "Importar clave": "ייבוא מפתח",
