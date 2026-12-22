@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Minería y red</title><meta name="application-name" content="SixC Coin"><meta property="og:site_name" content="SixC Coin"><meta name="description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><link rel="canonical" href="https://sixc.org/"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Minería y red"><meta property="og:description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><meta property="og:url" content="https://sixc.org/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Minería y red"><meta name="twitter:description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://translate.google.com https://translate.googleapis.com; style-src 'self' 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com; img-src 'self' https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><title>SixC Coin · Minería y red</title><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><meta name="application-name" content="SixC Coin"><meta property="og:site_name" content="SixC Coin"><meta name="description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><link rel="canonical" href="https://sixc.org/"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Minería y red"><meta property="og:description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><meta property="og:url" content="https://sixc.org/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Minería y red"><meta name="twitter:description" content="Creá tu wallet, conectá tu nodo y miná en SixC Coin."><meta property="og:image" content="https://sixc.org/assets/icons/icon-512.png"><meta name="twitter:image" content="https://sixc.org/assets/icons/icon-512.png"><style>
 
 :root{color-scheme:dark;--bg:#080f1c;--surface:#101e30;--inset:#0b1626;--line:#293c54;--fg:#f3f7ff;--muted:#b3c4d9;--mint:#6de5d5;--accent:#9dbdff;--green:#9ae9d3;--danger:#ffc0a9;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -84,7 +84,7 @@ label{font-weight:650;font-size:.88rem}
 .copyline>:first-child{flex:1;min-width:0}
 .copyline button{flex:none}
 .command,code,input,textarea{font-family:ui-monospace,Consolas,monospace}
-.command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:#c9dcf4}
+.command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:var(--fg)}
 code{overflow-wrap:anywhere}
 input,textarea{width:100%;min-height:44px;padding:10px 11px;background:var(--inset);border:1px solid #3a5270;border-radius:8px;color:var(--fg);font-size:.9rem}
 textarea{resize:vertical}
@@ -128,7 +128,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .wrap { width: min(1200px, calc(100% - 56px)); }
-header { background: #0a1423; }
+header { background: var(--surface); }
 h1, h2 { font-weight: 720; }
 h3 { letter-spacing: -.015em; }
 em { font-style: normal; font-weight: inherit; }
@@ -146,12 +146,12 @@ em { font-style: normal; font-weight: inherit; }
   color: var(--fg);
 }
 .navitems a.nav-cta {
-  border-color: #457873;
-  background: #122e37;
+  border-color: color-mix(in srgb, var(--mint) 45%, var(--line));
+  background: color-mix(in srgb, var(--mint) 12%, var(--surface));
   color: var(--mint);
   font-weight: 700;
 }
-.navitems a.nav-cta:hover { background: var(--mint); color: #062722; }
+.navitems a.nav-cta:hover { background: var(--mint); color: #fff; }
 .lang-select {
   max-width: 126px;
   min-height: 36px;
@@ -165,7 +165,7 @@ em { font-style: normal; font-weight: inherit; }
 }
 .button { gap: .55em; }
 button, .button { border-radius: 10px; }
-.panel, .metric { background: linear-gradient(145deg, #14243a, var(--surface)); }
+.panel, .metric { background: linear-gradient(145deg, color-mix(in srgb, var(--inset) 70%, var(--surface)), var(--surface)); }
 .hero.single { padding-block: clamp(36px, 6vw, 76px) 34px; }
 .hero.single h1 { font-size: clamp(2.55rem, 6vw, 5.35rem); }
 .hero.single p:not(.eyebrow) { max-width: 64ch; }
@@ -206,115 +206,16 @@ button, .button { border-radius: 10px; }
   box-shadow: 0 24px 60px #0206108c;
 }
 .ledger > .eyebrow { padding: 16px 22px; border-bottom: 1px solid #29415a; }
-.network-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  isolation: isolate;
-  min-height: clamp(185px, 28vw, 304px);
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at center, #1d626d91 0%, transparent 65%),
-    linear-gradient(#78b6e41c 1px, transparent 1px) center / 27px 27px,
-    linear-gradient(90deg, #78b6e41c 1px, transparent 1px) center / 27px 27px,
-    #0b1829;
-}
-.network-art::before, .network-art::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: min(43%, 182px);
-  aspect-ratio: 1;
-  border: 1px solid #66dacd55;
-  border-radius: 22%;
-  transform: rotate(45deg);
-}
-.network-art::after { width: min(55%, 224px); border-color: #79a7ed45; }
-.network-line {
-  position: absolute;
-  width: 92%;
-  height: 1px;
-  z-index: -1;
-  background: linear-gradient(90deg, transparent, #60abd895, #83e8dc, #60abd895, transparent);
-}
-.network-art { perspective: 650px; }
-.network-symbol {
-  --coin-size: clamp(112px, 15vw, 164px);
-  --coin-depth: 14px;
-  position: relative;
+.network-art picture, .network-art img {
   display: block;
-  width: var(--coin-size);
-  aspect-ratio: 1;
-  transform-style: preserve-3d;
-  transform: rotateX(9deg) rotateY(0deg);
-  animation: sixc-coin-spin 6s linear infinite;
-  direction: ltr;
-}
-.network-symbol .coin-face {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 2px solid #adfff0;
-  background: radial-gradient(circle at 35% 25%, #237d83 0%, #11515e 32%, #122c43 72%, #0b1d31 100%);
-  box-shadow: inset 0 0 0 4px #174c5c, inset 0 0 0 6px #69bdb9, inset 0 0 0 9px #102e43, inset 0 0 22px #70f8db33, 0 0 25px #47d7c133;
-  color: #d9fff4;
-  font: 760 clamp(2.5rem, 5vw, 4.2rem)/1 system-ui, sans-serif;
-  letter-spacing: -.09em;
-  text-shadow: 0 -1px 1px #f2ffff, 0 2px 2px #061c2b, 0 3px 7px #020d16;
-  backface-visibility: hidden;
-  overflow: hidden;
-}
-.network-symbol .coin-face::before {
-  content: "";
-  position: absolute;
-  inset: 12px;
-  border: 1px dashed #84ddd280;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.network-symbol .coin-face::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: linear-gradient(115deg,transparent 25%,#b4fff24a 49%,transparent 72%);
-  background-size: 240% 100%;
-  animation: sixc-coin-reflect 6s linear infinite;
-  pointer-events: none;
-}
-.network-symbol .coin-front { transform: translateZ(calc(var(--coin-depth) / 2)); }
-.network-symbol .coin-back { transform: rotateY(180deg) translateZ(calc(var(--coin-depth) / 2)); }
-.network-symbol .coin-edge {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: calc(var(--coin-size) * .0505);
-  height: var(--coin-depth);
-  background: linear-gradient(90deg,#122d40 0%,#326875 22%,#8ad8cf 43%,#326875 75%,#102a3c 100%);
-  border-block: 1px solid #85d9cf;
-  transform: translate(-50%, -50%) rotateZ(var(--a)) translateY(calc(var(--coin-size) * -.4994)) rotateX(90deg);
-  backface-visibility: hidden;
-}
-@keyframes sixc-coin-spin {
-  from { transform: rotateX(9deg) rotateY(0deg); }
-  to { transform: rotateX(9deg) rotateY(360deg); }
-}
-@keyframes sixc-coin-reflect {
-  0%,100% { background-position: 100% 50%; }
-  50% { background-position: 0% 50%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .network-symbol, .network-symbol .coin-face::after { animation: none; }
-  .network-symbol { transform: rotateX(9deg) rotateY(-18deg); }
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .ledger .rule { padding: 20px 22px; border-top: 1px solid #29415a; }
 .ledger .rule button { min-height: 36px; }
 .ledger .hash { color: #a8c3df; }
 #red .metrics { gap: 8px; }
-#red .metric { border-top: 2px solid #43778c; }
-#seguridad .panel { border-inline-start: 3px solid #3b877f; }
 #seguridad .panel a { font-size: .88rem; }
 
 @media (max-width: 760px) {
@@ -335,15 +236,11 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 .footer-brand span {
   color: var(--mint); font: 650 .75rem/1.3 ui-monospace, monospace; letter-spacing: .11em;
 }
-.network-symbol .coin-face {
-  font-size: clamp(1rem, 2.6vw, 1.9rem);
-  letter-spacing: .06em;
-}
-</style><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SixC Coin","applicationCategory":"FinanceApplication","operatingSystem":"Windows, Linux, macOS","description":"SixC Coin (SIXC) es una criptomoneda de código abierto, construida desde cero en Python y portada a Rust, con minería de prueba de trabajo y una red P2P propia.","url":"https://sixc.org/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
-<header><nav class="wrap" aria-label="Principal"><a class="brand notranslate" href="index.html" translate="no"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="explorer.html">Explorador</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a href="wallet.html#recuperar">Acceder a mi wallet</a><a class="nav-cta" href="mine.html#guia-mineria">Minar →</a><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
+</style><link rel="stylesheet" href="css/quantum-titanium.css"><script src="js/theme.js"></script><script>SixcTheme.applyInitialTheme();</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SixC Coin","applicationCategory":"FinanceApplication","operatingSystem":"Windows, Linux, macOS","description":"SixC Coin (SIXC) es una criptomoneda de código abierto, construida desde cero en Python y portada a Rust, con minería de prueba de trabajo y una red P2P propia.","url":"https://sixc.org/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script></head><body><a class="skip button" href="#contenido">Ir al contenido</a>
+<header><nav class="wrap" aria-label="Principal"><a class="brand notranslate" href="index.html" translate="no"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="#red">La red</a><a class="desktop" href="#seguridad">Seguridad</a><a class="desktop" href="explorer.html">Explorador</a><a class="desktop" href="actualizaciones.html">Actualizaciones</a><a href="wallet.html">Crear wallet</a><a href="wallet.html#recuperar">Acceder a mi wallet</a><a class="nav-cta" href="mine.html#guia-mineria">Minar →</a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Cambiar a modo oscuro" aria-pressed="false"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg></button><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
 <main class="wrap" id="contenido">
-  <div class="hero home-hero"><div><p class="eyebrow">Prueba de trabajo · Código abierto</p><h1><span class="notranslate" translate="no">SixC Coin</span><span class="hero-subtitle">Una blockchain propia.</span></h1><p>Creá tu dirección SIXC, consultá tu saldo y miná desde tu propio nodo. Los nodos en Python y Rust siguen las mismas reglas de consenso.</p><div class="actions"><a class="button primary" href="mine.html#guia-mineria">Empezar a minar →</a><a class="button" href="wallet.html">Crear mi wallet</a><a class="button" href="mine.html#consultar">Consultar saldo</a></div></div>
-  <aside class="ledger" aria-label="Bloque génesis"><p class="eyebrow">Registro de la red</p><div class="network-art" aria-hidden="true"><span class="network-line"></span><span class="network-symbol notranslate" data-no-translate translate="no"><span class="coin-face coin-front">SIXC</span><span class="coin-edge" style="--a:0deg"></span><span class="coin-edge" style="--a:5.625deg"></span><span class="coin-edge" style="--a:11.25deg"></span><span class="coin-edge" style="--a:16.875deg"></span><span class="coin-edge" style="--a:22.5deg"></span><span class="coin-edge" style="--a:28.125deg"></span><span class="coin-edge" style="--a:33.75deg"></span><span class="coin-edge" style="--a:39.375deg"></span><span class="coin-edge" style="--a:45deg"></span><span class="coin-edge" style="--a:50.625deg"></span><span class="coin-edge" style="--a:56.25deg"></span><span class="coin-edge" style="--a:61.875deg"></span><span class="coin-edge" style="--a:67.5deg"></span><span class="coin-edge" style="--a:73.125deg"></span><span class="coin-edge" style="--a:78.75deg"></span><span class="coin-edge" style="--a:84.375deg"></span><span class="coin-edge" style="--a:90deg"></span><span class="coin-edge" style="--a:95.625deg"></span><span class="coin-edge" style="--a:101.25deg"></span><span class="coin-edge" style="--a:106.875deg"></span><span class="coin-edge" style="--a:112.5deg"></span><span class="coin-edge" style="--a:118.125deg"></span><span class="coin-edge" style="--a:123.75deg"></span><span class="coin-edge" style="--a:129.375deg"></span><span class="coin-edge" style="--a:135deg"></span><span class="coin-edge" style="--a:140.625deg"></span><span class="coin-edge" style="--a:146.25deg"></span><span class="coin-edge" style="--a:151.875deg"></span><span class="coin-edge" style="--a:157.5deg"></span><span class="coin-edge" style="--a:163.125deg"></span><span class="coin-edge" style="--a:168.75deg"></span><span class="coin-edge" style="--a:174.375deg"></span><span class="coin-edge" style="--a:180deg"></span><span class="coin-edge" style="--a:185.625deg"></span><span class="coin-edge" style="--a:191.25deg"></span><span class="coin-edge" style="--a:196.875deg"></span><span class="coin-edge" style="--a:202.5deg"></span><span class="coin-edge" style="--a:208.125deg"></span><span class="coin-edge" style="--a:213.75deg"></span><span class="coin-edge" style="--a:219.375deg"></span><span class="coin-edge" style="--a:225deg"></span><span class="coin-edge" style="--a:230.625deg"></span><span class="coin-edge" style="--a:236.25deg"></span><span class="coin-edge" style="--a:241.875deg"></span><span class="coin-edge" style="--a:247.5deg"></span><span class="coin-edge" style="--a:253.125deg"></span><span class="coin-edge" style="--a:258.75deg"></span><span class="coin-edge" style="--a:264.375deg"></span><span class="coin-edge" style="--a:270deg"></span><span class="coin-edge" style="--a:275.625deg"></span><span class="coin-edge" style="--a:281.25deg"></span><span class="coin-edge" style="--a:286.875deg"></span><span class="coin-edge" style="--a:292.5deg"></span><span class="coin-edge" style="--a:298.125deg"></span><span class="coin-edge" style="--a:303.75deg"></span><span class="coin-edge" style="--a:309.375deg"></span><span class="coin-edge" style="--a:315deg"></span><span class="coin-edge" style="--a:320.625deg"></span><span class="coin-edge" style="--a:326.25deg"></span><span class="coin-edge" style="--a:331.875deg"></span><span class="coin-edge" style="--a:337.5deg"></span><span class="coin-edge" style="--a:343.125deg"></span><span class="coin-edge" style="--a:348.75deg"></span><span class="coin-edge" style="--a:354.375deg"></span><span class="coin-face coin-back">SIXC</span></span></div><div class="rule"><h3>Bloque 0 · Génesis</h3><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar hash</button></div></aside></div>
+  <div class="hero home-hero qt-hero"><div><p class="eyebrow">Prueba de trabajo · Código abierto</p><h1><span class="notranslate" translate="no">Freedom without borders.</span><span class="hero-subtitle notranslate" translate="no">One planet. One network. Your freedom.</span></h1><p class="lede">Creá tu dirección SIXC, consultá tu saldo y miná desde tu propio nodo. Los nodos en Python y Rust siguen las mismas reglas de consenso.</p><div class="actions"><a class="button primary" href="wallet.html">Crear wallet</a><a class="button" href="explorer.html">Explorar red</a><a class="button" href="mine.html#guia-mineria">Empezar a minar</a></div></div>
+  <div class="qt-coin-stage"><div id="quantum-coin"><div class="network-art" aria-hidden="true"><picture><source srcset="assets/coin/coin-static.webp" type="image/webp"><img src="assets/coin/coin-static.png" alt="" width="818" height="818" class="notranslate" translate="no"></picture></div></div><button type="button" class="coin-pause button" hidden aria-pressed="false">Pausar rotación</button><p class="qt-genesis"><strong>Bloque 0 · Génesis</strong><code id="genesis" class="hash">b5aa3c64a32e283f86747c6803d8eb5ba9fc5e82b16233948c3e42c4ad63834a</code><button type="button" data-copy="genesis">Copiar</button></p></div></div>
   <section id="red"><h2>Parámetros de mainnet</h2><div class="metrics"><div class="metric"><b>50 SIXC</b><span>Recompensa inicial</span></div><div class="metric"><b>210.000</b><span>Bloques por halving</span></div><div class="metric"><b>10 min</b><span>Objetivo por bloque</span></div><div class="metric"><b>≈21 M</b><span>Emisión máxima</span></div><div class="metric"><b>100</b><span>Bloques de madurez</span></div></div><p class="muted small">El génesis público incluye una coinbase de 50 SIXC a la dirección que minó el primer bloque, documentada en la guía de mainnet. No hay premine, founder allocation ni otra reserva en el resto de la emisión. La recompensa cuenta dentro del límite de emisión. Los 10 minutos son un objetivo, y el tiempo real por bloque varía.</p></section>
   <section id="seguridad"><h2>Seguridad y límites</h2><div class="grid"><article class="panel"><h3>Validación de bloques</h3><p class="muted">El nodo verifica firmas, doble gasto, prueba de trabajo y límites de emisión. El historial válido se elige por trabajo acumulado.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/THREAT_MODEL.md">Modelo de amenazas ↗</a></article><article class="panel"><h3>Custodia de la wallet</h3><p class="muted">La clave se genera en el navegador. El panel local recibe solo la dirección pública para consultar saldo o asignar la recompensa. La wallet web usa secp256k1 clásico y el JSON exportado queda en texto plano.</p><a href="wallet.html">Ver instrucciones de respaldo →</a></article><article class="panel"><h3>Red y auditoría</h3><p class="muted">La sincronización y el reinicio entre redes distintas se demostraron en testnet. La resistencia económica de mainnet requiere datos de la red en producción. La auditoría externa está pendiente.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/SECURITY_COMPARISON.md">Comparación y evidencia ↗</a></article><article class="panel"><h3>Saldo total y gastable</h3><p class="muted">El total incluye recompensas inmaduras. El saldo gastable refleja las salidas que el nodo considera disponibles. Los bloques encontrados pueden quedar fuera de la cadena aceptada tras una reorganización.</p><a href="https://github.com/AINSIDME/sixcoin/blob/master/docs/EMISSION.md">Emisión y madurez ↗</a></article></div></section>
   <section id="empezar"><div class="between"><h2>Instalación detallada</h2><div class="actions" aria-label="Sistema operativo"><button type="button" id="windows" aria-pressed="true">Windows</button><button type="button" id="posix" aria-pressed="false">macOS / Linux</button></div></div>
@@ -408,6 +305,8 @@ const translations = Object.assign(Object.create(null), {
   "Principal": "ניווט ראשי",
   "Elegir idioma": "בחירת שפה",
   "Sistema operativo": "מערכת הפעלה",
+  "Cambiar a modo oscuro": "מעבר למצב כהה",
+  "Cambiar a modo claro": "מעבר למצב בהיר",
   "Bloque génesis": "בלוק ג׳נסיס",
   "Pegá tu dirección pública": "הדביקו את הכתובת הציבורית",
   "Saldo y estado de la red": "יתרה ומצב הרשת",
@@ -429,6 +328,10 @@ const translations = Object.assign(Object.create(null), {
   "Empezar a minar →": "התחלת כרייה ←",
   "Crear mi wallet": "יצירת הארנק שלי",
   "Consultar saldo": "בדיקת יתרה",
+  "Explorar red": "חקירת הרשת",
+  "Empezar a minar": "התחלת כרייה",
+  "Pausar rotación": "השהיית הסיבוב",
+  "Reanudar rotación": "המשך הסיבוב",
   "Registro de la red": "רישום הרשת",
   "Bloque 0 · Génesis": "בלוק 0 · ג׳נסיס",
   "Copiar hash": "העתקת גיבוב",
@@ -566,5 +469,7 @@ const translations = Object.assign(Object.create(null), {
   }).observe(document.body, {subtree: true, childList: true, characterData: true});
 })();
 </script>
+<script>SixcTheme.wireThemeToggle();</script>
+<script type="module" src="js/quantum-coin.js"></script>
 </body></html>
 

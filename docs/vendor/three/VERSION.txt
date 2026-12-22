@@ -1,0 +1,15 @@
+three.js r188 (https://github.com/mrdoob/three.js/releases/tag/r188)
+Source: build/three.module.js from that tag (no runtime network fetch, no
+CDN). License: MIT, see THREE_LICENSE.txt.
+
+three-bundle.min.js is a custom tree-shaken + minified build (esbuild
+--bundle --minify --tree-shaking), produced locally from the exact set
+of exports docs/js/quantum-coin.js uses (Scene, PerspectiveCamera,
+WebGLRenderer, PMREMGenerator, the few geometry/material/light classes,
+etc.) plus RoomEnvironment.js's source inlined as a local module instead
+of its upstream bare "three" import -- same upstream code, just scoped to
+what this page actually calls. 760KB (full core) -> 565KB.
+
+Pinned on 2026-12-22. To update: bump the tag above, re-download
+build/three.module.js, re-run the same esbuild entry-point build, replace
+three-bundle.min.js.

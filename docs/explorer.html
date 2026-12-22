@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'self' https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; base-uri 'none'; form-action 'none'"><title>SixC Coin · Explorador de bloques</title><meta name="description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><link rel="canonical" href="https://sixc.org/explorer.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Explorador de bloques"><meta property="og:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:url" content="https://sixc.org/explorer.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Explorador de bloques"><meta name="twitter:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self'; img-src 'self'; connect-src 'self' https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; base-uri 'none'; form-action 'none'"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><title>SixC Coin · Explorador de bloques</title><meta name="description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><link rel="canonical" href="https://sixc.org/explorer.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Explorador de bloques"><meta property="og:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:url" content="https://sixc.org/explorer.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Explorador de bloques"><meta name="twitter:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:image" content="https://sixc.org/assets/icons/icon-512.png"><meta name="twitter:image" content="https://sixc.org/assets/icons/icon-512.png"><style>
 
 :root{color-scheme:dark;--bg:#080f1c;--surface:#101e30;--inset:#0b1626;--line:#293c54;--fg:#f3f7ff;--muted:#b3c4d9;--mint:#6de5d5;--accent:#9dbdff;--green:#9ae9d3;--danger:#ffc0a9;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -17,7 +17,7 @@ a:hover{color:#cefdf6}
 code{font-family:ui-monospace,monospace}
 
 .wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}
-header{border-bottom:1px solid var(--line);background:#0b1524}
+header{border-bottom:1px solid var(--line);background:var(--surface)}
 nav,.brand,.navitems,.links,.foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 nav{justify-content:space-between;min-height:72px}
 .brand{gap:10px;color:var(--fg);font-weight:730;letter-spacing:-.03em;text-decoration:none;font-size:1.14rem}
@@ -69,8 +69,8 @@ tbody tr:hover{background:var(--inset)}
 
 footer.foot{justify-content:space-between;padding-block:26px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
 
-</style></head><body>
-<header><nav class="wrap" aria-label="Principal"><a class="brand notranslate" href="index.html" translate="no"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="wallet.html#recuperar">Acceder a mi wallet</a><a href="mine.html">Minar</a><a href="index.html#seguridad">Seguridad</a><a href="explorer.html" aria-current="page">Explorador</a><a href="actualizaciones.html">Actualizaciones</a></div></nav></header>
+</style><link rel="stylesheet" href="css/quantum-titanium.css"><script src="js/theme.js"></script><script>SixcTheme.applyInitialTheme();</script></head><body>
+<header><nav class="wrap" aria-label="Principal"><a class="brand notranslate" href="index.html" translate="no"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="wallet.html#recuperar">Acceder a mi wallet</a><a class="nav-cta" href="mine.html">Minar</a><a href="index.html#seguridad">Seguridad</a><a href="explorer.html" aria-current="page">Explorador</a><a href="actualizaciones.html">Actualizaciones</a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Cambiar a modo oscuro" aria-pressed="false"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg></button></div></nav></header>
 
 <main class="wrap">
   <p class="eyebrow">Explorador de bloques · Mainnet</p>
@@ -340,4 +340,5 @@ refreshStatus();
 route();
 setInterval(refreshStatus, 15000);
 </script>
+<script>SixcTheme.wireThemeToggle();</script>
 </body></html>
