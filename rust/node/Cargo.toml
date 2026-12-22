@@ -21,7 +21,7 @@ clap = { version = "4", features = ["derive"] }
 thiserror = "1"
 hex = "0.4"
 rand = "0.8"
-ureq = { version = "2", features = ["json"] }
+ureq = { version = "3", features = ["json"] }
 rpassword = "7"
 
 [dev-dependencies]
