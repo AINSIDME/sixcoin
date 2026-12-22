@@ -177,6 +177,11 @@ button:not(:disabled):hover, .button:hover { background: color-mix(in srgb, var(
 #quantum-coin canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 #quantum-coin .network-art { position: absolute; inset: 0; background: none; }
 #quantum-coin.coin-ready .network-art { opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+/* Hidden the instant we commit to WebGL (before the import/texture chain even
+   starts), not only once it finishes -- otherwise the old CSS coin stays
+   fully visible for the ~1s it takes to load three.js + textures, then gets
+   swapped for the new one, which reads as the wrong coin flashing on load. */
+#quantum-coin.coin-loading .network-art { opacity: 0; pointer-events: none; }
 .coin-pause {
   justify-self: center;
   border-radius: 999px;

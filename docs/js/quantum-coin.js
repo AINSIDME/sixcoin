@@ -34,13 +34,18 @@ function canAttemptWebGL() {
 function boot() {
   if (!canAttemptWebGL()) return;
 
+  // Commit to WebGL now, so the old CSS coin disappears immediately instead
+  // of staying visible through the ~1s import+texture chain below.
+  container.classList.add('coin-loading');
+
   const io = new IntersectionObserver((entries) => {
     if (entries.some((e) => e.isIntersecting)) {
       io.disconnect();
       // Defer the heavy import so it never competes with first paint.
       const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
       idle(() => startScene(container).catch(() => {
-        // Loading/compiling failed somewhere — leave the CSS fallback visible.
+        // Loading/compiling failed somewhere — restore the CSS fallback.
+        container.classList.remove('coin-loading');
       }));
     }
   }, { rootMargin: '200px' });
