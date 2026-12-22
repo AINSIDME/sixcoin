@@ -94,6 +94,20 @@ header { background: var(--surface); }
 .panel, .metric {
   background: linear-gradient(145deg, color-mix(in srgb, var(--inset) 70%, var(--surface)), var(--surface));
 }
+button, .button {
+  background: var(--inset);
+  color: var(--fg);
+  border-color: var(--line);
+}
+button:not(:disabled):hover, .button:hover { background: color-mix(in srgb, var(--mint) 14%, var(--inset)); }
+.primary, [aria-pressed=true] { background: var(--mint); border-color: var(--mint); color: #fff; }
+.primary:not(:disabled):hover, .primary:hover, [aria-pressed=true]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--mint) 82%, #fff); color: #fff;
+}
+.notice, .mode-note {
+  background: color-mix(in srgb, var(--inset) 70%, var(--surface));
+  border-color: var(--line);
+}
 
 /* ---- hero: cinematic, text left / coin right ---- */
 .qt-hero {
