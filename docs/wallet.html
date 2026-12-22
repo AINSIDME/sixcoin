@@ -224,6 +224,7 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 
   <div id="step-password" class="wallet-form" hidden>
     <h3 id="password-step-title">Elegí una contraseña para cifrar tu wallet</h3>
+    <div id="attach-pq-notice" class="notice" hidden><p>Tu clave post-cuántica ya se generó. Este paso solo vuelve a cifrar tu wallet (ahora con esa clave incluida) y por eso necesita una contraseña: como la app nunca guarda tu contraseña anterior, no puede reutilizarla sola. Al confirmar, se va a descargar un archivo nuevo que ya incluye la clave post-cuántica.</p></div>
     <div id="pq-create-fields" class="fields" hidden>
       <label for="wallet-name">Nombre de la wallet (opcional)</label>
       <input id="wallet-name" type="text" maxlength="60" placeholder="Mi wallet SIXC" autocomplete="off">
@@ -262,20 +263,24 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
 
   <div id="wallet-output" class="wallet-form" hidden>
     <h3 id="wallet-name-display" hidden></h3>
-    <label for="address">Dirección pública (clásica)</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
+    <div class="panel wallet-form" id="receive-box">
+      <h3>Recibir SIXC</h3>
+      <p class="muted small">Para recibir fondos, compartí esta dirección (o el descriptor híbrido de abajo si ya tenés clave post-cuántica).</p>
+      <label for="address">Dirección pública (clásica)</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
 
-    <div id="hybrid-descriptor-box" hidden>
-      <label for="hybrid-descriptor">Descriptor híbrido post-cuántico (para recibir con vínculo real)</label>
-      <div class="copyline"><input id="hybrid-descriptor" readonly spellcheck="false"><button type="button" data-copy="hybrid-descriptor" data-status="wallet-copy-status">Copiar</button></div>
-      <p class="status">Compartí este descriptor en vez de la dirección simple para que quien te envíe pueda crear un fondo realmente vinculado a tu clave post-cuántica (script <code>p2pkh_hybrid</code>). Funciona solo si quien envía usa una wallet que lo soporte; si no, igual pueden enviarte a la dirección simple de arriba.</p>
+      <div id="hybrid-descriptor-box" hidden>
+        <label for="hybrid-descriptor">Descriptor híbrido post-cuántico (para recibir con vínculo real)</label>
+        <div class="copyline"><input id="hybrid-descriptor" readonly spellcheck="false"><button type="button" data-copy="hybrid-descriptor" data-status="wallet-copy-status">Copiar</button></div>
+        <p class="status">Compartí este descriptor en vez de la dirección simple para que quien te envíe pueda crear un fondo realmente vinculado a tu clave post-cuántica (script <code>p2pkh_hybrid</code>). Funciona solo si quien envía usa una wallet que lo soporte; si no, igual pueden enviarte a la dirección simple de arriba.</p>
+      </div>
+
+      <div id="pq-migration-box" class="notice" hidden>
+        <p>Esta wallet no tiene una clave post-cuántica propia. Podés seguir recibiendo y minando normalmente con la dirección clásica de arriba, pero <strong>no vas a poder enviar</strong> desde esta dirección: la red principal ya exige una firma post-cuántica válida para cualquier envío. Agregar una clave ahora <strong>no cambia tu dirección</strong> ni afecta los fondos que ya tenés; para una vinculación post-cuántica real de una dirección específica hace falta generar una wallet híbrida nueva desde el principio, no solo adjuntar una clave a esta.</p>
+        <div class="actions"><button type="button" id="add-pq-key">Agregar clave post-cuántica (recomendado)</button></div>
+      </div>
+
+      <div class="notice"><p>Esta dirección ya puede <strong>recibir</strong> fondos y minar.</p></div>
     </div>
-
-    <div id="pq-migration-box" class="notice" hidden>
-      <p>Esta wallet no tiene una clave post-cuántica propia. Podés seguir recibiendo y minando normalmente con la dirección clásica de arriba, pero <strong>no vas a poder enviar</strong> desde esta dirección: la red principal ya exige una firma post-cuántica válida para cualquier envío. Agregar una clave ahora <strong>no cambia tu dirección</strong> ni afecta los fondos que ya tenés; para una vinculación post-cuántica real de una dirección específica hace falta generar una wallet híbrida nueva desde el principio, no solo adjuntar una clave a esta.</p>
-      <div class="actions"><button type="button" id="add-pq-key">Agregar clave post-cuántica (recomendado)</button></div>
-    </div>
-
-    <div class="notice"><p>Esta dirección ya puede <strong>recibir</strong> fondos y minar.</p></div>
     <p id="backup-verified" class="status" role="status"></p>
 
     <div class="panel" id="balance-box">
@@ -820,6 +825,7 @@ function openPasswordStep(mode) {
   passwordStepMode = mode;
   byId('password-step-title').textContent = PASSWORD_STEP_TITLES[mode] || PASSWORD_STEP_TITLES.create;
   byId('pq-create-fields').hidden = mode !== 'create';
+  byId('attach-pq-notice').hidden = mode !== 'attach-pq';
   if (mode === 'create') {
     setPqMode('hybrid');
     byId('wallet-name').value = currentWalletName || '';
