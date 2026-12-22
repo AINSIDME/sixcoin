@@ -40,3 +40,14 @@ part of the website runtime). For each coin face it:
 Outputs: `coin_{front,back}_height.png`, `coin_{front,back}_normal.png`,
 `coin_{front,back}_rough.png`. All four-channel PNG with alpha matching
 the circular face (transparent outside the disc).
+
+## Static placeholder (`coin-static.png` / `coin-static.webp`)
+
+Not hand-drawn: a real frame captured directly from the live Three.js
+scene in `docs/js/quantum-coin.js`, so it is pixel-for-pixel the same
+materials, lighting and geometry as the interactive coin. Captured at
+818×818 with the renderer's `preserveDrawingBuffer` temporarily enabled,
+posed at a fixed angle showing the front face with the reeded edge, then
+exported with a transparent background. Used as the `<img>` inside the
+`.network-art` markup — it is what shows before the WebGL coin finishes
+loading, and what browsers without WebGL see permanently.
