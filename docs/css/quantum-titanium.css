@@ -91,6 +91,12 @@ header { background: var(--surface); }
   color: var(--mint);
 }
 .navitems a.nav-cta:hover { background: var(--mint); color: #fff; }
+/* Light-mode --mint (#2563eb) on the nav-cta's own 12%-tinted background only
+   reaches ~4.36:1, just under WCAG AA's 4.5:1 for this bold-but-not-"large"
+   12.48px text. Darken the text only; the tinted background and dark-mode
+   color stay as designed. */
+.navitems a.nav-cta { color: #1d4ed8; }
+:root[data-theme='dark'] .navitems a.nav-cta { color: var(--mint); }
 .panel, .metric {
   background: linear-gradient(145deg, color-mix(in srgb, var(--inset) 70%, var(--surface)), var(--surface));
 }
