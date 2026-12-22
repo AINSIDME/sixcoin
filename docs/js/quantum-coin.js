@@ -53,8 +53,8 @@ function boot() {
 }
 
 async function startScene(container) {
-  const THREE = await import('../vendor/three/three.module.min.js');
-  const { RoomEnvironment } = await import('../vendor/three/RoomEnvironment.js');
+  const THREE = await import('../vendor/three/three-bundle.min.js');
+  const { RoomEnvironment } = THREE;
 
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
