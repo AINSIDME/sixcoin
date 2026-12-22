@@ -14,8 +14,9 @@ pygments==2.21.0 --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2
 # hypothesis: property-based testing, used for the monetary invariants
 # suite (docs/MONETARY_INVARIANTS_REPORT.md). Unlike the packages above,
 # recent hypothesis ships a platform/interpreter-specific wheel (it has a
-# compiled component), so this hash pins only cp312-win_amd64 -- the
-# interpreter this dev machine actually runs. Re-pin if this is ever run
-# on a different Python version or OS.
-hypothesis==6.177.1 --hash=sha256:12a9addf64e68851dd61772d82dd103f93f55c74acd653a1215a6355b7d29218
+# compiled component), so this line pins both the manylinux x86_64 wheel
+# (CI, ubuntu-latest) and the win_amd64 wheel (local dev on Windows), both
+# hashes taken directly from PyPI's published file digests for this exact
+# release. Re-pin if this is ever run on another OS/arch.
+hypothesis==6.177.1 --hash=sha256:d25b7b5b76616e412fa0b42c969baae84689893f16b1960c198b91c1a90150eb --hash=sha256:12a9addf64e68851dd61772d82dd103f93f55c74acd653a1215a6355b7d29218
 sortedcontainers==2.4.0 --hash=sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0
