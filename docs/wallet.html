@@ -83,9 +83,12 @@ label{font-weight:650;font-size:.88rem}
 .mode-note strong{color:var(--green)}
 .mode-note a{justify-self:start}
 .mine-card{border-top:1px solid var(--line);padding-top:16px}
-.copyline{display:flex;align-items:start;gap:8px}
+.copyline{display:flex;align-items:start;gap:8px;flex-wrap:wrap}
 .copyline>:first-child{flex:1;min-width:0}
 .copyline button{flex:none}
+.qr-box{display:none;justify-items:center;gap:8px;margin:10px 0 4px;padding:14px;background:var(--inset);border:1px solid var(--line);border-radius:9px}
+.qr-box.open{display:grid}
+.qr-box canvas{width:min(220px,100%);height:auto;background:#fff;border-radius:6px;image-rendering:pixelated}
 .command,code,input,textarea{font-family:ui-monospace,Consolas,monospace}
 .command{margin:0;padding:11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;line-height:1.5;background:var(--inset);border:1px solid var(--line);border-radius:8px;color:#c9dcf4}
 code{overflow-wrap:anywhere}
@@ -266,11 +269,13 @@ html[dir="rtl"] :is(pre, .command, input, textarea) { text-align: left; }
     <div class="panel wallet-form" id="receive-box">
       <h3>Recibir SIXC</h3>
       <p class="muted small">Para recibir fondos, compartí esta dirección (o el descriptor híbrido de abajo si ya tenés clave post-cuántica).</p>
-      <label for="address">Dirección pública (clásica)</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button></div>
+      <label for="address">Dirección pública (clásica)</label><div class="copyline"><input id="address" readonly spellcheck="false"><button type="button" data-copy="address" data-status="wallet-copy-status">Copiar</button><button type="button" data-share="address" data-status="wallet-copy-status">Compartir</button><button type="button" id="qr-address-toggle" data-qr-for="address" data-qr-box="qr-address-box">Ver código QR</button></div>
+      <div id="qr-address-box" class="qr-box"><canvas id="qr-address-canvas" role="img" aria-label="Código QR de la dirección pública"></canvas><small class="muted">Para recibir: que te escaneen este código.</small></div>
 
       <div id="hybrid-descriptor-box" hidden>
         <label for="hybrid-descriptor">Descriptor híbrido post-cuántico (para recibir con vínculo real)</label>
-        <div class="copyline"><input id="hybrid-descriptor" readonly spellcheck="false"><button type="button" data-copy="hybrid-descriptor" data-status="wallet-copy-status">Copiar</button></div>
+        <div class="copyline"><input id="hybrid-descriptor" readonly spellcheck="false"><button type="button" data-copy="hybrid-descriptor" data-status="wallet-copy-status">Copiar</button><button type="button" data-share="hybrid-descriptor" data-status="wallet-copy-status">Compartir</button><button type="button" id="qr-hybrid-toggle" data-qr-for="hybrid-descriptor" data-qr-box="qr-hybrid-box">Ver código QR</button></div>
+        <div id="qr-hybrid-box" class="qr-box"><canvas id="qr-hybrid-canvas" role="img" aria-label="Código QR del descriptor híbrido post-cuántico"></canvas><small class="muted">Código denso (incluye la clave post-cuántica): puede tardar más en enfocar al escanearlo.</small></div>
         <p class="status">Compartí este descriptor en vez de la dirección simple para que quien te envíe pueda crear un fondo realmente vinculado a tu clave post-cuántica (script <code>p2pkh_hybrid</code>). Funciona solo si quien envía usa una wallet que lo soporte; si no, igual pueden enviarte a la dirección simple de arriba.</p>
       </div>
 
@@ -367,6 +372,28 @@ document.addEventListener('click', async (event) => {
       selection?.addRange(range);
     }
     say(button.dataset.status || 'copy-status', 'El navegador no permitió copiar. El texto quedó seleccionado para copiarlo manualmente.', true);
+  }
+});
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-share]');
+  if (!button) return;
+  const field = byId(button.dataset.share);
+  const value = 'value' in field ? field.value : field.textContent;
+  if (!value) return;
+  const statusId = button.dataset.status || 'copy-status';
+  if (navigator.share) {
+    try {
+      await navigator.share({title: 'Mi dirección SixC Coin', text: value});
+      return;
+    } catch (error) {
+      if (error?.name === 'AbortError') return; // the user closed the share sheet; not an error
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(value);
+    say(statusId, 'Este navegador no tiene la opción de compartir: se copió al portapapeles en su lugar.');
+  } catch {
+    say(statusId, 'No se pudo compartir ni copiar automáticamente. Copiá el texto manualmente.', true);
   }
 });</script>
 <script type="module">
@@ -499,6 +526,55 @@ function downloadBlob(filename, text, mime) {
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 }
+
+// ---- QR code: rendered straight to a <canvas>, entirely client-side via
+// the vendored qrcode-generator -- never an <img> pointed at a third-party
+// "QR as a service" URL, which would leak the address (or worse, the
+// hybrid descriptor's PQ public key) to whatever server rendered it. ----
+const qrRenderedFor = new Map(); // canvas id -> last text rendered into it, so a re-click doesn't redo the work
+function renderQrToCanvas(canvas, text) {
+  if (!libs?.qrcodeFactory) throw new Error('El generador de código QR no está disponible.');
+  let qr;
+  for (const ecLevel of ['M', 'L']) { // 'L' as a fallback: the hybrid descriptor's PQ key can be too long for 'M'
+    try { qr = libs.qrcodeFactory(0, ecLevel); qr.addData(text); qr.make(); break; }
+    catch { qr = null; }
+  }
+  if (!qr) throw new Error('Este contenido es demasiado largo para un código QR.');
+  const count = qr.getModuleCount();
+  const quiet = 4;
+  const scale = Math.max(2, Math.floor(480 / (count + quiet * 2)));
+  const size = (count + quiet * 2) * scale;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#000000';
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (qr.isDark(row, col)) ctx.fillRect((col + quiet) * scale, (row + quiet) * scale, scale, scale);
+    }
+  }
+}
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-qr-for]');
+  if (!button) return;
+  const field = byId(button.dataset.qrFor);
+  const box = byId(button.dataset.qrBox);
+  const value = field.value;
+  if (box.classList.contains('open')) { box.classList.remove('open'); button.textContent = 'Ver código QR'; return; }
+  if (!value) return;
+  try {
+    if (qrRenderedFor.get(box.id) !== value) {
+      renderQrToCanvas(box.querySelector('canvas'), value);
+      qrRenderedFor.set(box.id, value);
+    }
+    box.classList.add('open');
+    button.textContent = 'Ocultar código QR';
+  } catch (error) {
+    say('wallet-copy-status', error.message, true);
+  }
+});
 
 // ---- hybrid receive descriptor: "sixc-hybrid:1:<address>:<pq_pubkey_hex>" ----
 // Client-side-only convenience encoding (never touches consensus/serialization,
@@ -742,6 +818,15 @@ function lockWallet() {
   byId('step-start').hidden = false;
   byId('send-confirm-box').hidden = true;
   byId('send-result-box').hidden = true;
+  for (const boxId of ['qr-address-box', 'qr-hybrid-box']) {
+    const box = byId(boxId);
+    box.classList.remove('open');
+    const toggle = document.querySelector('button[data-qr-box="' + boxId + '"]');
+    if (toggle) toggle.textContent = 'Ver código QR';
+    const canvas = box.querySelector('canvas');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    qrRenderedFor.delete(boxId);
+  }
   say('crypto-status', 'Sesión bloqueada por seguridad (inactividad o pestaña oculta). Generá o importá la wallet de nuevo.', true);
 }
 
@@ -1109,13 +1194,21 @@ byId('send-confirm').addEventListener('click', async () => {
 
 async function init() {
   try {
+    const {default: qrcodeFactory} = await import('./vendor/qrcode-generator.js');
+    const probe = qrcodeFactory(0, 'M');
+    probe.addData('sixcoin-qr-self-check');
+    probe.make();
+    if (probe.getModuleCount() < 1 || typeof probe.isDark(0, 0) !== 'boolean') throw new Error('qrcode self-check failed');
+    libs = Object.assign(libs || {}, {qrcodeFactory});
+  } catch { /* QR is a convenience, not a wallet-critical feature -- its own buttons report failure if used */ }
+  try {
     const [{secp256k1}, {sha256}, {ripemd160}, {ml_dsa44}] = await Promise.all([
       import('./vendor/noble-secp256k1.js'),
       import('./vendor/noble-hashes-sha256.js'),
       import('./vendor/noble-hashes-ripemd160.js'),
       import('./vendor/noble-ml-dsa.js'),
     ]);
-    libs = {secp256k1, sha256, ripemd160, mlDsa44: ml_dsa44};
+    libs = Object.assign(libs || {}, {secp256k1, sha256, ripemd160, mlDsa44: ml_dsa44});
     if (makeAddress(new Uint8Array(32).fill(1), ADDRESS_VERSION_BYTE) !== expected) throw new Error('vector mismatch');
     // Self-check (sign + verify a throwaway message), not a fixed vector --
     // confirms the vendored ML-DSA-44 module actually works before any real
