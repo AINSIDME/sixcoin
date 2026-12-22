@@ -1,0 +1,5 @@
+three.js r188 (https://github.com/mrdoob/three.js/releases/tag/r188)
+Source: build/three.module.js from that tag, minified locally with esbuild
+(no runtime network fetch, no CDN). License: MIT, see THREE_LICENSE.txt.
+Pinned on 2026-12-22. To update: bump the tag above, re-download
+build/three.module.js, re-minify, replace this file's contents.

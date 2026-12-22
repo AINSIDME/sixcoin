@@ -1,0 +1,153 @@
+/* Quantum Titanium — Phase 1 (homepage): design tokens, theme switch, hero
+   and 3D coin mount. Loaded after the page's own inline <style>, so it only
+   needs to redeclare the custom properties + the few new components; every
+   existing rule that already reads var(--fg), var(--mint), etc. restyles
+   itself automatically. */
+
+:root {
+  color-scheme: light;
+  --qt-blue: #2563eb;
+  --qt-blue-soft: #3b82f6;
+  --qt-titanium: #b9c3cf;
+  --qt-obsidian: #111827;
+  --qt-pearl: #f8fafc;
+
+  --bg: var(--qt-pearl);
+  --surface: #ffffff;
+  --inset: #eef1f5;
+  --line: #dde3ea;
+  --fg: var(--qt-obsidian);
+  --muted: #5b6676;
+  --mint: var(--qt-blue);
+  --accent: #475569;
+  --green: #0d9488;
+  --danger: #dc2626;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0e16;
+  --surface: #111827;
+  --inset: #0c1320;
+  --line: #233047;
+  --fg: var(--qt-pearl);
+  --muted: #9aa8bd;
+  --mint: #5b9bfb;
+  --accent: #a9b6c8;
+  --green: #2dd4bf;
+  --danger: #f87171;
+}
+
+body {
+  background: var(--bg);
+  transition: background-color .25s ease, color .25s ease;
+}
+body::before { content: none; } /* drop the old radial glow; pearl/obsidian bg is flat and calm */
+
+:root[data-theme='dark'] body {
+  background: radial-gradient(ellipse at 72% 0, #152238 0, transparent 42rem), var(--bg);
+}
+
+.seal, .network-art { background-image: none; }
+
+/* Google Translate injects a fixed-position floating action button whose
+   off-screen placement (y: -1000px) still widens document scrollWidth on
+   narrow viewports, causing horizontal overflow. We already offer our own
+   language <select>, so this floating control is redundant; hide it. */
+[class*="VIpgJd-ZVi9od-aZ2wEe"] { display: none !important; }
+
+/* ---- theme toggle ---- */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--muted);
+}
+.theme-toggle:hover { color: var(--fg); border-color: var(--mint); }
+.theme-toggle svg { width: 17px; height: 17px; }
+.theme-toggle .i-moon { display: none; }
+:root[data-theme='dark'] .theme-toggle .i-sun { display: none; }
+:root[data-theme='dark'] .theme-toggle .i-moon { display: block; }
+
+/* ---- minimal nav polish ---- */
+.navitems a { font-weight: 560; }
+.navitems a.nav-cta { font-weight: 700; }
+
+/* ---- hero: cinematic, text left / coin right ---- */
+.qt-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 64px);
+  padding-block: clamp(50px, 8vw, 104px) clamp(48px, 7vw, 86px);
+}
+.qt-hero .eyebrow { color: var(--mint); }
+.qt-hero h1 {
+  margin-top: 14px;
+  font-size: clamp(2.7rem, 6.4vw, 5.6rem);
+  line-height: .98;
+  letter-spacing: -.03em;
+  color: var(--fg);
+}
+.qt-hero .lede {
+  margin-top: 18px;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+}
+.qt-hero .actions { margin-top: 30px; gap: 10px; }
+.qt-hero .button { border-radius: 10px; }
+.qt-hero .button.primary {
+  background: var(--mint); border-color: var(--mint); color: #fff;
+  box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--mint) 55%, transparent);
+}
+.qt-hero .button.primary:hover { background: var(--qt-blue-soft); border-color: var(--qt-blue-soft); color: #fff; }
+.qt-hero .button:not(.primary) { background: transparent; border-color: var(--line); color: var(--fg); }
+.qt-hero .button:not(.primary):hover { border-color: var(--mint); color: var(--mint); }
+
+.qt-coin-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center; }
+#quantum-coin {
+  position: relative;
+  width: min(100%, 460px);
+  aspect-ratio: 1;
+}
+#quantum-coin canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+#quantum-coin .network-art { position: absolute; inset: 0; background: none; }
+#quantum-coin.coin-ready .network-art { opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.coin-pause {
+  justify-self: center;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: .78rem;
+}
+.coin-pause[hidden] { display: none; }
+
+.qt-genesis {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--inset);
+  font-size: .78rem;
+  color: var(--muted);
+}
+.qt-genesis strong { color: var(--fg); font-weight: 650; white-space: nowrap; }
+.qt-genesis .hash { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; }
+.qt-genesis button { min-height: 30px; padding: 4px 10px; font-size: .74rem; flex: none; }
+
+@media (max-width: 860px) {
+  .qt-hero { grid-template-columns: minmax(0, 1fr); padding-block: 38px 30px; }
+  .qt-coin-stage { order: -1; }
+  #quantum-coin { width: min(72vw, 340px); }
+}
