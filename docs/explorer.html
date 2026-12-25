@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self'; img-src 'self'; connect-src 'self' https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; base-uri 'none'; form-action 'none'"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><title>SixC Coin · Explorador de bloques</title><meta name="description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><link rel="canonical" href="https://sixc.org/explorer.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Explorador de bloques"><meta property="og:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:url" content="https://sixc.org/explorer.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Explorador de bloques"><meta name="twitter:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:image" content="https://sixc.org/assets/icons/icon-512.png"><meta name="twitter:image" content="https://sixc.org/assets/icons/icon-512.png"><style>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self' https://translate.google.com https://translate.googleapis.com; style-src 'unsafe-inline' 'self' https://www.gstatic.com; connect-src 'self' https://translate.googleapis.com https://translate-pa.googleapis.com https://35-253-143-175.sslip.io http://35-253-143-175.sslip.io; img-src 'self' https://www.gstatic.com https://translate.google.com https://www.google.com https://translate.googleapis.com; frame-src https://translate.google.com 'self'; font-src https://www.gstatic.com; base-uri 'none'; form-action 'none'"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><title>SixC Coin · Explorador de bloques</title><meta name="description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><link rel="canonical" href="https://sixc.org/explorer.html"><meta property="og:type" content="website"><meta property="og:title" content="SixC Coin · Explorador de bloques"><meta property="og:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:url" content="https://sixc.org/explorer.html"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="SixC Coin · Explorador de bloques"><meta name="twitter:description" content="Explorador de bloques, transacciones y direcciones de la red SixC Coin, en vivo."><meta property="og:image" content="https://sixc.org/assets/icons/icon-512.png"><meta name="twitter:image" content="https://sixc.org/assets/icons/icon-512.png"><style>
 
 :root{color-scheme:dark;--bg:#080f1c;--surface:#101e30;--inset:#0b1626;--line:#293c54;--fg:#f3f7ff;--muted:#b3c4d9;--mint:#6de5d5;--accent:#9dbdff;--green:#9ae9d3;--danger:#ffc0a9;--radius:16px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 
@@ -69,8 +69,33 @@ tbody tr:hover{background:var(--inset)}
 
 footer.foot{justify-content:space-between;padding-block:26px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
 
+.lang-select {
+  max-width: 126px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--inset);
+  color: var(--fg);
+  font: inherit;
+  font-size: .79rem;
+}
+
+html[dir="rtl"] :is(pre, code, .mono, input, textarea) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@media(max-width:600px){
+.navitems{gap:6px}
+.lang-select{margin-left:6px;font-size:.8rem;font-family:inherit;background:var(--inset);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px;max-width:140px}
+.goog-te-banner-frame.skiptranslate{display:none!important}
+body{top:0!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
+}
+
 </style><link rel="stylesheet" href="css/quantum-titanium.css"><script src="js/theme.js"></script><script>SixcTheme.applyInitialTheme();</script></head><body>
-<header><nav class="wrap" aria-label="Principal"><a class="brand notranslate" href="index.html" translate="no"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="wallet.html#recuperar">Acceder a mi wallet</a><a class="nav-cta" href="mine.html">Minar</a><a href="index.html#seguridad">Seguridad</a><a href="explorer.html" aria-current="page">Explorador</a><a href="actualizaciones.html">Actualizaciones</a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Cambiar a modo oscuro" aria-pressed="false"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg></button></div></nav></header>
+<header><nav class="wrap" aria-label="Principal"><a class="brand notranslate" href="index.html" translate="no"><span class="seal" aria-hidden="true">SIXC</span>SixC Coin</a><div class="navitems"><a class="desktop" href="acerca.html">Acerca de</a><a class="desktop" href="index.html#empezar">Instalar el nodo</a><a href="wallet.html">Crear wallet</a><a href="wallet.html#recuperar">Acceder a mi wallet</a><a class="nav-cta" href="mine.html">Minar</a><a href="index.html#seguridad">Seguridad</a><a href="explorer.html" aria-current="page">Explorador</a><a href="actualizaciones.html">Actualizaciones</a><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Cambiar a modo oscuro" aria-pressed="false"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg></button><div id="google_translate_element" class="lang-switch" hidden></div><select id="lang-select" class="lang-select" aria-label="Elegir idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="ro">Română</option><option value="el">Ελληνικά</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="he">עברית</option><option value="fa">فارسی</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="pa">ਪੰਜਾਬੀ</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="si">සිංහල</option><option value="ne">नेपाली</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu</option><option value="tl">Filipino</option><option value="zh-CN">中文(简体)</option><option value="zh-TW">中文(繁體)</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="mn">Монгол</option><option value="km">ខ្មែរ</option><option value="lo">ລາວ</option><option value="my">မြန်မာ</option><option value="ka">ქართული</option><option value="hy">Հայերեն</option><option value="az">Azərbaycan</option><option value="uz">Oʻzbek</option><option value="kk">Қазақ</option><option value="ky">Кыргызча</option><option value="tg">Тоҷикӣ</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option><option value="is">Íslenska</option><option value="et">Eesti</option><option value="lv">Latviešu</option><option value="lt">Lietuvių</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="bg">Български</option><option value="sr">Српски</option><option value="hr">Hrvatski</option><option value="bs">Bosanski</option><option value="sl">Slovenščina</option><option value="mk">Македонски</option><option value="sq">Shqip</option><option value="ca">Català</option><option value="eu">Euskara</option><option value="gl">Galego</option><option value="af">Afrikaans</option><option value="sw">Kiswahili</option><option value="am">አማርኛ</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="zu">isiZulu</option><option value="xh">isiXhosa</option><option value="st">Sesotho</option><option value="sn">chiShona</option><option value="so">Soomaali</option><option value="mg">Malagasy</option><option value="ny">Chichewa</option><option value="be">Беларуская</option><option value="cy">Cymraeg</option><option value="ga">Gaeilge</option><option value="gd">Gàidhlig</option><option value="mt">Malti</option><option value="yi">ייִדיש</option><option value="eo">Esperanto</option><option value="la">Latina</option><option value="ht">Kreyòl Ayisyen</option><option value="jw">Basa Jawa</option><option value="su">Basa Sunda</option><option value="ceb">Cebuano</option><option value="haw">ʻŌlelo Hawaiʻi</option><option value="sm">Gagana Samoa</option><option value="co">Corsu</option><option value="fy">Frysk</option><option value="lb">Lëtzebuergesch</option><option value="hmn">Hmoob</option><option value="ku">Kurdî</option><option value="ps">پښتو</option><option value="sd">سنڌي</option></select></div></nav></header>
 
 <main class="wrap">
   <p class="eyebrow">Explorador de bloques · Mainnet</p>
@@ -339,6 +364,153 @@ byId('search-form').addEventListener('submit', (ev) => {
 refreshStatus();
 route();
 setInterval(refreshStatus, 15000);
+</script>
+<script>
+const hebrewTitle = "SixC Coin · סייר בלוקים";
+const translations = Object.assign(Object.create(null), {
+  "Principal": "ניווט ראשי",
+  "Elegir idioma": "בחירת שפה",
+  "Cambiar a modo oscuro": "מעבר למצב כהה",
+  "Cambiar a modo claro": "מעבר למצב בהיר",
+  "Acerca de": "אודות",
+  "Instalar el nodo": "התקנת צומת",
+  "Crear wallet": "יצירת ארנק",
+  "Acceder a mi wallet": "גישה לארנק שלי",
+  "Minar": "כרייה",
+  "Seguridad": "אבטחה",
+  "Explorador": "סייר בלוקים",
+  "Actualizaciones": "עדכונים",
+  "Explorador de bloques · Mainnet": "סייר בלוקים · הרשת הראשית",
+  "Bloques, transacciones y direcciones de la red SIXC, consultados en vivo desde el nodo semilla público. Esta página es de solo lectura: no guarda claves ni puede mover fondos.": "בלוקים, עסקאות וכתובות של רשת SIXC, מוצגים בזמן אמת מהצומת הזרע הציבורי. דף זה הוא לקריאה בלבד: הוא אינו שומר מפתחות ואינו יכול להעביר כספים.",
+  "Altura de bloque, hash de bloque, txid o dirección": "גובה בלוק, hash של בלוק, מזהה עסקה (txid) או כתובת",
+  "Buscar": "חיפוש",
+  "Estado de la red": "מצב הרשת",
+  "Altura": "גובה",
+  "Pares conectados": "עמיתים מחוברים",
+  "Mempool": "Mempool",
+  "Perfil de red": "פרופיל הרשת",
+  "Últimos bloques": "הבלוקים האחרונים",
+  "Cargando…": "טוען…",
+  "Cargar más": "טעינת עוד",
+  "Todavía no hay bloques.": "עדיין אין בלוקים.",
+  "← Volver al inicio": "→ חזרה לדף הבית",
+  "Bloque": "בלוק",
+  "Transacciones": "עסקאות",
+  "Transacción": "עסקה",
+  "Dirección": "כתובת",
+  "UTXOs disponibles": "UTXO-ים זמינים",
+  "Hora": "שעה",
+  "Recompensa": "תגמול",
+  "Entradas": "קלטים",
+  "Salidas": "פלטים",
+  "Total": "סה״כ",
+  "Bloque anterior": "הבלוק הקודם",
+  "Fecha": "תאריך",
+  "Txid gastado": "Txid שהוצא",
+  "Índice": "אינדקס",
+  "Destino": "יעד",
+  "Valor": "ערך",
+  "Tipo": "סוג",
+  "Coinbase (recompensa de minería)": "Coinbase (תגמול כרייה)",
+  "Transacción común": "עסקה רגילה",
+  "Sin entradas: es una recompensa de minería recién creada.": "אין קלטים: זהו תגמול כרייה שזה עתה נוצר.",
+  "Saldo total": "יתרה כוללת",
+  "Disponible (madurado)": "זמין (לאחר הבשלה)",
+  "Esta dirección no tiene fondos disponibles.": "לכתובת הזו אין כספים זמינים.",
+  "No se pudo contactar el nodo semilla público. Probá de nuevo en un momento.": "לא ניתן היה להתחבר לצומת הזרע הציבורי. נסו שוב בעוד רגע.",
+  "El nodo semilla no respondió correctamente.": "הצומת הזרע לא הגיב כראוי.",
+  "No se encontró ese bloque.": "הבלוק לא נמצא.",
+  "No se encontró esa transacción.": "העסקה לא נמצאה.",
+  "Ese bloque no tiene un formato válido.": "פורמט הבלוק אינו תקין.",
+  "Ese txid no tiene un formato válido.": "פורמט מזהה העסקה (txid) אינו תקין.",
+  "Esa dirección no tiene un formato válido.": "פורמט הכתובת אינו תקין.",
+  "No reconozco ese formato: probá una altura, un hash de 64 caracteres o una dirección SIXC.": "הפורמט אינו מזוהה: נסו גובה בלוק, hash בן 64 תווים או כתובת SIXC.",
+  "Esta página solo lee datos del nodo semilla público; nunca envía claves ni transacciones.": "דף זה קורא נתונים מהצומת הזרע הציבורי בלבד; הוא לעולם אינו שולח מפתחות או עסקאות."
+});
+
+(function () {
+  const selector = document.getElementById('lang-select');
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=\/[a-zA-Z-]+\/([a-zA-Z-]+)/);
+  const preferred = new URLSearchParams(location.search).get('lang');
+  const savedHebrew = document.cookie.split(';').some(cookie => cookie.trim() === 'sixc_hebrew=1');
+  const inheritedHebrew = match && ['he', 'iw'].includes(match[1]);
+  const hebrew = preferred === 'he' || (preferred !== 'es' && (savedHebrew || inheritedHebrew));
+
+  function saveHebrew(useHebrew) {
+    document.cookie = useHebrew
+      ? 'sixc_hebrew=1; max-age=31536000; path=/; SameSite=Lax'
+      : 'sixc_hebrew=; max-age=0; path=/; SameSite=Lax';
+  }
+
+  selector.value = hebrew ? 'he' : match?.[1] || 'es';
+  selector.addEventListener('change', () => {
+    document.cookie = 'googtrans=; max-age=0; path=/;';
+    saveHebrew(selector.value === 'he');
+    if (selector.value !== 'es' && selector.value !== 'he') {
+      document.cookie = 'googtrans=/es/' + selector.value + '; path=/;';
+    }
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    if (url.href === location.href) location.reload();
+    else location.replace(url.href);
+  });
+
+  if (!hebrew) {
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: 'es',
+        autoDisplay: false,
+        layout: google.translate.TranslateElement.InlineLayout.SIMPLE,
+      }, 'google_translate_element');
+    };
+    const translate = document.createElement('script');
+    translate.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+    translate.async = true;
+    document.head.append(translate);
+    return;
+  }
+
+  saveHebrew(true);
+  document.documentElement.lang = 'he';
+  document.documentElement.dir = 'rtl';
+  document.title = hebrewTitle;
+  const skip = 'script,style,code,pre,select,textarea,option,[data-no-translate]';
+  const normalize = value => value.trim().replace(/\s+/g, ' ');
+
+  function translateText(node) {
+    if (node.parentElement?.closest(skip)) return;
+    const translated = translations[normalize(node.data)];
+    if (typeof translated !== 'string') return;
+    const localized = node.data.replace(/\S[\s\S]*\S|\S/, translated);
+    if (localized !== node.data) node.data = localized;
+  }
+
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) {
+      translateText(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(skip)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) translateText(walker.currentNode);
+  }
+
+  translateSubtree(document.body);
+  for (const element of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
+    for (const attribute of ['aria-label', 'placeholder', 'title']) {
+      const value = element.getAttribute(attribute);
+      if (value && typeof translations[value] === 'string') {
+        element.setAttribute(attribute, translations[value]);
+      }
+    }
+  }
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'characterData') translateText(record.target);
+      else for (const node of record.addedNodes) translateSubtree(node);
+    }
+  }).observe(document.body, {subtree: true, childList: true, characterData: true});
+})();
 </script>
 <script>SixcTheme.wireThemeToggle();</script>
 </body></html>
